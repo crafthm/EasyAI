@@ -187,10 +187,33 @@ pub fn detect_candidates(install_dir: &Path, app_name: &str) -> Vec<StartCandida
 
         for chain in chains {
             let sub_help = capture_help(&binary, &chain).unwrap_or_default();
+            // A two-word chain such as `daemon start` keeps status/stop in its
+            // parent group's help, not in the start subcommand's help.
+            let group_help = if chain.len() == 2 {
+                capture_help(&binary, &chain[..1]).unwrap_or_default()
+            } else {
+                String::new()
+            };
             let flag = top_flag.or_else(|| help_foreground_flag(&sub_help));
-            let help_text = format!("{}{}", top_help.to_ascii_lowercase(), sub_help.to_ascii_lowercase());
+            let help_text = format!(
+                "{}{}{}",
+                top_help.to_ascii_lowercase(),
+                group_help.to_ascii_lowercase(),
+                sub_help.to_ascii_lowercase()
+            );
             let has_status = help_text.contains("status");
             let has_stop = help_text.contains("stop");
+            // A status command is only meaningful for a group/action pair such
+            // as `daemon start`. Its exit code is often 0 even when stopped, so
+            // require the word "running" in the output as well.
+            let status_health = (chain.len() == 2 && chain[1] == "start" && has_status).then(|| {
+                let mut status = vec![placeholder.clone(), chain[0].clone()];
+                status.push("status".to_string());
+                HealthCheck::ExecOutput {
+                    command: status,
+                    contains: "running".to_string(),
+                }
+            });
 
             // A foreground variant keeps the process attached to EasyAI's
             // process group, so it is always preferred over a daemonizing one.
@@ -200,7 +223,7 @@ pub fn detect_candidates(install_dir: &Path, app_name: &str) -> Vec<StartCandida
                 command.push(flag.to_string());
                 result.push(StartCandidate {
                     command,
-                    health: HealthCheck::Process,
+                    health: status_health.clone().unwrap_or(HealthCheck::Process),
                     detach: DetachMode::Foreground,
                     confidence: "high".to_string(),
                     reason: format!(
@@ -217,9 +240,7 @@ pub fn detect_candidates(install_dir: &Path, app_name: &str) -> Vec<StartCandida
             // status and stop, so both health tracking and Stop are possible.
             let daemonizing = chain.len() == 2 && chain[1] == "start" && has_status && has_stop;
             let health = if daemonizing {
-                let mut status = vec![placeholder.clone(), chain[0].clone()];
-                status.push("status".to_string());
-                HealthCheck::Exec { command: status }
+                status_health.clone().unwrap_or(HealthCheck::Process)
             } else {
                 HealthCheck::Process
             };
@@ -298,6 +319,7 @@ fn verification_reason(status: ExitStatus, text: &str) -> String {
     match classify_early_exit(status, text) {
         EarlyExitKind::OneShotCli => "The command printed CLI help and exited, so it is a one-shot tool rather than a long-running service.".to_string(),
         EarlyExitKind::AuthRequired => "The command exited because authentication or first-time setup is required.".to_string(),
+        EarlyExitKind::PrerequisiteMissing => "The start command looks correct, but the daemon exited because a required runtime or CLI is missing. Install at least one supported AI agent CLI and retry.".to_string(),
         EarlyExitKind::Crashed => "The command exited with a failure; check its output and environment.".to_string(),
         EarlyExitKind::Unknown => "The command exited before it could be considered running.".to_string(),
     }
@@ -441,6 +463,87 @@ fi\n",
             "candidates: {candidates:?}"
         );
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn detects_a_multica_style_foreground_daemon() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = std::env::temp_dir().join(format!(
+            "easyai-start-detect-multica-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let binary = dir.join("multica");
+        fs::write(
+            &binary,
+            b"#!/bin/sh\n\
+case \"$1 $2 $3\" in\n\
+  \"--help  \")\n\
+    echo 'Multica CLI'\n\
+    echo 'Usage: multica [command]'\n\
+    echo 'Available Commands:'\n\
+    echo '  daemon   Manage the local daemon'\n\
+    echo '  runtime  Manage runtimes'\n\
+    ;;\n\
+  \"daemon --help \")\n\
+    echo 'Manage the local daemon'\n\
+    echo 'Usage: multica daemon [command]'\n\
+    echo 'Available Commands:'\n\
+    echo '  start    Start the daemon'\n\
+    echo '  stop     Stop the daemon'\n\
+    echo '  status   Show daemon status'\n\
+    ;;\n\
+  \"daemon start --help\")\n\
+    echo 'Start the daemon'\n\
+    echo 'Usage: multica daemon start [flags]'\n\
+    echo 'Flags:'\n\
+    echo '      --foreground   Run in the foreground'\n\
+    ;;\n\
+  *)\n\
+    echo 'daemon must detect at least one supported CLI before starting' >&2\n\
+    exit 1\n\
+    ;;\n\
+esac\n",
+        )
+        .unwrap();
+        let mut permissions = fs::metadata(&binary).unwrap().permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(&binary, permissions).unwrap();
+
+        let candidates = super::detect_candidates(&dir, "multica");
+        let candidate = candidates
+            .iter()
+            .find(|candidate| {
+                candidate.command
+                    == vec![
+                        "{install_dir}/multica".to_string(),
+                        "daemon".to_string(),
+                        "start".to_string(),
+                        "--foreground".to_string(),
+                    ]
+            })
+            .unwrap_or_else(|| panic!("candidates: {candidates:?}"));
+        assert!(matches!(
+            candidate.health,
+            crate::catalog::HealthCheck::ExecOutput { .. }
+        ));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn verification_explains_a_missing_daemon_prerequisite() {
+        let status = std::process::Command::new("sh")
+            .args(["-c", "exit 1"])
+            .status()
+            .unwrap();
+        let reason = super::verification_reason(
+            status,
+            "no AI agent CLIs were detected; install at least one supported CLI",
+        );
+        assert!(reason.contains("required runtime"));
+        assert!(reason.contains("supported AI agent CLI"));
     }
 
     #[test]

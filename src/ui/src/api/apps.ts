@@ -112,6 +112,7 @@ export type StartCandidate = {
   health:
     | { type: 'http'; url: string }
     | { type: 'exec'; command: string[] }
+    | { type: 'exec_output'; command: string[]; contains: string }
     | { type: 'port'; port: number }
     | { type: 'process' }
     | { type: 'none' }

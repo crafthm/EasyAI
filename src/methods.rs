@@ -19,6 +19,11 @@ use crate::probe;
 /// A service log is rotated once it exceeds this size.
 const SERVICE_LOG_MAX_BYTES: u64 = 32 * 1024 * 1024;
 
+/// Without an active health check, require the child to stay alive for this
+/// long after the initial grace period. This closes the race where a process
+/// exits just after EasyAI's first liveness check.
+const NO_HEALTH_SETTLE: Duration = Duration::from_millis(750);
+
 pub struct MethodContext<'a> {
     pub recipe: &'a Recipe,
     pub method: &'a Method,
@@ -139,6 +144,7 @@ pub fn start(
             }
         }
         let _ = child.wait();
+        clear_pid_if_matches(ctx.app_data, &ctx.recipe.id, pid);
         return Err(err);
     }
     if child
@@ -148,8 +154,11 @@ pub fn start(
     {
         write_pid(ctx.app_data, &ctx.recipe.id, pid)?;
         log.log(format!("Started process {pid}."));
+        let app_data = ctx.app_data.to_path_buf();
+        let app_id = ctx.recipe.id.clone();
         std::thread::spawn(move || {
             let _ = child.wait();
+            clear_pid_if_matches(&app_data, &app_id, pid);
         });
     } else {
         let _ = fs::remove_file(probe::pid_path(ctx.app_data, &ctx.recipe.id));
@@ -194,8 +203,10 @@ fn wait_until_ready(
     // the full readiness timeout to come up.
     let grace = timeout.min(Duration::from_millis(500));
     let active = health.is_active();
+    let settle = if active { Duration::ZERO } else { NO_HEALTH_SETTLE };
     let started = Instant::now();
     let mut exited: Option<ExitStatus> = None;
+    let mut stable_since: Option<Instant> = None;
 
     loop {
         if exited.is_none() {
@@ -221,12 +232,17 @@ fn wait_until_ready(
             }
         }
         if healthy && started.elapsed() >= grace {
-            if active {
-                log.log(format!("Health check passed ({}).", health.label()));
-            } else {
-                log.log("Started without health monitoring.");
+            let since = *stable_since.get_or_insert_with(Instant::now);
+            if since.elapsed() >= settle {
+                if active {
+                    log.log(format!("Health check passed ({}).", health.label()));
+                } else {
+                    log.log("Started without health monitoring.");
+                }
+                return Ok(());
             }
-            return Ok(());
+        } else {
+            stable_since = None;
         }
         if started.elapsed() >= timeout {
             log.log("Health check timed out.");
@@ -245,6 +261,7 @@ fn wait_until_ready(
 pub(crate) enum EarlyExitKind {
     OneShotCli,
     AuthRequired,
+    PrerequisiteMissing,
     Crashed,
     Unknown,
 }
@@ -266,8 +283,21 @@ pub(crate) fn classify_early_exit(status: ExitStatus, text: &str) -> EarlyExitKi
     ]
     .iter()
     .any(|marker| lower.contains(marker));
+    // A daemon can reject an otherwise-correct start command because a runtime
+    // it depends on is not installed yet (for example Multica requires at
+    // least one supported AI agent CLI). That is not a wrong command.
+    let missing_prerequisite = [
+        "at least one supported",
+        "no ai agent clis were detected",
+        "no supported cli",
+        "install at least one supported cli",
+    ]
+    .iter()
+    .any(|marker| lower.contains(marker));
     if needs_auth {
         EarlyExitKind::AuthRequired
+    } else if missing_prerequisite {
+        EarlyExitKind::PrerequisiteMissing
     } else if status.success() && looks_like_help {
         EarlyExitKind::OneShotCli
     } else if !status.success() {
@@ -307,6 +337,7 @@ fn diagnose_early_exit(
     let advice = match classify_early_exit(status, &text) {
         EarlyExitKind::OneShotCli => " It printed its command-line help, so it is a one-shot CLI rather than a long-running service. Configure a start command that stays in the foreground (often a `serve`/`daemon start --foreground` subcommand) and test it.",
         EarlyExitKind::AuthRequired => " It appears to need authentication or first-time setup. Run its login/setup command before starting it here.",
+        EarlyExitKind::PrerequisiteMissing => " The start command looks correct, but the daemon exited because a required runtime or CLI is missing. Install at least one supported AI agent CLI (for example `claude` or `codex`) and try again.",
         EarlyExitKind::Crashed => " Check the service log for the failure and adjust the start command or its environment.",
         EarlyExitKind::Unknown => " It may be a command-line tool that does not stay running in the background; configure a long-running start command.",
     };
@@ -569,6 +600,11 @@ pub fn health_for(method: &Method, record: &InstalledApp, app_data: &Path) -> bo
             let app_dir = probe::app_dir(app_data, None, &record.app_id);
             let command = expand_command(&command, record, &app_dir);
             run_exec_health(&command, &service_env(method))
+        }
+        HealthCheck::ExecOutput { command, contains } => {
+            let app_dir = probe::app_dir(app_data, None, &record.app_id);
+            let command = expand_command(&command, record, &app_dir);
+            run_exec_health_output(&command, &service_env(method), &contains)
         }
         HealthCheck::Process | HealthCheck::None => true,
     }
@@ -1281,6 +1317,11 @@ fn check_health(health: &HealthCheck, ctx: &MethodContext<'_>, record: &Installe
             let command = expand_command(command, record, &app_dir);
             run_exec_health(&command, &service_env(ctx.method))
         }
+        HealthCheck::ExecOutput { command, contains } => {
+            let app_dir = probe::app_dir(ctx.app_data, ctx.install_root, &ctx.recipe.id);
+            let command = expand_command(command, record, &app_dir);
+            run_exec_health_output(&command, &service_env(ctx.method), contains)
+        }
         HealthCheck::Process | HealthCheck::None => true,
     }
 }
@@ -1298,6 +1339,31 @@ fn run_exec_health(command: &[String], env: &HashMap<String, String>) -> bool {
         .status()
         .map(|status| status.success())
         .unwrap_or(false)
+}
+
+fn run_exec_health_output(
+    command: &[String],
+    env: &HashMap<String, String>,
+    contains: &str,
+) -> bool {
+    if command.is_empty() || contains.trim().is_empty() {
+        return false;
+    }
+    let Ok(output) = Command::new(&command[0])
+        .args(&command[1..])
+        .envs(env)
+        .stdin(Stdio::null())
+        .output()
+    else {
+        return false;
+    };
+    if !output.status.success() {
+        return false;
+    }
+    let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+    text.push_str(&String::from_utf8_lossy(&output.stderr));
+    text.to_ascii_lowercase()
+        .contains(&contains.to_ascii_lowercase())
 }
 
 fn health_http(url: &str) -> bool {
@@ -1331,9 +1397,14 @@ fn wait_for_health(
             (HealthCheck::Port { port }, _) => {
                 TcpStream::connect(("127.0.0.1", *port)).is_ok()
             }
-            (HealthCheck::Exec { .. }, Some(record)) => check_health(&health, ctx, record),
+            (HealthCheck::Exec { .. } | HealthCheck::ExecOutput { .. }, Some(record)) => {
+                check_health(&health, ctx, record)
+            }
             (HealthCheck::Exec { command }, None) => {
                 run_exec_health(command, &service_env(ctx.method))
+            }
+            (HealthCheck::ExecOutput { command, contains }, None) => {
+                run_exec_health_output(command, &service_env(ctx.method), contains)
             }
             _ => true,
         };
@@ -1367,6 +1438,14 @@ fn read_pid(app_data: &Path, app_id: &str) -> Option<i32> {
         .trim()
         .parse()
         .ok()
+}
+
+/// Removes a PID file only when it still belongs to the process that exited,
+/// so a newly started process is never hidden by an old waiter.
+fn clear_pid_if_matches(app_data: &Path, app_id: &str, pid: i32) {
+    if read_pid(app_data, app_id) == Some(pid) {
+        let _ = fs::remove_file(probe::pid_path(app_data, app_id));
+    }
 }
 
 fn process_alive(pid: i32) -> bool {
@@ -1799,7 +1878,8 @@ mod tests {
     use super::{
         classify_early_exit, container_image, container_run_command, exited_during_grace,
         expand_command, launch_executables, manager_install, manager_uninstall, read_bom,
-        resolve_start_command, write_bom, Bom, EarlyExitKind, MethodContext,
+        resolve_start_command, run_exec_health_output, write_bom, Bom, EarlyExitKind,
+        MethodContext,
     };
     use crate::catalog::{ImageSpec, Method, MethodKind, Recipe};
     use crate::db::InstalledApp;
@@ -1872,6 +1952,30 @@ mod tests {
             classify_early_exit(ok, "Not logged in, please log in first"),
             EarlyExitKind::AuthRequired
         );
+        assert_eq!(
+            classify_early_exit(
+                failed,
+                "The Multica daemon is running but no AI agent CLIs were detected. Please install at least one supported CLI."
+            ),
+            EarlyExitKind::PrerequisiteMissing
+        );
+    }
+
+    #[test]
+    fn exec_output_health_requires_matching_output() {
+        let env = std::collections::HashMap::new();
+        let running = vec![
+            "sh".to_string(),
+            "-c".to_string(),
+            "echo running".to_string(),
+        ];
+        let stopped = vec![
+            "sh".to_string(),
+            "-c".to_string(),
+            "echo stopped".to_string(),
+        ];
+        assert!(run_exec_health_output(&running, &env, "running"));
+        assert!(!run_exec_health_output(&stopped, &env, "running"));
     }
 
     #[test]

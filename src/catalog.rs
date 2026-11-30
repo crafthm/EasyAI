@@ -448,6 +448,10 @@ pub struct VersionSource {
 pub enum HealthCheck {
     Http { url: String },
     Exec { command: Vec<String> },
+    /// Runs a status command and requires its output to contain a marker.
+    /// Some CLIs (for example `multica daemon status`) exit 0 even when the
+    /// service is stopped, so the exit code alone is not a health signal.
+    ExecOutput { command: Vec<String>, contains: String },
     Port { port: u16 },
     Process,
     None,
@@ -458,7 +462,10 @@ impl HealthCheck {
     pub fn is_active(&self) -> bool {
         matches!(
             self,
-            HealthCheck::Http { .. } | HealthCheck::Exec { .. } | HealthCheck::Port { .. }
+            HealthCheck::Http { .. }
+                | HealthCheck::Exec { .. }
+                | HealthCheck::ExecOutput { .. }
+                | HealthCheck::Port { .. }
         )
     }
 
@@ -466,6 +473,7 @@ impl HealthCheck {
         match self {
             HealthCheck::Http { .. } => "http",
             HealthCheck::Exec { .. } => "exec",
+            HealthCheck::ExecOutput { .. } => "exec-output",
             HealthCheck::Port { .. } => "port",
             HealthCheck::Process => "process",
             HealthCheck::None => "none",
@@ -483,6 +491,11 @@ impl HealthCheck {
                 Err(invalid("http"))
             }
             HealthCheck::Exec { command } if command.is_empty() => Err(invalid("exec")),
+            HealthCheck::ExecOutput { command, contains }
+                if command.is_empty() || contains.trim().is_empty() =>
+            {
+                Err(invalid("exec-output"))
+            }
             HealthCheck::Port { port } if *port == 0 => Err(invalid("port")),
             _ => Ok(()),
         }
@@ -1278,8 +1291,10 @@ impl Method {
             if !service.command.is_empty() {
                 commands.push(&service.command);
             }
-            if let Some(HealthCheck::Exec { command }) = &service.health {
-                commands.push(command);
+            match &service.health {
+                Some(HealthCheck::Exec { command })
+                | Some(HealthCheck::ExecOutput { command, .. }) => commands.push(command),
+                _ => {}
             }
             if let StopSpec::Command { command } = &service.stop {
                 commands.push(command);
@@ -2279,6 +2294,7 @@ mod tests {
     fn generic_health_checks_are_supported() {
         let valid = [
             json!({"type": "exec", "command": ["demo", "status"]}),
+            json!({"type": "exec_output", "command": ["demo", "status"], "contains": "running"}),
             json!({"type": "port", "port": 8080}),
             json!({"type": "process"}),
         ];
