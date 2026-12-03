@@ -678,7 +678,6 @@ pub struct RecipePreview {
     pub unusable: bool,
     pub hint: Option<String>,
     pub conflict: bool,
-    pub warnings: Vec<String>,
 }
 
 /// Describes why a candidate recipe cannot be used on `platform`, if it cannot.
@@ -1455,6 +1454,9 @@ fn preview_draft(
             recipe.id
         ));
     }
+    for warning in &warnings {
+        log::warn!(target: "catalog", "Recipe preview for {}: {warning}", repo.html_url);
+    }
 
     Ok(RecipePreview {
         recipe,
@@ -1466,7 +1468,6 @@ fn preview_draft(
         unusable: availability.unusable,
         hint: availability.hint,
         conflict,
-        warnings,
     })
 }
 
