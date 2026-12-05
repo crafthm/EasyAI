@@ -193,7 +193,6 @@ export type RecipePreview = {
   unusable: boolean
   hint: string | null
   conflict: boolean
-  warnings: string[]
 }
 
 export type BundleEntry = {

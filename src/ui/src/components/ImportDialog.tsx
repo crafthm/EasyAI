@@ -179,11 +179,6 @@ export function ImportDialog({ onClose, onImported }: Props) {
                 This app is already in your catalog. See the note below for what to do.
               </p>
             )}
-            {preview.warnings.map((warning) => (
-              <p key={warning} className="preview-warning">
-                {warning}
-              </p>
-            ))}
           </div>
         )}
 
