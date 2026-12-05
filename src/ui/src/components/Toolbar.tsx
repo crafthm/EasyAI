@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { exportBundle, previewBundle, type BundleEntry } from '../api/apps'
+import {
+  exportBundle,
+  previewBundle,
+  reportUiError,
+  type BundleEntry,
+} from '../api/apps'
 import {
   CloseIcon,
   ExportIcon,
@@ -90,6 +95,7 @@ export function Toolbar({
       setImportOpen(false)
       setSettingsOpen(false)
     } catch (err) {
+      reportUiError('preview bundle', err)
       setNotice({ kind: 'error', text: String(err) })
     } finally {
       setActionBusy(false)
@@ -103,6 +109,7 @@ export function Toolbar({
       const path = await exportBundle()
       if (path) setNotice({ kind: 'info', text: `Exported to ${path}` })
     } catch (err) {
+      reportUiError('export bundle', err)
       setNotice({ kind: 'error', text: String(err) })
     } finally {
       setActionBusy(false)

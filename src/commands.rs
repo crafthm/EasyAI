@@ -425,9 +425,15 @@ pub async fn preview_recipe(
     url: String,
 ) -> Result<RecipePreview, String> {
     let app_data = state.app_data_dir.clone();
-    tauri::async_runtime::spawn_blocking(move || catalog::preview_recipe(&app_data, &url))
-        .await
-        .map_err(|err| format!("Failed to preview the recipe: {err}"))?
+    let preview = tauri::async_runtime::spawn_blocking(move || {
+        catalog::preview_recipe(&app_data, &url)
+    })
+    .await
+    .map_err(|err| format!("Failed to preview the recipe: {err}"))??;
+    for warning in &preview.warnings {
+        log::info!(target: "import", "preview {}: {}", preview.source_url, warning);
+    }
+    Ok(preview)
 }
 
 #[tauri::command]
@@ -440,11 +446,15 @@ pub async fn import_recipe(
 ) -> Result<(), String> {
     authorize("import_recipe", origin, confirmed)?;
     let app_data = state.app_data_dir.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let result = tauri::async_runtime::spawn_blocking(move || {
         catalog::import_recipe(&app_data, &url, &sha256).map(|_| ())
     })
     .await
-    .map_err(|err| format!("Failed to import the recipe: {err}"))?
+    .map_err(|err| format!("Failed to import the recipe: {err}"))?;
+    if let Err(err) = &result {
+        log::warn!(target: "import", "import failed: {err}");
+    }
+    result
 }
 
 #[tauri::command]
@@ -647,11 +657,13 @@ pub async fn preview_bundle(
 ) -> Result<Vec<BundleEntry>, String> {
     let app_data = state.app_data_dir.clone();
     let db_path = state.db_path.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let entries = tauri::async_runtime::spawn_blocking(move || {
         crate::bundle::preview(&db_path, &app_data, &json)
     })
     .await
-    .map_err(|err| format!("Failed to read the bundle: {err}"))?
+    .map_err(|err| format!("Failed to read the bundle: {err}"))??;
+    log_bundle_messages(&entries);
+    Ok(entries)
 }
 
 #[tauri::command]
@@ -664,11 +676,24 @@ pub async fn import_bundle(
     authorize("import_bundle", origin, confirmed)?;
     let app_data = state.app_data_dir.clone();
     let db_path = state.db_path.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let result = tauri::async_runtime::spawn_blocking(move || {
         crate::bundle::import(&db_path, &app_data, &json)
     })
     .await
-    .map_err(|err| format!("Failed to import the bundle: {err}"))?
+    .map_err(|err| format!("Failed to import the bundle: {err}"))?;
+    match &result {
+        Ok(entries) => log_bundle_messages(entries),
+        Err(err) => log::warn!(target: "import", "bundle import failed: {err}"),
+    }
+    result
+}
+
+fn log_bundle_messages(entries: &[BundleEntry]) {
+    for entry in entries {
+        if let Some(message) = &entry.message {
+            log::info!(target: "import", "bundle {}: {}", entry.id, message);
+        }
+    }
 }
 
 #[tauri::command]

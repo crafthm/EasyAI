@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
-import { importBundle, installApp, type BundleEntry } from '../api/apps'
+import {
+  importBundle,
+  installApp,
+  reportUiError,
+  type BundleEntry,
+} from '../api/apps'
 
 type Item = BundleEntry & {
   phase: 'pending' | 'installing' | 'done' | 'failed'
@@ -73,6 +78,7 @@ export function BundleImportDialog({
             itemIndex === index ? { ...item, phase: 'done' } : item,
           )
         } catch (err) {
+          reportUiError(`install ${entry.id}`, err)
           current = current.map((item, itemIndex) =>
             itemIndex === index
               ? { ...item, phase: 'failed', error: String(err) }
@@ -83,6 +89,7 @@ export function BundleImportDialog({
       }
       importedAll = true
     } catch (err) {
+      reportUiError('import bundle', err)
       setError(String(err))
     } finally {
       setBusy(false)

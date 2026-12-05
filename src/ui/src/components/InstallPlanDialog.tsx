@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   planInstall,
+  reportUiError,
   type AppSummary,
   type InstallPlan,
 } from '../api/apps'
@@ -42,6 +43,7 @@ export function InstallPlanDialog({
       })
       .catch((err) => {
         if (!disposed) {
+          reportUiError('plan install', err)
           setPlan(null)
           setError(String(err))
         }
@@ -77,6 +79,7 @@ export function InstallPlanDialog({
       onInstalled()
       onClose()
     } catch (err) {
+      reportUiError('install app', err)
       setError(String(err))
       setBusy(false)
     }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   importRecipe,
   previewRecipe,
+  reportUiError,
   type RecipePreview,
 } from '../api/apps'
 
@@ -36,6 +37,7 @@ export function ImportDialog({ onClose, onImported }: Props) {
     try {
       setPreview(await previewRecipe(value))
     } catch (err) {
+      reportUiError('preview recipe', err)
       setError(String(err))
     } finally {
       setBusy(false)
@@ -51,6 +53,7 @@ export function ImportDialog({ onClose, onImported }: Props) {
       onImported()
       onClose()
     } catch (err) {
+      reportUiError('import recipe', err)
       setError(String(err))
       setBusy(false)
     }
