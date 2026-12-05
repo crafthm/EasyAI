@@ -239,10 +239,10 @@ Default preference tiers (context still matters):
 
 ```
 T0  Official desktop/portable/installer with lifecycle support
-T1  Official release binary or official container image
+T1  Official container image (including Dockerfile/compose)
 T2  Official package manager / language wheel / brew / winget
 T3  Install script / community package / distro package
-T4  Source build / VCS install (advanced, explicit opt-in)
+T4  Release archive extraction / source build / VCS install (advanced, explicit opt-in)
 ```
 
 Examples where the tier changes:

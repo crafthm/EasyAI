@@ -166,6 +166,22 @@ export type RecipeMethod = {
   manageable?: boolean | null
 }
 
+export type MethodOption = {
+  id: string
+  kind: string
+  tier: string
+  label: string
+  detail: string
+  available: boolean
+  reason: string | null
+}
+
+export type InstallOptions = {
+  /** Install method chosen when the app was imported, if any. */
+  defaultMethodId: string | null
+  methods: MethodOption[]
+}
+
 export type Recipe = {
   id: string
   name: string
@@ -187,6 +203,8 @@ export type RecipePreview = {
   recipe: Recipe
   sourceUrl: string
   sha256: string
+  /** Methods this machine can auto-install, ordered by tier priority. */
+  methodOptions: MethodOption[]
   platform: string
   supported: boolean
   detectedPlatforms: string[]
@@ -322,10 +340,19 @@ export function previewRecipe(url: string): Promise<RecipePreview> {
   return invoke('preview_recipe', { url })
 }
 
-export function importRecipe(url: string, sha256: string): Promise<void> {
+export function appMethodOptions(appId: string): Promise<InstallOptions> {
+  return invoke('app_method_options', { appId })
+}
+
+export function importRecipe(
+  url: string,
+  sha256: string,
+  methodId: string | null,
+): Promise<void> {
   return invoke('import_recipe', {
     url,
     sha256,
+    methodId,
     origin: 'ui',
     confirmed: true,
   })

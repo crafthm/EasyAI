@@ -27,8 +27,8 @@ const TIER_INFO: Record<string, { title: string; detail: string }> = {
     detail: 'Lifecycle-capable official packaging',
   },
   T1: {
-    title: 'Official release binary / container',
-    detail: 'Release archives and official images',
+    title: 'Official container image',
+    detail: 'Dockerfile, compose, official images',
   },
   T2: {
     title: 'Official package manager / language wheel',
@@ -39,8 +39,8 @@ const TIER_INFO: Record<string, { title: string; detail: string }> = {
     detail: 'Install scripts, community taps, apt/dnf/pacman',
   },
   T4: {
-    title: 'Source build / direct Git install',
-    detail: 'Advanced; requires explicit opt-in',
+    title: 'Release archive / source build / Git install',
+    detail: 'Archive extraction, source builds; advanced opt-in',
   },
 }
 

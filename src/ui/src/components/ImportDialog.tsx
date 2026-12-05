@@ -14,6 +14,7 @@ type Props = {
 export function ImportDialog({ onClose, onImported }: Props) {
   const [url, setUrl] = useState('')
   const [preview, setPreview] = useState<RecipePreview | null>(null)
+  const [selectedMethodId, setSelectedMethodId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -34,8 +35,11 @@ export function ImportDialog({ onClose, onImported }: Props) {
     setBusy(true)
     setError(null)
     setPreview(null)
+    setSelectedMethodId(null)
     try {
-      setPreview(await previewRecipe(value))
+      const next = await previewRecipe(value)
+      setPreview(next)
+      setSelectedMethodId(next.methodOptions[0]?.id ?? null)
     } catch (err) {
       reportUiError('preview recipe', err)
       setError(String(err))
@@ -49,7 +53,7 @@ export function ImportDialog({ onClose, onImported }: Props) {
     setBusy(true)
     setError(null)
     try {
-      await importRecipe(preview.sourceUrl, preview.sha256)
+      await importRecipe(preview.sourceUrl, preview.sha256, selectedMethodId)
       onImported()
       onClose()
     } catch (err) {
@@ -111,6 +115,7 @@ export function ImportDialog({ onClose, onImported }: Props) {
             onChange={(event) => {
               setUrl(event.target.value)
               setPreview(null)
+              setSelectedMethodId(null)
               setError(null)
             }}
             onKeyDown={(event) => {
@@ -157,6 +162,28 @@ export function ImportDialog({ onClose, onImported }: Props) {
                   ? 'Draft · no install method'
                   : `${currentMethod?.kind ?? methods[0]?.kind ?? 'release'} · ${methods.length} platform${methods.length === 1 ? '' : 's'}`}
               </dd>
+              {preview.methodOptions.length > 0 && (
+                <>
+                  <dt>Install method</dt>
+                  <dd>
+                    <select
+                      className="popover-input"
+                      aria-label="Install method"
+                      value={selectedMethodId ?? ''}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setSelectedMethodId(event.target.value || null)
+                      }
+                    >
+                      {preview.methodOptions.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.tier} · {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </dd>
+                </>
+              )}
               {!draft && (
                 <>
                   <dt>Asset ({preview.platform})</dt>

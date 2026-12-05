@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import {
+  appMethodOptions,
   planInstall,
   reportUiError,
   type AppSummary,
   type InstallPlan,
+  type MethodOption,
 } from '../api/apps'
 
 type Props = {
@@ -34,10 +36,41 @@ export function InstallPlanDialog({
   const [error, setError] = useState<string | null>(null)
   const [allowAdvanced, setAllowAdvanced] = useState(true)
   const [allowElevation, setAllowElevation] = useState(true)
+  const [options, setOptions] = useState<MethodOption[]>([])
+  const [optionsLoading, setOptionsLoading] = useState(true)
+  const [selectedMethodId, setSelectedMethodId] = useState<string | null>(null)
 
   useEffect(() => {
     let disposed = false
-    planInstall(app.id, null, allowAdvanced, allowElevation, upgrade)
+    appMethodOptions(app.id)
+      .then((result) => {
+        if (disposed) return
+        const available = result.methods.filter((method) => method.available)
+        const preferred = upgrade ? app.methodId : result.defaultMethodId
+        const chosen =
+          preferred && available.some((method) => method.id === preferred)
+            ? preferred
+            : available[0]?.id ?? null
+        setOptions(result.methods)
+        setSelectedMethodId(chosen)
+      })
+      .catch((err) => {
+        if (disposed) return
+        reportUiError('load install methods', err)
+        setError(String(err))
+      })
+      .finally(() => {
+        if (!disposed) setOptionsLoading(false)
+      })
+    return () => {
+      disposed = true
+    }
+  }, [app.id, app.methodId, upgrade])
+
+  useEffect(() => {
+    if (optionsLoading) return
+    let disposed = false
+    planInstall(app.id, selectedMethodId, allowAdvanced, allowElevation, upgrade)
       .then((next) => {
         if (!disposed) setPlan(next)
       })
@@ -54,7 +87,14 @@ export function InstallPlanDialog({
     return () => {
       disposed = true
     }
-  }, [app.id, allowAdvanced, allowElevation, upgrade])
+  }, [
+    app.id,
+    allowAdvanced,
+    allowElevation,
+    upgrade,
+    selectedMethodId,
+    optionsLoading,
+  ])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -71,7 +111,7 @@ export function InstallPlanDialog({
     try {
       await install(
         app.id,
-        plan.methodId,
+        selectedMethodId ?? plan.methodId,
         allowAdvanced,
         allowElevation,
         upgrade,
@@ -125,6 +165,42 @@ export function InstallPlanDialog({
 
         {plan && (
           <>
+            {options.length > 0 && (
+              <div className="plan-section">
+                <label className="detail-row">
+                  <span>Install method</span>
+                  <select
+                    className="popover-input"
+                    aria-label="Install method"
+                    value={selectedMethodId ?? ''}
+                    disabled={busy || optionsLoading}
+                    onChange={(event) => {
+                      setLoading(true)
+                      setSelectedMethodId(event.target.value || null)
+                    }}
+                  >
+                    {selectedMethodId === null && (
+                      <option value="" disabled>
+                        No usable method
+                      </option>
+                    )}
+                    {options.map((option) => (
+                      <option
+                        key={option.id}
+                        value={option.id}
+                        disabled={!option.available}
+                      >
+                        {option.tier} · {option.label}
+                        {option.available || !option.reason
+                          ? ''
+                          : ` — ${option.reason}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
+
             <dl className="preview-grid">
               <dt>Method</dt>
               <dd>

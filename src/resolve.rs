@@ -43,7 +43,7 @@ impl MethodSettings {
 pub fn tier_for(method: &Method) -> &'static str {
     match method.kind {
         MethodKind::Portable => "T0",
-        MethodKind::Release | MethodKind::Container => "T1",
+        MethodKind::Container => "T1",
         MethodKind::PackageManager => match method
             .package
             .as_ref()
@@ -54,9 +54,134 @@ pub fn tier_for(method: &Method) -> &'static str {
             _ => "T3",
         },
         MethodKind::Language => "T2",
-        MethodKind::Script | MethodKind::Universal => "T3",
-        MethodKind::Source | MethodKind::Vcs => "T4",
+        MethodKind::Script => "T3",
+        MethodKind::Universal => match method.universal.as_ref().map(|spec| spec.format.as_str()) {
+            Some("appimage") => "T0",
+            _ => "T3",
+        },
+        MethodKind::Release | MethodKind::Source | MethodKind::Vcs => "T4",
     }
+}
+
+/// One install method offered to the user in a selection dropdown.
+///
+/// The list is ordered by the user's configured tier priority so the highest
+/// preferred method comes first; `available` marks whether the machine can run
+/// it right now, and `reason` explains why it cannot.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MethodOption {
+    pub id: String,
+    pub kind: String,
+    pub tier: String,
+    pub label: String,
+    pub detail: String,
+    pub available: bool,
+    pub reason: Option<String>,
+}
+
+/// Install methods offered for a single application, ordered by the user's
+/// configured tier priority.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallOptions {
+    /// The method chosen when the app was imported, if any.
+    pub default_method_id: Option<String>,
+    pub methods: Vec<MethodOption>,
+}
+
+/// Builds the ordered list of install methods for `recipe` on this machine.
+///
+/// Only methods that target the current OS/architecture and whose tier is
+/// enabled are included; `available` marks whether the machine can run the
+/// method right now and `reason` explains why it cannot. The list is sorted by
+/// the user's tier priority (most preferred first).
+pub fn method_options(
+    recipe: &Recipe,
+    profile: &HardwareProfile,
+    settings: &MethodSettings,
+) -> Vec<MethodOption> {
+    let preferences = Preferences {
+        allow_elevation: true,
+        allow_advanced: true,
+        preferred_method: None,
+        replace_existing: false,
+        settings: settings.clone(),
+    };
+    let mut options: Vec<(usize, i32, MethodOption)> = recipe
+        .methods
+        .iter()
+        .filter(|method| method.when.matches_platform(&profile.os, &profile.arch))
+        .filter(|method| settings.tier_enabled(tier_for(method)))
+        .map(|method| {
+            let tier = tier_for(method);
+            let order = settings
+                .order
+                .iter()
+                .position(|item| item == tier)
+                .unwrap_or(settings.order.len());
+            let availability = hard_filter(method, profile, &preferences);
+            let option = MethodOption {
+                id: method.id.clone(),
+                kind: method.kind.as_str().to_string(),
+                tier: tier.to_string(),
+                label: method_label(method, &profile.platform),
+                detail: method_detail(method),
+                available: availability.is_ok(),
+                reason: availability.err(),
+            };
+            (order, -method.prefer, option)
+        })
+        .collect();
+    options.sort_by(|left, right| {
+        left.0
+            .cmp(&right.0)
+            .then_with(|| left.1.cmp(&right.1))
+            .then_with(|| left.2.id.cmp(&right.2.id))
+    });
+    options.into_iter().map(|(_, _, option)| option).collect()
+}
+
+fn method_label(method: &Method, platform: &str) -> String {
+    if let Some(label) = &method.label {
+        return label.clone();
+    }
+    match method.kind {
+        MethodKind::Release | MethodKind::Portable => method
+            .source
+            .as_ref()
+            .and_then(|source| {
+                source
+                    .asset
+                    .get(platform)
+                    .cloned()
+                    .or_else(|| source.asset.values().next().cloned())
+            })
+            .unwrap_or_else(|| method.id.clone()),
+        MethodKind::Language => method
+            .language
+            .as_ref()
+            .map(|language| format!("{} · {}", language.ecosystem, language.package))
+            .unwrap_or_else(|| method.id.clone()),
+        MethodKind::PackageManager => method
+            .package
+            .as_ref()
+            .map(|package| format!("{} · {}", package.manager, package.package))
+            .unwrap_or_else(|| method.id.clone()),
+        MethodKind::Container => method
+            .image
+            .as_ref()
+            .map(|image| match &image.tag {
+                Some(tag) if !tag.is_empty() => format!("{}:{}", image.image, tag),
+                _ => image.image.clone(),
+            })
+            .unwrap_or_else(|| method.id.clone()),
+        _ => method.id.clone(),
+    }
+}
+
+fn method_detail(method: &Method) -> String {
+    format!("{} · {}", method.kind.as_str(), method.id)
 }
 
 #[derive(Debug, Clone, Default)]
@@ -299,7 +424,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{resolve, Preferences};
+    use super::{method_options, resolve, Preferences};
     use crate::catalog::Recipe;
     use crate::probe::HardwareProfile;
 
@@ -458,7 +583,13 @@ mod tests {
             "image": { "image": "demo", "tag": "latest" },
             "version": { "type": "image", "image": "demo" },
             "uninstall": { "native": true }
-        }, release("release", 10)]));
+        }, {
+            "id": "script",
+            "kind": "script",
+            "prefer": 10,
+            "script": { "url": "https://example.com/install.sh" },
+            "uninstall": { "keep_paths": [] }
+        }]));
         let mut profile = profile();
         profile.runtimes.insert("docker".to_string());
         let plan = resolve(&recipe, &profile, &Preferences::default(), &[]).unwrap();
@@ -466,7 +597,7 @@ mod tests {
         assert!(plan
             .rejected
             .iter()
-            .any(|item| item.method_id == "release" && item.reason.contains("Lower score")));
+            .any(|item| item.method_id == "script" && item.reason.contains("Lower score")));
     }
 
     fn portable(id: &str, prefer: i32) -> serde_json::Value {
@@ -480,9 +611,20 @@ mod tests {
         })
     }
 
+    fn container(id: &str, prefer: i32) -> serde_json::Value {
+        json!({
+            "id": id,
+            "kind": "container",
+            "prefer": prefer,
+            "image": { "image": "demo", "tag": "latest" },
+            "version": { "type": "image", "image": "demo" },
+            "uninstall": { "native": true }
+        })
+    }
+
     #[test]
     fn tier_priority_beats_method_score() {
-        let recipe = recipe(json!([portable("portable", 0), release("release", 90)]));
+        let recipe = recipe(json!([portable("portable", 0), container("container", 90)]));
         let plan = resolve(&recipe, &profile(), &Preferences::default(), &[]).unwrap();
         assert_eq!(plan.method_id, "portable");
         assert_eq!(plan.tier, "T0");
@@ -490,7 +632,7 @@ mod tests {
 
     #[test]
     fn tier_order_is_user_configurable() {
-        let recipe = recipe(json!([portable("portable", 0), release("release", 90)]));
+        let recipe = recipe(json!([portable("portable", 0), container("container", 90)]));
         let settings = super::MethodSettings {
             order: vec![
                 "T1".to_string(),
@@ -511,12 +653,12 @@ mod tests {
             &[],
         )
         .unwrap();
-        assert_eq!(plan.method_id, "release");
+        assert_eq!(plan.method_id, "container");
     }
 
     #[test]
     fn disabled_tier_is_rejected() {
-        let recipe = recipe(json!([portable("portable", 0), release("release", 90)]));
+        let recipe = recipe(json!([portable("portable", 0), container("container", 90)]));
         let mut settings = super::MethodSettings::default();
         settings.enabled.insert("T0".to_string(), false);
         let plan = resolve(
@@ -529,11 +671,106 @@ mod tests {
             &[],
         )
         .unwrap();
-        assert_eq!(plan.method_id, "release");
+        assert_eq!(plan.method_id, "container");
         assert!(plan
             .rejected
             .iter()
             .any(|item| item.method_id == "portable" && item.reason.contains("T0")));
+    }
+
+    #[test]
+    fn method_options_are_ordered_and_marked_available() {
+        let mut container = container("container", 90);
+        container["when"] = json!({ "runtime": ["docker"] });
+        let recipe = recipe(json!([container, portable("portable", 0)]));
+        let options = method_options(&recipe, &profile(), &super::MethodSettings::default());
+        assert_eq!(
+            options
+                .iter()
+                .map(|option| option.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["portable", "container"]
+        );
+        assert_eq!(options[0].tier, "T0");
+        assert!(options[0].available);
+        assert_eq!(options[1].tier, "T1");
+        assert!(!options[1].available);
+        assert!(options[1].reason.as_deref().unwrap().contains("runtime"));
+    }
+
+    #[test]
+    fn method_options_respect_configured_order_and_enabled_tiers() {
+        let recipe = recipe(json!([portable("portable", 0), container("container", 90)]));
+        let mut settings = super::MethodSettings {
+            order: vec![
+                "T1".to_string(),
+                "T0".to_string(),
+                "T2".to_string(),
+                "T3".to_string(),
+                "T4".to_string(),
+            ],
+            enabled: std::collections::HashMap::new(),
+        };
+        let ordered = method_options(&recipe, &profile(), &settings);
+        assert_eq!(
+            ordered
+                .iter()
+                .map(|option| option.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["container", "portable"]
+        );
+        settings.enabled.insert("T0".to_string(), false);
+        let filtered = method_options(&recipe, &profile(), &settings);
+        assert_eq!(
+            filtered
+                .iter()
+                .map(|option| option.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["container"]
+        );
+    }
+
+    #[test]
+    fn release_methods_are_t4_and_show_the_published_asset_name() {
+        let mut release = portable("release", 0);
+        release["kind"] = json!("release");
+        release["label"] = json!("demo-1.2.3-linux-x86_64.tar.gz");
+        release["source"] = json!({
+            "repo": "owner/repo",
+            "asset": { "linux-x86_64": "demo-{version}-linux-x86_64.tar.gz" }
+        });
+        let recipe = recipe(json!([release]));
+        let options = method_options(&recipe, &profile(), &super::MethodSettings::default());
+        assert_eq!(options.len(), 1);
+        assert_eq!(options[0].tier, "T4");
+        assert_eq!(options[0].label, "demo-1.2.3-linux-x86_64.tar.gz");
+    }
+
+    #[test]
+    fn universal_methods_use_appimage_t0_and_other_formats_t3() {
+        let universal = |id: &str, format: &str| {
+            json!({
+                "id": id,
+                "kind": "universal",
+                "prefer": 0,
+                "version": { "type": "github-release", "repo": "owner/repo" },
+                "universal": { "format": format, "ref": "demo-{version}.bin" },
+                "uninstall": { "native": true }
+            })
+        };
+        let recipe = recipe(json!([
+            universal("appimage", "appimage"),
+            universal("flatpak", "flatpak")
+        ]));
+        let options = method_options(&recipe, &profile(), &super::MethodSettings::default());
+        assert_eq!(options.len(), 2);
+        assert_eq!(
+            options
+                .iter()
+                .map(|option| (option.id.as_str(), option.tier.as_str()))
+                .collect::<Vec<_>>(),
+            vec![("appimage", "T0"), ("flatpak", "T3")]
+        );
     }
 
     #[test]

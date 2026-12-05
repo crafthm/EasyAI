@@ -1162,12 +1162,13 @@ fn install_universal(
         .universal
         .as_ref()
         .ok_or_else(|| "Universal method has no universal section.".to_string())?;
+    let source = universal_source(universal)?;
     fs::create_dir_all(app_dir)
         .map_err(|err| format!("Failed to create the app directory: {err}"))?;
     match universal.format.as_str() {
         "appimage" => {
             let path = app_dir.join("app.AppImage");
-            ensure_archive(&universal.reference, &path, None, log)?;
+            ensure_archive(&source, &path, None, log)?;
             let mut permissions = fs::metadata(&path)
                 .map_err(|err| format!("Failed to read AppImage metadata: {err}"))?
                 .permissions();
@@ -1177,30 +1178,59 @@ fn install_universal(
                 .map_err(|err| format!("Failed to make AppImage executable: {err}"))?;
         }
         "flatpak" => {
+            let mut command = vec!["flatpak".to_string(), "install".to_string()];
+            if is_url(&source) {
+                command.push("--user".to_string());
+            }
+            command.push("-y".to_string());
+            command.push("--noninteractive".to_string());
+            command.push(if is_url(&source) {
+                download_universal(ctx, universal, &source, "flatpak", log)?
+                    .to_string_lossy()
+                    .to_string()
+            } else {
+                source.clone()
+            });
+            run_command(&command, None, &HashMap::new(), log)?;
+        }
+        "snap" => {
+            let mut command = vec!["snap".to_string(), "install".to_string()];
+            if is_url(&source) {
+                command.push("--dangerous".to_string());
+                command.push(
+                    download_universal(ctx, universal, &source, "snap", log)?
+                        .to_string_lossy()
+                        .to_string(),
+                );
+            } else {
+                command.push(source.clone());
+            }
             run_command(
-                &[
-                    "flatpak".to_string(),
-                    "install".to_string(),
-                    "-y".to_string(),
-                    "--noninteractive".to_string(),
-                    universal.reference.clone(),
-                ],
+                &elevate(command, ctx.method.elevation),
                 None,
                 &HashMap::new(),
                 log,
             )?;
         }
-        "snap" => {
-            run_command(
-                &[
-                    "snap".to_string(),
-                    "install".to_string(),
-                    universal.reference.clone(),
-                ],
+        "deb" => {
+            let bundle = download_universal(ctx, universal, &source, "deb", log)?;
+            let command = manager_install(
+                "apt-get",
+                &bundle.to_string_lossy(),
                 None,
-                &HashMap::new(),
-                log,
-            )?;
+                ctx.method.elevation,
+            );
+            run_command(&command, None, &HashMap::new(), log)?;
+        }
+        "rpm" => {
+            let bundle = download_universal(ctx, universal, &source, "rpm", log)?;
+            let command = manager_install(
+                "dnf",
+                &bundle.to_string_lossy(),
+                None,
+                ctx.method.elevation,
+            );
+            run_command(&command, None, &HashMap::new(), log)?;
         }
         "nix" => {
             run_command(
@@ -1208,7 +1238,7 @@ fn install_universal(
                     "nix".to_string(),
                     "profile".to_string(),
                     "install".to_string(),
-                    universal.reference.clone(),
+                    source.clone(),
                 ],
                 None,
                 &HashMap::new(),
@@ -1220,9 +1250,54 @@ fn install_universal(
     log.log(format!("Installed {} via {}.", ctx.recipe.name, universal.format));
     Ok(installed(
         ctx,
-        universal.reference.clone(),
+        source,
         app_dir.to_string_lossy().to_string(),
     ))
+}
+
+fn universal_source(universal: &crate::catalog::UniversalSpec) -> Result<String, String> {
+    if let (Some(repo), Some(asset)) = (&universal.repo, &universal.asset) {
+        let release = fetch_latest_release(repo)?;
+        let version = normalize_version(&release.tag)?;
+        let name = asset.replace("{version}", &version);
+        return release
+            .assets
+            .iter()
+            .find(|candidate| candidate.name == name)
+            .map(|candidate| candidate.url.clone())
+            .ok_or_else(|| format!("Release {version} does not include '{name}'."));
+    }
+    Ok(universal.reference.clone())
+}
+
+fn is_url(value: &str) -> bool {
+    value.starts_with("https://") || value.starts_with("http://")
+}
+
+fn download_universal(
+    ctx: &MethodContext<'_>,
+    universal: &crate::catalog::UniversalSpec,
+    source: &str,
+    suffix: &str,
+    log: &mut JobLogger,
+) -> Result<std::path::PathBuf, String> {
+    let downloads = probe::downloads_dir(ctx.app_data);
+    fs::create_dir_all(&downloads)
+        .map_err(|err| format!("Failed to create download directory: {err}"))?;
+    let path = downloads.join(format!(
+        "{}-{}-{}.{}",
+        ctx.recipe.id, ctx.method.id, universal.format, suffix
+    ));
+    ensure_archive(source, &path, None, log)?;
+    Ok(path)
+}
+
+fn elevate(mut command: Vec<String>, elevation: bool) -> Vec<String> {
+    if elevation && unsafe { libc::geteuid() } != 0 {
+        command.insert(0, "sudo".to_string());
+        command.insert(1, "-n".to_string());
+    }
+    command
 }
 
 fn installed(ctx: &MethodContext<'_>, version: String, install_dir: String) -> InstalledApp {

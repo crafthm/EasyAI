@@ -425,15 +425,19 @@ pub async fn preview_recipe(
     url: String,
 ) -> Result<RecipePreview, String> {
     let app_data = state.app_data_dir.clone();
-    let preview = tauri::async_runtime::spawn_blocking(move || {
-        catalog::preview_recipe(&app_data, &url)
+    let db_path = state.db_path.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut preview = catalog::preview_recipe(&app_data, &url)?;
+        let profile = probe::collect(&app_data)?;
+        let settings = load_method_settings(&db_path);
+        preview.method_options = resolve::method_options(&preview.recipe, &profile, &settings)
+            .into_iter()
+            .filter(|option| option.available)
+            .collect();
+        Ok::<_, String>(preview)
     })
     .await
-    .map_err(|err| format!("Failed to preview the recipe: {err}"))??;
-    for warning in &preview.warnings {
-        log::info!(target: "import", "preview {}: {}", preview.source_url, warning);
-    }
-    Ok(preview)
+    .map_err(|err| format!("Failed to preview the recipe: {err}"))?
 }
 
 #[tauri::command]
@@ -441,13 +445,14 @@ pub async fn import_recipe(
     state: State<'_, AppState>,
     url: String,
     sha256: String,
+    method_id: Option<String>,
     origin: Option<String>,
     confirmed: Option<bool>,
 ) -> Result<(), String> {
     authorize("import_recipe", origin, confirmed)?;
     let app_data = state.app_data_dir.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        catalog::import_recipe(&app_data, &url, &sha256).map(|_| ())
+        catalog::import_recipe(&app_data, &url, &sha256, method_id).map(|_| ())
     })
     .await
     .map_err(|err| format!("Failed to import the recipe: {err}"))?;
@@ -455,6 +460,27 @@ pub async fn import_recipe(
         log::warn!(target: "import", "import failed: {err}");
     }
     result
+}
+
+#[tauri::command]
+pub async fn app_method_options(
+    state: State<'_, AppState>,
+    app_id: String,
+) -> Result<resolve::InstallOptions, String> {
+    let app_data = state.app_data_dir.clone();
+    let db_path = state.db_path.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let recipe = catalog::find(&app_data, &app_id)?.recipe;
+        let profile = probe::collect(&app_data)?;
+        let settings = load_method_settings(&db_path);
+        let methods = resolve::method_options(&recipe, &profile, &settings);
+        Ok::<_, String>(resolve::InstallOptions {
+            default_method_id: recipe.default_method_id.clone(),
+            methods,
+        })
+    })
+    .await
+    .map_err(|err| format!("Failed to load installation methods: {err}"))?
 }
 
 #[tauri::command]

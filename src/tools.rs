@@ -144,9 +144,9 @@ pub const TOOLS: &[ToolSpec] = &[
     },
     ToolSpec {
         name: "import_recipe",
-        description: "Add a reviewed recipe to the local catalog.",
+        description: "Add a reviewed recipe to the local catalog, optionally recording the chosen install method.",
         mutating: true,
-        inputs: &["url", "sha256", "origin", "confirmed"],
+        inputs: &["url", "sha256", "method_id", "origin", "confirmed"],
     },
     ToolSpec {
         name: "remove_app",

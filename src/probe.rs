@@ -65,7 +65,7 @@ pub fn collect(app_data: &Path) -> Result<HardwareProfile, String> {
         ]),
         managers: detect_binaries(&[
             "brew", "winget", "scoop", "choco", "apt-get", "dnf", "pacman", "zypper", "apk",
-            "nix",
+            "nix", "flatpak", "snap",
         ]),
         toolchains: detect_binaries(&[
             "git", "python3", "python", "node", "cargo", "go", "cmake", "make", "gcc", "java",

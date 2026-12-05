@@ -14,25 +14,32 @@ pub const TIERS: [&str; 5] = ["T0", "T1", "T2", "T3", "T4"];
 pub fn tier_for(method: &Method) -> &'static str {
     match method.kind {
         MethodKind::Portable => "T0",
-        MethodKind::Release | MethodKind::Container => "T1",
+        MethodKind::Container => "T1",
         MethodKind::PackageManager => match manager {
             "brew" | "winget" => "T2",
             _ => "T3",
         },
         MethodKind::Language => "T2",
-        MethodKind::Script | MethodKind::Universal => "T3",
-        MethodKind::Source | MethodKind::Vcs => "T4",
+        MethodKind::Script => "T3",
+        MethodKind::Universal => match format {
+            "appimage" => "T0",
+            _ => "T3",
+        },
+        MethodKind::Release | MethodKind::Source | MethodKind::Vcs => "T4",
     }
 }
 ```
 
 | Tier | 语义 | `MethodKind` |
 |---|---|---|
-| T0 | 官方桌面安装包 / 便携包 | `portable` |
-| T1 | 官方 release 二进制 / 官方容器镜像 | `release`、`container` |
+| T0 | 官方桌面安装包 / 便携包 / AppImage（解包即用） | `portable`、`universal`（appimage） |
+| T1 | 官方容器镜像（含 Dockerfile、compose） | `container` |
 | T2 | 官方包管理器 / 语言包管理器 | `package-manager`（brew/winget）、`language` |
-| T3 | 安装脚本 / 社区源 / 发行版原生包 | `script`、`universal`、`package-manager`（apt/dnf/pacman…） |
-| T4 | 源码构建 / 直接 Git 安装 | `source`、`vcs` |
+| T3 | 安装脚本 / 社区源 / 发行版原生包 | `script`、`universal`（flatpak/snap/deb/rpm）、`package-manager`（apt/dnf/pacman…） |
+| T4 | 源码构建 / 直接 Git 安装 / release 归档解包 | `source`、`vcs`、`release` |
+
+> 说明：`*-portable.zip` 这类资产按 `portable` 处理并归入 T0；普通 release 归档（如
+> `.tar.gz`）按 `release` 处理并归入 T4。Dockerfile / docker compose 属于 `container`，在 T1。
 
 无法判定任何可用安装方式的仓库不加档位，导入为 `draft: true`，界面按「无安装方式」呈现。
 
@@ -46,14 +53,20 @@ pub fn tier_for(method: &Method) -> &'static str {
 | 声明式清单 | `tauri.conf.json` 的 `bundle.targets`；`electron-builder.*` 的 `win/mac/linux.target`；`forge.config.js` 的 `makers` |
 | 归档内容 | `Contents/MacOS/<exe>`（macOS）、`.exe` + 依赖 DLL（Windows）、`usr/bin/<exe>` + `.desktop`（Linux） |
 
-### T1 官方 release 二进制 / 官方容器镜像
+### T1 官方容器镜像（含 Dockerfile / compose）
 
-- 资产名含平台词：`linux`、`gnu`、`musl`；`windows`、`win32`、`win64`、`mingw`、`msvc`；
-  `macos`、`mac`、`darwin`、`osx`、`apple`；
 - 资产名或体积显示镜像包：`docker`、`image`、`oci`，或含层的大 `.tar`；
 - release 资产为空时：`compose.yaml` / `docker-compose.yml` 中存在
   `services.*.image:`；
+- `Dockerfile` / `Containerfile` / `compose.yaml` 中的构建或服务定义（归为容器方式）；
 - README 中出现 `docker pull <registry>/<image>:<tag>`。
+
+### T4 release 归档解包 / 源码构建
+
+- 资产名含平台词：`linux`、`gnu`、`musl`；`windows`、`win32`、`win64`、`mingw`、`msvc`；
+  `macos`、`mac`、`darwin`、`osx`、`apple`；
+- 可解包归档：`.tar.gz`、`.tar.zst`、`.zip`、`.7z`、`.tar`；
+- 源码构建：`git clone` 后执行 CMake/Make/Meson/Cargo/Go 等构建命令。
 
 ### T2 官方包管理器 / 语言包管理器
 
@@ -111,16 +124,20 @@ pub fn tier_for(method: &Method) -> &'static str {
 | `aarch64`、`arm64`、`arm64e` | `aarch64` |
 | `x86_64`、`amd64`、`x64` | `x86_64` |
 | `i386`、`i686`、`x86` | `x86_64`（兼容） |
-| `armv7`、`armhf`、`386` | 不在目标平台内，跳过 |
+| `riscv64`、`loongarch64`、`ppc64le`、`s390x`、`mips64el`、`armv7`、`armhf`、`386` 等 | 不在目标平台内，跳过 |
 
-**关键规则：平台明确而架构缺失时不丢弃**，按 `x86_64` 兜底。
+**关键规则：**
+
+- 架构 token 必须作为独立词出现（例如 `farm` 不会命中 `arm`）；
+- 只要出现任意已知架构 token，就不再做 `x86_64` 兜底；未知架构会被排除；
+- 仅当名称完全没有架构标记时，才按 `x86_64` 兜底。
 
 ### 3.3 各档平台矩阵
 
 | Tier | linux | windows | macos | 架构来源 |
 |---|---|---|---|---|
 | T0 | `.deb`/`.rpm`/`.AppImage`/`usr/bin` | `.exe`/`.msi`/`.msix` | `.dmg`/`.pkg`/`Contents/MacOS` | 资产名 + 归档内容 |
-| T1 二进制 | `linux`/`gnu`/`musl` | `windows`/`win32`/`win64`/`mingw`/`msvc` | `macos`/`darwin`/`osx` | 资产名，缺省 `x86_64` |
+| T4 release 归档 | `linux`/`gnu`/`musl` | `windows`/`win32`/`win64`/`mingw`/`msvc` | `macos`/`darwin`/`osx` | 资产名，缺省 `x86_64` |
 | T1 容器 | 支持 | 支持 | 支持 | 不查 manifest，声明全架构 |
 | T2 brew | — | — | 支持 | 无架构区分 |
 | T2 winget/scoop | — | 支持 | — | 无架构区分 |
@@ -136,19 +153,19 @@ pub fn tier_for(method: &Method) -> &'static str {
 
 `src/catalog.rs` 中与平台判定相关的两个函数：
 
-- `archive_rank(name)` 只识别 `.tar.gz`、`.tar.zst`、`.zip`、`.7z`、`.tar`；
+- `asset_rank(name)` 识别可解包归档（`.tar.gz`、`.tar.zst`、`.zip`、`.7z`、`.tar`）以及
+  `.AppImage`、`.deb`、`.rpm`、`.flatpak`、`.snap` 等可直接安装的原生包；
+  `.dmg`、`.msi`、`.pkg` 等暂只用于推断平台；
 - `platforms_for_asset(name)` 要求名称同时含平台词与架构词，否则返回空。
-
-因此 `.dmg`、`.exe`、`.deb`、`.AppImage` 等原生安装包既不会被识别为可安装资产，也无法
-贡献平台信息；仅发布原生包的 macOS / Windows 应用会被判成「不支持本机」。
 
 导入流程的现状：
 
 | 场景 | 结果 |
 |---|---|
-| 有归档且有本机平台 | 正常生成 `release-<platform>` 方法 |
+| 有归档且有本机平台 | 每个可解包归档生成一个方法（`release` 或 `portable`） |
+| 有 AppImage/deb/rpm/flatpak/snap | 生成对应的 `universal` 方法，按本机包管理器判定可用性 |
 | 有归档但无本机平台 | 生成其他平台的方法，`supported = false` |
-| 无归档 | `draft = true`，`supported = true`（不准确） |
+| 无归档、仅原生安装包 | `draft = true`，界面提示需手工安装 |
 
 ## 5. 导入时的平台可用性提示
 

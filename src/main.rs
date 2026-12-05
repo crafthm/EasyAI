@@ -183,6 +183,7 @@ fn main() {
             commands::get_job_log,
             commands::preview_recipe,
             commands::import_recipe,
+            commands::app_method_options,
             commands::remove_app,
             commands::save_start_command,
             commands::detect_start_commands,

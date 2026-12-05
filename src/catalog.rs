@@ -7,6 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::resolve::MethodOption;
+
 const BUNDLED_RECIPES: &[&str] = &[include_str!("../catalog/ollama.json")];
 const IMPORT_SUBDIR: &str = "catalog/imported";
 
@@ -33,6 +35,10 @@ pub struct Recipe {
     pub methods: Vec<Method>,
     #[serde(default)]
     pub usage: Option<Usage>,
+    /// Install method chosen when the app was imported, used as the default
+    /// selection in the install dialog.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_method_id: Option<String>,
     #[serde(default, rename = "install", skip_serializing_if = "Option::is_none")]
     pub legacy_install: Option<serde_json::Value>,
     #[serde(default, rename = "service", skip_serializing_if = "Option::is_none")]
@@ -97,6 +103,10 @@ impl MethodKind {
 pub struct Method {
     pub id: String,
     pub kind: MethodKind,
+    /// Human-readable name from the upstream release asset, without the
+    /// `{version}` template used for downloads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     #[serde(default)]
     pub when: MethodWhen,
     #[serde(default)]
@@ -638,6 +648,12 @@ pub struct UniversalSpec {
     #[serde(rename = "ref")]
     pub reference: String,
     pub command: Option<Vec<String>>,
+    /// Repository and asset template used to resolve the download at install
+    /// time. When set, they take precedence over `reference`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asset: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -666,6 +682,10 @@ pub struct RecipePreview {
     pub recipe: Recipe,
     pub source_url: String,
     pub sha256: String,
+    /// Install methods the machine can auto-install, ordered by the user's
+    /// tier priority. Empty until the command layer fills it in.
+    #[serde(default)]
+    pub method_options: Vec<MethodOption>,
     /// The platform of the machine running the import, e.g. `linux-x86_64`.
     pub platform: String,
     /// Whether this machine has an install method for the application.
@@ -1455,13 +1475,14 @@ fn preview_draft(
         ));
     }
     for warning in &warnings {
-        log::warn!(target: "catalog", "Recipe preview for {}: {warning}", repo.html_url);
+        log::info!(target: "catalog", "Recipe preview for {}: {warning}", repo.html_url);
     }
 
     Ok(RecipePreview {
         recipe,
         source_url: repo.html_url,
         sha256,
+        method_options: Vec::new(),
         platform: platform.to_string(),
         supported: availability.supported,
         detected_platforms: availability.detected_platforms,
@@ -1475,6 +1496,7 @@ fn import_draft(
     app_data: &Path,
     input: &str,
     expected_sha256: &str,
+    method_id: Option<String>,
 ) -> Result<CatalogEntry, String> {
     let (owner, repo_name) = github_repo_from_input(input)?;
     let repo = crate::github::repo_summary(&owner, &repo_name)?;
@@ -1489,7 +1511,7 @@ fn import_draft(
             &platform,
         )
     });
-    let (recipe, _, analysis) =
+    let (mut recipe, _, analysis) =
         candidate_recipe(&owner, &repo, release.as_ref(), inference.as_ref());
     // Storing an invalid recipe would make it invisible: `entries` skips any
     // stored recipe that fails validation.
@@ -1515,6 +1537,12 @@ fn import_draft(
             .hint
             .unwrap_or_else(|| format!("This repository cannot be installed on {platform}.")));
     }
+    if let Some(id) = &method_id {
+        if recipe.method(id).is_none() {
+            return Err(format!("Unknown installation method '{id}'."));
+        }
+    }
+    recipe.default_method_id = method_id;
 
     let source = RecipeSource {
         url: repo.html_url,
@@ -1532,11 +1560,12 @@ pub fn import_recipe(
     app_data: &Path,
     input: &str,
     expected_sha256: &str,
+    method_id: Option<String>,
 ) -> Result<CatalogEntry, String> {
     if expected_sha256.trim().is_empty() {
         return Err("The recipe preview is missing its checksum. Preview it again.".to_string());
     }
-    import_draft(app_data, input, expected_sha256)
+    import_draft(app_data, input, expected_sha256, method_id)
 }
 
 pub fn update_imported_recipe(
@@ -1552,9 +1581,13 @@ pub fn update_imported_recipe(
     if stored.recipe.id != recipe.id {
         return Err("The imported recipe id does not match.".to_string());
     }
-    store_imported(app_data, recipe, &stored.source)?;
+    let mut next = recipe.clone();
+    if next.default_method_id.is_none() {
+        next.default_method_id = stored.recipe.default_method_id;
+    }
+    store_imported(app_data, &next, &stored.source)?;
     Ok(CatalogEntry {
-        recipe: recipe.clone(),
+        recipe: next,
         source: Some(stored.source),
     })
 }
@@ -1718,6 +1751,7 @@ fn npm_method(package: &NpmPackage) -> Method {
     Method {
         id: "npm".to_string(),
         kind: MethodKind::Language,
+        label: None,
         when: MethodWhen {
             os: NPM_PLATFORMS.iter().map(|os| os.to_string()).collect(),
             // Empty means "any architecture"; npm packages are not arch-specific.
@@ -1772,7 +1806,8 @@ fn candidate_recipe(
     inference: Option<&crate::usage_infer::Inference>,
 ) -> (Recipe, Vec<String>, DraftAnalysis) {
     let full_repo = format!("{owner}/{}", repo.name);
-    let mut assets: BTreeMap<String, (u8, String)> = BTreeMap::new();
+    let mut assets: Vec<ReleaseAssetChoice> = Vec::new();
+    let mut method_platforms: BTreeSet<String> = BTreeSet::new();
     let mut detected: BTreeSet<String> = BTreeSet::new();
     let mut installer_only = false;
     if let Some(release) = release {
@@ -1782,28 +1817,61 @@ fn candidate_recipe(
             };
             let platforms = platforms_for_asset(&asset.name);
             detected.extend(platforms.iter().cloned());
-            if packaging != Packaging::Archive {
+            let installer_format = match packaging {
+                Packaging::Archive => None,
+                Packaging::Installer => installer_format(&asset.name),
+            };
+            if packaging == Packaging::Installer && installer_format.is_none() {
+                // A native installer we cannot run automatically still tells
+                // us which platforms the project publishes for.
                 installer_only = true;
                 continue;
             }
+            let templated = versioned_asset(&asset.name, &release.tag_name);
             for platform in platforms {
-                if assets
-                    .get(&platform)
-                    .is_some_and(|(best, _)| *best <= rank)
-                {
-                    continue;
-                }
-                assets.insert(
+                method_platforms.insert(platform.clone());
+                assets.push(ReleaseAssetChoice {
                     platform,
-                    (rank, versioned_asset(&asset.name, &release.tag_name)),
-                );
+                    rank,
+                    asset: templated.clone(),
+                    label: asset.name.clone(),
+                    installer_format,
+                });
             }
         }
     }
 
+    assets.sort_by(|left, right| {
+        left.platform
+            .cmp(&right.platform)
+            .then_with(|| left.rank.cmp(&right.rank))
+            .then_with(|| left.label.cmp(&right.label))
+    });
+    let mut seen_ids: BTreeMap<String, usize> = BTreeMap::new();
     let mut methods: Vec<Method> = assets
         .iter()
-        .map(|(platform, (_, asset))| release_method(&full_repo, platform, asset))
+        .map(|choice| {
+            let (kind, suffix) = match choice.installer_format {
+                Some(format) => (MethodKind::Universal, format.to_string()),
+                None => (method_kind(&choice.label), archive_suffix(&choice.asset)),
+            };
+            let base = format!(
+                "{}-{}-{suffix}",
+                kind.as_str(),
+                choice.platform
+            );
+            let count = seen_ids.entry(base.clone()).or_insert(0);
+            *count += 1;
+            let id = if *count == 1 {
+                base
+            } else {
+                format!("{base}-{count}")
+            };
+            match choice.installer_format {
+                Some(format) => universal_method(&full_repo, choice, format, id),
+                None => release_method(&full_repo, choice, id),
+            }
+        })
         .collect();
     let mut warnings = Vec::new();
     let release_count = methods.len();
@@ -1841,20 +1909,6 @@ fn candidate_recipe(
                 package.manifest
             ));
         }
-    }
-    // A launch executable is only a hint, never a verified start contract.
-    // Generated recipes are therefore unmanageable until a command has been
-    // configured and verified, and the preview must say so in both cases.
-    if !methods.is_empty() {
-        let has_launch_hint = inference
-            .and_then(|inference| inference.launch.as_ref())
-            .is_some();
-        warnings.push(if has_launch_hint {
-            "EasyAI found an executable but couldn't work out how to start this app as a long-running service. You can still install it, but Start/Stop won't work until a start command is configured and verified."
-        } else {
-            "EasyAI couldn't work out how to start this app. You can still install it, but Start/Stop won't work until you add a start command to the recipe."
-        }
-        .to_string());
     }
     if let Some(node) = npm.as_ref().and_then(|package| package.node.as_deref()) {
         warnings.push(format!(
@@ -1906,11 +1960,12 @@ fn candidate_recipe(
             // platforms here would claim less than it can install.
             NPM_PLATFORMS.iter().map(|item| item.to_string()).collect()
         } else {
-            assets.keys().cloned().collect()
+            method_platforms.into_iter().collect()
         },
         category,
         methods,
         usage,
+        default_method_id: None,
         legacy_install: None,
         legacy_service: None,
         legacy_uninstall: None,
@@ -1935,17 +1990,84 @@ struct DraftAnalysis {
     assets_present: bool,
 }
 
-fn release_method(repo: &str, platform: &str, asset: &str) -> Method {
+/// One downloadable archive from the latest release, before it becomes a
+/// method. The same archive can target more than one platform.
+struct ReleaseAssetChoice {
+    platform: String,
+    rank: u8,
+    /// Download name with the concrete version replaced by `{version}`.
+    asset: String,
+    /// The asset name as published, used as the UI label.
+    label: String,
+    /// Universal install format for native assets we can install directly.
+    installer_format: Option<&'static str>,
+}
+
+fn method_kind(asset_name: &str) -> MethodKind {
+    if asset_name.to_ascii_lowercase().contains("portable") {
+        MethodKind::Portable
+    } else {
+        MethodKind::Release
+    }
+}
+
+fn archive_suffix(asset_name: &str) -> String {
+    let lower = asset_name.to_ascii_lowercase();
+    [
+        (".tar.gz", "tar-gz"),
+        (".tar.zst", "tar-zst"),
+        (".tgz", "tgz"),
+        (".zip", "zip"),
+        (".7z", "7z"),
+        (".tar", "tar"),
+    ]
+        .into_iter()
+        .find(|(extension, _)| lower.ends_with(extension))
+        .map(|(_, label)| label.to_string())
+        .unwrap_or_else(|| "archive".to_string())
+}
+
+fn installer_format(asset_name: &str) -> Option<&'static str> {
+    let lower = asset_name.to_ascii_lowercase();
+    if lower.ends_with(".appimage") {
+        Some("appimage")
+    } else if lower.ends_with(".deb") {
+        Some("deb")
+    } else if lower.ends_with(".rpm") {
+        Some("rpm")
+    } else if lower.ends_with(".flatpak") {
+        Some("flatpak")
+    } else if lower.ends_with(".snap") {
+        Some("snap")
+    } else {
+        None
+    }
+}
+
+fn managers_for(format: &str) -> Vec<String> {
+    match format {
+        "deb" => vec!["apt-get".to_string()],
+        "rpm" => vec!["dnf".to_string()],
+        "flatpak" => vec!["flatpak".to_string()],
+        "snap" => vec!["snap".to_string()],
+        _ => Vec::new(),
+    }
+}
+
+fn release_method(repo: &str, choice: &ReleaseAssetChoice, id: String) -> Method {
+    let platform = choice.platform.as_str();
+    let asset = choice.asset.as_str();
     let (os, arch) = platform.split_once('-').unwrap_or((platform, ""));
     Method {
-        id: format!("release-{platform}"),
-        kind: MethodKind::Release,
+        id,
+        kind: method_kind(&choice.label),
+        label: Some(choice.label.clone()),
         when: MethodWhen {
             os: vec![os.to_string()],
             arch: vec![arch.to_string()],
             ..Default::default()
         },
-        prefer: 80,
+        prefer: 80 - i32::from(choice.rank),
         advanced: false,
         elevation: false,
         version: Some(VersionSource {
@@ -1978,6 +2100,73 @@ fn release_method(repo: &str, platform: &str, asset: &str) -> Method {
         language: None,
         script: None,
         universal: None,
+        usage: None,
+    }
+}
+
+fn universal_method(
+    repo: &str,
+    choice: &ReleaseAssetChoice,
+    format: &str,
+    id: String,
+) -> Method {
+    let platform = choice.platform.as_str();
+    let asset = choice.asset.as_str();
+    let (os, arch) = platform.split_once('-').unwrap_or((platform, ""));
+    let elevation = matches!(format, "deb" | "rpm" | "snap");
+    Method {
+        id,
+        kind: MethodKind::Universal,
+        label: Some(choice.label.clone()),
+        when: MethodWhen {
+            os: vec![os.to_string()],
+            arch: vec![arch.to_string()],
+            manager: managers_for(format),
+            ..Default::default()
+        },
+        prefer: 80 - i32::from(choice.rank),
+        advanced: false,
+        elevation,
+        version: Some(VersionSource {
+            kind: "github-release".to_string(),
+            repo: Some(repo.to_string()),
+            command: None,
+            package: None,
+            image: None,
+        }),
+        service: None,
+        manageable: Some(false),
+        uninstall: Some(Uninstall {
+            keep_paths: Vec::new(),
+            remove_paths: if format == "appimage" {
+                vec!["{app_dir}".to_string()]
+            } else {
+                Vec::new()
+            },
+            command: None,
+            native: matches!(format, "deb" | "rpm" | "flatpak" | "snap"),
+        }),
+        size: None,
+        source: Some(MethodSource {
+            repo: Some(repo.to_string()),
+            asset: HashMap::from([(platform.to_string(), asset.to_string())]),
+            url: None,
+            sha256: None,
+            git: None,
+            git_ref: None,
+            build: None,
+        }),
+        image: None,
+        package: None,
+        language: None,
+        script: None,
+        universal: Some(UniversalSpec {
+            format: format.to_string(),
+            reference: asset.to_string(),
+            command: None,
+            repo: Some(repo.to_string()),
+            asset: Some(asset.to_string()),
+        }),
         usage: None,
     }
 }
@@ -2032,8 +2221,8 @@ fn asset_rank(name: &str) -> Option<(u8, Packaging)> {
     if let Some(rank) = archive {
         return Some((rank, Packaging::Archive));
     }
-    const INSTALLERS: [&str; 8] = [
-        ".deb", ".rpm", ".appimage", ".snap", ".exe", ".msi", ".dmg", ".pkg",
+    const INSTALLERS: [&str; 9] = [
+        ".deb", ".rpm", ".appimage", ".snap", ".flatpak", ".exe", ".msi", ".dmg", ".pkg",
     ];
     INSTALLERS
         .iter()
@@ -2064,39 +2253,59 @@ fn asset_os(lower: &str) -> Option<&'static str> {
     {
         return Some(os);
     }
-    const TOKENS: [(&str, &str); 11] = [
-        ("linux", "linux"),
-        ("gnu", "linux"),
-        ("musl", "linux"),
-        ("windows", "windows"),
-        ("win32", "windows"),
-        ("win64", "windows"),
-        ("mingw", "windows"),
-        ("msvc", "windows"),
-        ("macos", "macos"),
-        ("darwin", "macos"),
-        ("osx", "macos"),
-    ];
-    TOKENS
-        .iter()
-        .find(|(token, _)| lower.contains(token))
-        .map(|(_, os)| *os)
+    // Order matters: check macOS before Windows so "darwin" cannot be read as
+    // a Windows marker.
+    if has_token(lower, &["macos", "osx", "darwin", "apple", "mac"]) {
+        return Some("macos");
+    }
+    if has_token(lower, &["linux", "gnu", "musl"]) {
+        return Some("linux");
+    }
+    if has_token(lower, &["windows", "win32", "win64", "mingw", "msvc", "win"]) {
+        return Some("windows");
+    }
+    None
 }
 
 /// Architectures an asset targets. A macOS `universal` build covers both.
 fn asset_archs(lower: &str) -> Vec<&'static str> {
-    if lower.contains("universal") {
+    if has_token(lower, &["universal", "universal2"]) {
         return vec!["x86_64", "aarch64"];
     }
-    if lower.contains("aarch64") || lower.contains("arm64") {
+    if has_token(lower, &["aarch64", "arm64"]) {
         return vec!["aarch64"];
     }
-    // armv7 and 32-bit x86 are outside the supported platforms.
-    if lower.contains("armv7") || lower.contains("armhf") {
+    if has_token(lower, &["x86_64", "x86-64", "amd64", "x64", "i386", "i686", "x86"]) {
+        return vec!["x86_64"];
+    }
+    // Any other known architecture token means the asset does not target this
+    // machine. The token check keeps names like "farm" from matching "arm".
+    if has_token(
+        lower,
+        &[
+            "riscv64", "riscv32", "riscv", "rv64", "rv32", "loongarch64", "loongarch32",
+            "loongarch", "loong64", "ppc64le", "ppc64", "ppc32", "powerpc", "ppc", "s390x",
+            "s390", "mips64el", "mips64", "mipsel", "mips", "armv8l", "armv7", "armv6",
+            "armv5", "armhf", "armel", "aarch32", "arm", "wasm32", "wasm", "sparc64", "sparc",
+            "ia64", "m68k", "sh4", "alpha", "386",
+        ],
+    ) {
         return Vec::new();
     }
     // An asset without an architecture token is treated as the common case.
     vec!["x86_64"]
+}
+
+/// Whether one of `tokens` appears as a standalone architecture marker.
+fn has_token(lower: &str, tokens: &[&str]) -> bool {
+    tokens.iter().any(|token| {
+        lower.match_indices(token).any(|(index, _)| {
+            let before = lower[..index].chars().next_back();
+            let after = lower[index + token.len()..].chars().next();
+            !before.is_some_and(|ch| ch.is_ascii_alphanumeric())
+                && !after.is_some_and(|ch| ch.is_ascii_alphanumeric())
+        })
+    })
 }
 
 fn platforms_for_asset(name: &str) -> Vec<String> {
@@ -2213,8 +2422,8 @@ mod tests {
     use serde_json::{json, Value};
 
     use super::{
-        entries, find, github_repo_parts, remove_recipe, sha256_hex, store_imported, MethodKind,
-        Recipe, RecipeSource,
+        entries, find, github_repo_parts, remove_recipe, sha256_hex, store_imported, Method,
+        MethodKind, Recipe, RecipeSource,
     };
 
     fn base_recipe() -> Value {
@@ -2430,6 +2639,31 @@ mod tests {
         assert!(super::platforms_for_asset("app-linux-amd64.sha256").is_empty());
         // armv7 is outside the supported platforms.
         assert!(super::platforms_for_asset("app-linux-armv7.tar.gz").is_empty());
+        assert!(super::platforms_for_asset("app-linux-riscv64.tar.gz").is_empty());
+        assert!(super::platforms_for_asset("app-linux-riscv64.deb").is_empty());
+        assert!(super::platforms_for_asset("app-linux-loongarch64.tar.gz").is_empty());
+        assert!(super::platforms_for_asset("app-linux-ppc64le.rpm").is_empty());
+        assert!(super::platforms_for_asset("app-linux-s390x.tar.gz").is_empty());
+        assert!(super::platforms_for_asset("app-linux-mips64el.tar.gz").is_empty());
+        // Only a name with no architecture marker falls back to x86_64; an
+        // unrelated word containing "arm" must not be treated as an ARM build.
+        assert_eq!(
+            super::platforms_for_asset("farm-tool-linux.tar.gz"),
+            vec!["linux-x86_64"]
+        );
+        // Common short OS markers are handled the same way.
+        assert_eq!(
+            super::platforms_for_asset("demo-mac-universal.zip"),
+            vec!["macos-x86_64", "macos-aarch64"]
+        );
+        assert_eq!(
+            super::platforms_for_asset("demo-win-x64.zip"),
+            vec!["windows-x86_64"]
+        );
+        assert_eq!(
+            super::platforms_for_asset("demo-darwin-amd64.tar.gz"),
+            vec!["macos-x86_64"]
+        );
     }
 
     #[test]
@@ -2633,7 +2867,7 @@ mod tests {
             ],
         };
 
-        let (recipe, warnings, analysis) =
+        let (recipe, _, analysis) =
             super::candidate_recipe("tangency-labs", &repo, Some(&release), None);
         assert!(!recipe.draft);
         assert_eq!(recipe.id, "tangency-labs-solidcraft");
@@ -2642,8 +2876,13 @@ mod tests {
         let method = recipe
             .methods
             .iter()
-            .find(|method| method.id == "release-linux-x86_64")
+            .find(|method| method.id == "release-linux-x86_64-tar-gz")
             .unwrap();
+        assert_eq!(method.kind, MethodKind::Release);
+        assert_eq!(
+            method.label.as_deref(),
+            Some("solidcraft-0.27.1-linux-x86_64.tar.gz")
+        );
         assert_eq!(
             method.source.as_ref().unwrap().asset["linux-x86_64"],
             "solidcraft-{version}-linux-x86_64.tar.gz"
@@ -2656,7 +2895,118 @@ mod tests {
         );
         assert!(analysis.installer_only);
         assert!(recipe.validate().is_ok());
-        assert!(warnings.iter().any(|warning| warning.contains("start this app")));
+    }
+
+    #[test]
+    fn candidate_recipe_keeps_each_archive_and_marks_portable_assets() {
+        let repo = crate::github::RepoSummary {
+            name: "craft-anything".to_string(),
+            html_url: "https://github.com/storytold/craft-anything".to_string(),
+            description: None,
+            homepage: None,
+            logo: None,
+            default_branch: "main".to_string(),
+        };
+        let asset = |name: &str| crate::github::ReleaseAsset {
+            name: name.to_string(),
+            size: 0,
+        };
+        let release = crate::github::ReleaseInfo {
+            tag_name: "v0.6.1".to_string(),
+            assets: vec![
+                asset("craft-anything-0.6.1-linux-x86_64.tar.gz"),
+                asset("craft-anything-0.6.1-linux-x86_64.pkg.tar.zst"),
+                asset("craft-anything-0.6.1-linux-x86_64.AppImage"),
+                asset("craft-anything-0.6.1-windows-x64-portable.zip"),
+                asset("craft-anything-0.6.1-windows-x64.msi"),
+            ],
+        };
+
+        let (recipe, _, _) =
+            super::candidate_recipe("storytold", &repo, Some(&release), None);
+        assert_eq!(recipe.methods.len(), 4);
+        if let Err(error) = recipe.validate() {
+            panic!("recipe should validate: {error}");
+        }
+        let linux: Vec<&Method> = recipe
+            .methods
+            .iter()
+            .filter(|method| method.when.os == ["linux"] && method.when.arch == ["x86_64"])
+            .collect();
+        assert_eq!(linux.len(), 3);
+        assert!(linux
+            .iter()
+            .filter(|method| method.kind == MethodKind::Release)
+            .all(|method| method
+            .label
+            .as_deref()
+            .is_some_and(|label| !label.contains("{version}"))));
+        let appimage = linux
+            .iter()
+            .find(|method| method.kind == MethodKind::Universal)
+            .unwrap();
+        assert_eq!(
+            appimage.universal.as_ref().map(|spec| spec.format.as_str()),
+            Some("appimage")
+        );
+        let portable = recipe
+            .methods
+            .iter()
+            .find(|method| method.when.os == ["windows"])
+            .unwrap();
+        assert_eq!(portable.kind, MethodKind::Portable);
+        assert_eq!(
+            portable.label.as_deref(),
+            Some("craft-anything-0.6.1-windows-x64-portable.zip")
+        );
+    }
+
+    #[test]
+    fn candidate_recipe_infers_universal_methods_from_native_assets() {
+        let repo = crate::github::RepoSummary {
+            name: "demo".to_string(),
+            html_url: "https://github.com/owner/demo".to_string(),
+            description: None,
+            homepage: None,
+            logo: None,
+            default_branch: "main".to_string(),
+        };
+        let asset = |name: &str| crate::github::ReleaseAsset {
+            name: name.to_string(),
+            size: 0,
+        };
+        let release = crate::github::ReleaseInfo {
+            tag_name: "v1.2.3".to_string(),
+            assets: vec![
+                asset("demo-1.2.3-linux-x86_64.AppImage"),
+                asset("demo-1.2.3-linux-x86_64.deb"),
+                asset("demo-1.2.3-linux-x86_64.rpm"),
+                asset("demo-1.2.3-linux-x86_64.flatpak"),
+                asset("demo-1.2.3-linux-x86_64.snap"),
+                asset("demo-1.2.3-macos-universal.dmg"),
+            ],
+        };
+
+        let (recipe, _, analysis) =
+            super::candidate_recipe("owner", &repo, Some(&release), None);
+        assert_eq!(recipe.methods.len(), 5);
+        if let Err(error) = recipe.validate() {
+            panic!("recipe should validate: {error}");
+        }
+        let formats: Vec<&str> = recipe
+            .methods
+            .iter()
+            .filter_map(|method| method.universal.as_ref())
+            .map(|spec| spec.format.as_str())
+            .collect();
+        assert_eq!(formats, vec!["appimage", "deb", "flatpak", "rpm", "snap"]);
+        let deb = recipe
+            .methods
+            .iter()
+            .find(|method| method.id == "universal-linux-x86_64-deb")
+            .unwrap();
+        assert_eq!(deb.when.manager, vec!["apt-get"]);
+        assert!(analysis.installer_only);
     }
 
     #[test]
@@ -2936,7 +3286,7 @@ mod tests {
             source: "artifact".to_string(),
             confidence: "high".to_string(),
         };
-        let (recipe, warnings, _) = super::candidate_recipe(
+        let (recipe, _, _) = super::candidate_recipe(
             "glanderness",
             &repo,
             Some(&release),
@@ -2951,11 +3301,6 @@ mod tests {
         );
         assert_eq!(usage.cli.len(), 1);
         assert_eq!(usage.cli[0].label, "CLI help");
-        // A launch hint is not a verified start contract, so the preview must
-        // still warn and the generated method must not offer Start/Stop.
-        assert!(warnings
-            .iter()
-            .any(|warning| warning.contains("long-running service")));
         assert!(recipe.methods.iter().all(|method| !method.is_manageable()));
     }
 
