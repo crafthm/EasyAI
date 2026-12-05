@@ -1,74 +1,65 @@
 # 安装档位（T0–T4）与平台支持判定
 
-本文汇总 EasyAI 导入 GitHub 仓库时「如何判断一个仓库属于哪一档安装方式」以及「如何判断它支持
-哪些操作系统」。平台维度只考虑 **Linux / Windows / macOS**，与 `probe::platform_id_for`
-接受的值一致。
+本文说明 EasyAI 导入 GitHub 仓库时如何判断安装档位，以及如何判断目标平台。档位不再按
+`MethodKind` 机械映射，而是从**用户安装、使用和维护的成本**出发划分。平台维度只考虑
+**Linux / Windows / macOS**，与 `probe::platform_id_for` 接受的值一致。
 
-## 1. 档位与 `MethodKind` 的映射
+## 1. 档位定义（用户视角）
 
-档位定义在 `src/resolve.rs`：
+### 1.1 评价维度
 
-```rust
-pub const TIERS: [&str; 5] = ["T0", "T1", "T2", "T3", "T4"];
+- **安装成本**：是否需要终端、额外运行时、root 权限或编译工具链。
+- **使用成本**：是否自动进入 PATH/桌面菜单，是否自动启动服务，是否需要手工配置。
+- **维护成本**：是否支持统一更新、干净卸载、版本回滚，是否容易产生依赖冲突。
+- **风险**：是否需要提权、是否来自可信官方渠道、失败后是否容易恢复。
 
-pub fn tier_for(method: &Method) -> &'static str {
-    match method.kind {
-        MethodKind::Portable => "T0",
-        MethodKind::Container => "T1",
-        MethodKind::PackageManager => match manager {
-            "brew" | "winget" => "T2",
-            _ => "T3",
-        },
-        MethodKind::Language => "T2",
-        MethodKind::Script => "T3",
-        MethodKind::Universal => match format {
-            "appimage" => "T0",
-            _ => "T3",
-        },
-        MethodKind::Release | MethodKind::Source | MethodKind::Vcs => "T4",
-    }
-}
-```
+档位是默认偏好，不是对软件质量的评价；最终选择还应结合应用形态（桌面应用/服务端应用）和
+本机已具备的运行时。
 
-| Tier | 语义 | `MethodKind` |
+### 1.2 五档划分
+
+| Tier | 用户语义 | 判断标准 | 典型方式 |
+|---|---|---|---|
+| T0 | 开箱即用 | 免安装工具、免提权，解压或点击即可运行；删除目录/标准卸载即可移除 | portable zip、AppImage、用户级桌面安装包 |
+| T1 | 一条命令托管安装 | 需要用户级包管理器，但安装/更新/卸载由管理器负责，无需 root | brew、winget、scoop、pip/uv、npm、cargo、go、用户级 flatpak/snap |
+| T2 | 官方预构建，手动维护 | 官方预构建产物，无需编译，但需自行下载、解压、更新和配置 PATH | release `.tar.gz`/`.zip`/`.7z`/`.tar.zst` 等归档 |
+| T3 | 系统级或运行时依赖 | 需要 root、系统包管理器或额外运行时；更新受发行版/运行时约束 | apt/dnf/pacman/zypper/apk、deb/rpm、系统级 flatpak/snap、Docker/Podman 镜像 |
+| T4 | 脚本/社区/源码构建 | 高信任成本或高技术门槛，维护和回滚最难 | `curl \| sh`、社区源/AUR/PPA、source、vcs、Dockerfile build、compose build |
+
+### 1.3 目标渠道映射
+
+| 渠道 / 格式 | 目标档位 | 说明 |
 |---|---|---|
-| T0 | 官方桌面安装包 / 便携包 / AppImage（解包即用） | `portable`、`universal`（appimage） |
-| T1 | 官方容器镜像（含 Dockerfile、compose） | `container` |
-| T2 | 官方包管理器 / 语言包管理器 | `package-manager`（brew/winget）、`language` |
-| T3 | 安装脚本 / 社区源 / 发行版原生包 | `script`、`universal`（flatpak/snap/deb/rpm）、`package-manager`（apt/dnf/pacman…） |
-| T4 | 源码构建 / 直接 Git 安装 / release 归档解包 | `source`、`vcs`、`release` |
+| `portable` | T0 | 上游声明的便携包 |
+| `universal`（appimage） | T0 | 单文件、用户态运行 |
+| `language`（pip/uv/npm/cargo/go） | T1 | 用户级语言包管理器 |
+| `package-manager`（brew/winget/scoop） | T1 | 用户级包管理器 |
+| `universal`（用户级 flatpak/snap） | T1 | 用户态安装、由商店/运行时维护 |
+| `release`（预构建归档） | T2 | 官方构建产物，手动维护 |
+| `package-manager`（apt/dnf/pacman/zypper/apk） | T3 | 系统级包管理器，通常需要提权 |
+| `universal`（deb/rpm、系统级 flatpak/snap） | T3 | 系统级安装 |
+| `container`（预构建镜像） | T3 | 需要 Docker/Podman 等运行时 |
+| `script`、社区源/AUR/PPA | T4 | 脚本或社区渠道，信任/可维护性较弱 |
+| `source`、`vcs` | T4 | 源码构建或直接 Git 安装 |
+| `container`（Dockerfile/compose build） | T4 | 实际执行源码构建 |
 
-> 说明：`*-portable.zip` 这类资产按 `portable` 处理并归入 T0；普通 release 归档（如
-> `.tar.gz`）按 `release` 处理并归入 T4。Dockerfile / docker compose 属于 `container`，在 T1。
+> T2 与 T3 的差异不是项目类型，而是**用户态托管**与**系统级/运行时依赖**的差异。同一个项目
+> 可以同时发布 brew（T1）、release 归档（T2）和 apt 包（T3），档位用于表达默认偏好。
+> 服务端/Web UI 应用使用容器可能比源码构建更省心，可在应用形态维度上调；桌面应用则相反。
 
 无法判定任何可用安装方式的仓库不加档位，导入为 `draft: true`，界面按「无安装方式」呈现。
 
 ## 2. 各档识别信号
 
-### T0 官方桌面安装包 / 便携包
+### T0 开箱即用
 
 | 证据 | 具体 |
 |---|---|
-| release 资产 | `*.dmg`、`*.pkg`（macOS）；`*-Setup.exe`、`*.msi`、`*.msix`（Windows）；`*.AppImage`、`*.deb`、`*.rpm`（Linux）；`*portable*.zip` |
+| release 资产 | `*portable*.zip`、`.AppImage`；用户级 `.dmg`/`.msi`/`.msix`/`.exe` 安装包 |
 | 声明式清单 | `tauri.conf.json` 的 `bundle.targets`；`electron-builder.*` 的 `win/mac/linux.target`；`forge.config.js` 的 `makers` |
 | 归档内容 | `Contents/MacOS/<exe>`（macOS）、`.exe` + 依赖 DLL（Windows）、`usr/bin/<exe>` + `.desktop`（Linux） |
 
-### T1 官方容器镜像（含 Dockerfile / compose）
-
-- 资产名或体积显示镜像包：`docker`、`image`、`oci`，或含层的大 `.tar`；
-- release 资产为空时：`compose.yaml` / `docker-compose.yml` 中存在
-  `services.*.image:`；
-- `Dockerfile` / `Containerfile` / `compose.yaml` 中的构建或服务定义（归为容器方式）；
-- README 中出现 `docker pull <registry>/<image>:<tag>`。
-
-### T4 release 归档解包 / 源码构建
-
-- 资产名含平台词：`linux`、`gnu`、`musl`；`windows`、`win32`、`win64`、`mingw`、`msvc`；
-  `macos`、`mac`、`darwin`、`osx`、`apple`；
-- 可解包归档：`.tar.gz`、`.tar.zst`、`.zip`、`.7z`、`.tar`；
-- 源码构建：`git clone` 后执行 CMake/Make/Meson/Cargo/Go 等构建命令。
-
-### T2 官方包管理器 / 语言包管理器
+### T1 一条命令托管安装
 
 | 生态 | 证据 |
 |---|---|
@@ -79,19 +70,31 @@ pub fn tier_for(method: &Method) -> &'static str {
 | npm | `package.json` 的 `bin`、`npm i -g` |
 | cargo | `cargo install <crate>`、`[package] name` |
 | go | `go install <module>@latest` |
+| 用户级 Flatpak/Snap | 用户 scope 的 remote/manifest、`flatpak install --user`、`snap install` |
 
-### T3 安装脚本 / 社区源 / 发行版原生包
+### T2 官方预构建，手动维护
+
+- 可解包归档：`.tar.gz`、`.tar.zst`（不含 `.pkg.tar.zst` 等发行版包）、`.tgz`、`.zip`、`.7z`、`.tar`；
+- 资产名含平台词：`linux`、`gnu`、`musl`；`windows`、`win32`、`win64`、`mingw`、`msvc`；
+  `macos`、`mac`、`darwin`、`osx`、`apple`；
+- 有发布版本/校验和，但没有包管理器或安装脚本，需要用户自行解压和更新。
+
+### T3 系统级或运行时依赖
+
+- 系统包管理器：apt、dnf、pacman、zypper、apk；仅官方仓库；
+- 系统级安装包：`.deb`、`.rpm`、`.pkg.tar.zst`；系统 scope 的 Flatpak/Snap；
+- 容器：`docker pull <registry>/<image>:<tag>`、`compose.yaml` 中引用现成 `services.*.image:`；
+- 运行依赖明确：Docker、Podman、NVIDIA Container Toolkit 等。
+
+### T4 脚本/社区/源码构建
 
 - 仓库根有 `install.sh`、`install.ps1`、`scripts/install.sh`；
 - README 出现 `curl … | sh`、`iwr … | iex`；
-- 第三方 tap、AUR `PKGBUILD`、`*.spec`、`snapcraft.yaml`、Flatpak manifest；
-- `package-manager` 的 `manager` 为 `apt`/`dnf`/`pacman`/`zypper`/`snap`/`flatpak`/`choco`/`scoop`。
-
-### T4 源码构建 / 直接 Git 安装
-
+- 第三方 tap、AUR `PKGBUILD`、`*.spec` 等社区源；
 - 只有语言项目结构、无任何二进制或包发布：`Cargo.toml` + `[[bin]]`、`CMakeLists.txt` +
   `add_executable`、`package.json` + `build`、`pyproject.toml` + `[build-system]`；
-- `source` / `vcs` 方法的 `source.git` 与 `build.commands`。
+- `source` / `vcs` 方法的 `source.git` 与 `build.commands`；
+- `Dockerfile` / `Containerfile` / compose 的 `build:` 段（需要构建镜像）。
 
 ## 3. 平台判定规则
 
@@ -104,7 +107,7 @@ pub fn tier_for(method: &Method) -> &'static str {
 
 | 扩展名 | 平台 | 示例 |
 |---|---|---|
-| `.deb` `.rpm` `.AppImage` `.snap` `.flatpak` `.rpm` | linux | `Foo_1.2_amd64.deb` |
+| `.deb` `.rpm` `.AppImage` `.snap` `.flatpak` | linux | `Foo_1.2_amd64.deb` |
 | `.exe` `.msi` `.msix` | windows | `Foo-Setup.exe` |
 | `.dmg` `.pkg` `.app` | macos | `Foo-1.2.dmg` |
 
@@ -136,20 +139,40 @@ pub fn tier_for(method: &Method) -> &'static str {
 
 | Tier | linux | windows | macos | 架构来源 |
 |---|---|---|---|---|
-| T0 | `.deb`/`.rpm`/`.AppImage`/`usr/bin` | `.exe`/`.msi`/`.msix` | `.dmg`/`.pkg`/`Contents/MacOS` | 资产名 + 归档内容 |
-| T4 release 归档 | `linux`/`gnu`/`musl` | `windows`/`win32`/`win64`/`mingw`/`msvc` | `macos`/`darwin`/`osx` | 资产名，缺省 `x86_64` |
-| T1 容器 | 支持 | 支持 | 支持 | 不查 manifest，声明全架构 |
-| T2 brew | — | — | 支持 | 无架构区分 |
-| T2 winget/scoop | — | 支持 | — | 无架构区分 |
-| T2 pip/npm/cargo/go | 支持 | 支持 | 支持 | 无架构区分 |
-| T3 install.sh | 支持（脚本含 `Darwin` 时加 macos） | — | 视内容 | 无 |
-| T3 install.ps1 | — | 支持 | — | 无 |
-| T3 apt/dnf/pacman | 支持 | — | — | 通常多架构 |
-| T3 choco/scoop | — | 支持 | — | 无 |
-| T4 source | 支持 | 支持 | 支持 | 全架构，标记 advanced |
+| T0 便携/AppImage | `.AppImage` | `*portable*.zip`、`.exe`/`.msi`/`.msix` | `.dmg`/`.pkg`/`.app` | 资产名 + 归档内容 |
+| T1 brew | — | — | 支持 | 无架构区分 |
+| T1 winget/scoop | — | 支持 | — | 无架构区分 |
+| T1 pip/npm/cargo/go | 支持 | 支持 | 支持 | 无架构区分 |
+| T1 flatpak/snap（用户级） | 支持 | — | — | 无架构区分 |
+| T2 release 归档 | `linux`/`gnu`/`musl` | `windows`/`win32`/`win64`/`mingw`/`msvc` | `macos`/`darwin`/`osx` | 资产名，缺省 `x86_64` |
+| T3 deb/rpm | 支持 | — | — | 资产名 |
+| T3 apt/dnf/pacman/zypper/apk | 支持 | — | — | 通常多架构 |
+| T3 容器（预构建镜像） | 支持 | 支持 | 支持 | 不查 manifest，声明全架构 |
+| T4 install.sh | 支持（脚本含 `Darwin` 时加 macos） | — | 视内容 | 无 |
+| T4 install.ps1 | — | 支持 | — | 无 |
+| T4 source/vcs | 支持 | 支持 | 支持 | 全架构，标记 advanced |
 | 无安装方式（draft） | 不可装 | 不可装 | 不可装 | — |
 
-## 4. 当前实现与缺口
+## 4. 当前实现状态与待同步项
+
+### 4.1 目标档位与当前代码的差异
+
+以下为**目标划分**。在 `src/resolve.rs` 的 `tier_for` 完成同步前，运行时实际选择仍以当前代码
+映射为准。
+
+| 渠道 | 当前代码档位 | 目标档位 | 说明 |
+|---|---|---|---|
+| `portable`、`universal`(appimage) | T0 | T0 | 一致 |
+| brew/winget、language | T2 | T1 | 用户级托管安装应提升 |
+| 用户级 flatpak/snap | T3 | T1 | 当前 `Universal` 无法区分用户/系统 scope，需补充信息 |
+| release 归档 | T4 | T2 | 预构建产物不应与源码构建同档 |
+| apt/dnf/pacman、deb/rpm、系统级 flatpak/snap | T3 | T3 | 基本一致 |
+| 预构建容器镜像 | T1 | T3 | 需要运行时；服务端应用可按应用形态上调 |
+| install script、社区源 | T3 | T4 | 信任/可维护性较弱 |
+| source/vcs | T4 | T4 | 一致 |
+| Dockerfile/compose build | T1 | T4 | 实际执行源码构建 |
+
+### 4.2 资产识别现状
 
 `src/catalog.rs` 中与平台判定相关的两个函数：
 
@@ -169,7 +192,7 @@ pub fn tier_for(method: &Method) -> &'static str {
 
 ## 5. 导入时的平台可用性提示
 
-导入预览（`RecipePreview`）新增机器与可用性字段：
+导入预览（`RecipePreview`）包含机器与可用性字段：
 
 | 字段 | 含义 |
 |---|---|
