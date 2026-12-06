@@ -642,11 +642,22 @@ pub struct ScriptSpec {
     pub probe: Option<Vec<String>>,
 }
 
+/// Install scope for formats that support both user and system installs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum UniversalScope {
+    User,
+    System,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct UniversalSpec {
     pub format: String,
     #[serde(rename = "ref")]
     pub reference: String,
+    /// `user` or `system`; omitted keeps the installer's default scope.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<UniversalScope>,
     pub command: Option<Vec<String>>,
     /// Repository and asset template used to resolve the download at install
     /// time. When set, they take precedence over `reference`.
@@ -2163,6 +2174,13 @@ fn universal_method(
         universal: Some(UniversalSpec {
             format: format.to_string(),
             reference: asset.to_string(),
+            scope: match format {
+                // A downloaded Flatpak bundle is installed into the user scope.
+                "flatpak" => Some(UniversalScope::User),
+                // Snap installs are system-wide and require elevation.
+                "snap" => Some(UniversalScope::System),
+                _ => None,
+            },
             command: None,
             repo: Some(repo.to_string()),
             asset: Some(asset.to_string()),
@@ -2423,7 +2441,7 @@ mod tests {
 
     use super::{
         entries, find, github_repo_parts, remove_recipe, sha256_hex, store_imported, Method,
-        MethodKind, Recipe, RecipeSource,
+        MethodKind, Recipe, RecipeSource, UniversalScope,
     };
 
     fn base_recipe() -> Value {
@@ -2757,7 +2775,7 @@ mod tests {
     }
 
     #[test]
-    fn npm_method_records_the_dot_bin_path_and_targets_t2() {
+    fn npm_method_records_the_dot_bin_path_and_targets_t1() {
         let package = super::NpmPackage {
             name: "paperclipai".to_string(),
             executable: "paperclipai".to_string(),
@@ -2774,8 +2792,8 @@ mod tests {
             language.executable.as_deref(),
             Some("{install_dir}/node_modules/.bin/paperclipai")
         );
-        // npm is a language-ecosystem channel, which resolve.rs maps to T2.
-        assert_eq!(crate::resolve::tier_for(&method), "T2");
+        // npm is a user-level language-ecosystem channel, which maps to T1.
+        assert_eq!(crate::resolve::tier_for(&method), "T1");
         assert!(method.when.matches_platform("linux", "aarch64"));
         assert!(method.when.matches_platform("macos", "x86_64"));
     }
@@ -3006,6 +3024,24 @@ mod tests {
             .find(|method| method.id == "universal-linux-x86_64-deb")
             .unwrap();
         assert_eq!(deb.when.manager, vec!["apt-get"]);
+        let flatpak = recipe
+            .methods
+            .iter()
+            .find(|method| method.id == "universal-linux-x86_64-flatpak")
+            .unwrap();
+        assert_eq!(
+            flatpak.universal.as_ref().and_then(|spec| spec.scope),
+            Some(UniversalScope::User)
+        );
+        let snap = recipe
+            .methods
+            .iter()
+            .find(|method| method.id == "universal-linux-x86_64-snap")
+            .unwrap();
+        assert_eq!(
+            snap.universal.as_ref().and_then(|spec| spec.scope),
+            Some(UniversalScope::System)
+        );
         assert!(analysis.installer_only);
     }
 

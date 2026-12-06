@@ -153,24 +153,26 @@
 | T4 source/vcs | 支持 | 支持 | 支持 | 全架构，标记 advanced |
 | 无安装方式（draft） | 不可装 | 不可装 | 不可装 | — |
 
-## 4. 当前实现状态与待同步项
+## 4. 当前实现状态
 
-### 4.1 目标档位与当前代码的差异
+### 4.1 档位映射
 
-以下为**目标划分**。在 `src/resolve.rs` 的 `tier_for` 完成同步前，运行时实际选择仍以当前代码
-映射为准。
+`src/resolve.rs` 的 `tier_for` 已按上面的目标划分同步：
 
-| 渠道 | 当前代码档位 | 目标档位 | 说明 |
-|---|---|---|---|
-| `portable`、`universal`(appimage) | T0 | T0 | 一致 |
-| brew/winget、language | T2 | T1 | 用户级托管安装应提升 |
-| 用户级 flatpak/snap | T3 | T1 | 当前 `Universal` 无法区分用户/系统 scope，需补充信息 |
-| release 归档 | T4 | T2 | 预构建产物不应与源码构建同档 |
-| apt/dnf/pacman、deb/rpm、系统级 flatpak/snap | T3 | T3 | 基本一致 |
-| 预构建容器镜像 | T1 | T3 | 需要运行时；服务端应用可按应用形态上调 |
-| install script、社区源 | T3 | T4 | 信任/可维护性较弱 |
-| source/vcs | T4 | T4 | 一致 |
-| Dockerfile/compose build | T1 | T4 | 实际执行源码构建 |
+| 渠道 | 档位 | 说明 |
+|---|---|---|
+| `portable`、`universal`(appimage) | T0 | 解压或点击即可运行 |
+| brew/winget/scoop、language | T1 | 用户级托管安装 |
+| 用户级 flatpak/snap | T1 | 需要 `method.universal.scope = "user"` |
+| release 归档 | T2 | 官方预构建产物，手动维护 |
+| apt/dnf/pacman、deb/rpm、系统级 flatpak/snap | T3 | 系统级安装 |
+| 预构建容器镜像 | T3 | 需要 Docker/Podman 等运行时 |
+| install script、社区源 | T4 | 信任/可维护性较弱 |
+| source/vcs | T4 | 源码构建或直接 Git 安装 |
+| Dockerfile/compose build | T4 | 按源码构建表达；导入器暂无独立构建类型 |
+
+`UniversalSpec.scope` 区分用户级与系统级安装：未声明时按系统级 T3 处理。GitHub release
+资产生成的 flatpak 方法标记为 `user`（下载后以 `--user` 安装），snap 方法标记为 `system`。
 
 ### 4.2 资产识别现状
 
@@ -179,7 +181,8 @@
 - `asset_rank(name)` 识别可解包归档（`.tar.gz`、`.tar.zst`、`.zip`、`.7z`、`.tar`）以及
   `.AppImage`、`.deb`、`.rpm`、`.flatpak`、`.snap` 等可直接安装的原生包；
   `.dmg`、`.msi`、`.pkg` 等暂只用于推断平台；
-- `platforms_for_asset(name)` 要求名称同时含平台词与架构词，否则返回空。
+- `platforms_for_asset(name)` 要求名称含平台词；缺少架构词时按 `x86_64` 兜底，出现未知架构
+  token 时排除该资产。
 
 导入流程的现状：
 

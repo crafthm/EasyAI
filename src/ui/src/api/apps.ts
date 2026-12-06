@@ -160,6 +160,8 @@ export type InstallPlan = {
 export type RecipeMethod = {
   id: string
   kind: string
+  /** Published asset name; unlike source.asset, it has no {version} template. */
+  label?: string | null
   when: { os: string[]; arch: string[] }
   source: { repo: string | null; asset: Record<string, string> } | null
   service: { command: string[]; health_url?: string } | null

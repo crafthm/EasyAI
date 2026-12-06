@@ -238,24 +238,25 @@ Weighted score:
 Default preference tiers (context still matters):
 
 ```
-T0  Official desktop/portable/installer with lifecycle support
-T1  Official container image (including Dockerfile/compose)
-T2  Official package manager / language wheel / brew / winget
-T3  Install script / community package / distro package
-T4  Release archive extraction / source build / VCS install (advanced, explicit opt-in)
+T0  Portable archive / AppImage / user-level desktop installer
+T1  User-level package manager: brew/winget/scoop, pip/uv, npm, cargo, go, user-level Flatpak/Snap
+T2  Official prebuilt release archive (manual extraction and update)
+T3  System-level package manager / native package / container runtime
+T4  Install script / community source / source build / VCS install (advanced, explicit opt-in)
 ```
 
 Examples where the tier changes:
 
-- **ComfyUI on Windows:** portable/desktop is T0; container and source are lower.
-- **ComfyUI on Linux:** container or uv/venv may beat the manual source clone, but custom nodes and
-  models make a writable app directory attractive.
-- **Ollama:** release binary or official installer is T0; source is not a supported path for most
-  users.
-- **llama.cpp:** brew/winget/prebuilt binaries beat source because the backend matrix (CUDA, ROCm,
-  Metal, Vulkan, SYCL, CANN) is hard to reproduce.
-- **vLLM:** a matching wheel is usually better than source; containers are best for servers.
-- **A1111 / some ComfyUI nodes:** source or portable is the only realistic path.
+- **ComfyUI on Windows:** portable/desktop is T0; container is T3 and source is T4.
+- **ComfyUI on Linux:** container (T3) or uv/venv (T1) may beat the manual source clone (T4), but
+  custom nodes and models make a writable app directory attractive.
+- **Ollama:** brew is T1, the release archive is T2, the container is T3, and a user-facing desktop
+  installer would be T0; source is not a supported path for most users.
+- **llama.cpp:** brew/winget (T1) or prebuilt archives (T2) beat source (T4) because the backend
+  matrix (CUDA, ROCm, Metal, Vulkan, SYCL, CANN) is hard to reproduce.
+- **vLLM:** a matching wheel (T1) is usually better than source (T4); containers (T3) are best for
+  servers.
+- **A1111 / some ComfyUI nodes:** source (T4) or portable (T0) is the only realistic path.
 
 ## 5. AI application matrix (examples)
 

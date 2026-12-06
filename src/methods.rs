@@ -10,7 +10,9 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::catalog::{DetachMode, HealthCheck, Method, MethodKind, Recipe, StopSpec};
+use crate::catalog::{
+    DetachMode, HealthCheck, Method, MethodKind, Recipe, StopSpec, UniversalScope,
+};
 use crate::db::InstalledApp;
 use crate::jobs::JobLogger;
 use crate::logging;
@@ -519,17 +521,13 @@ pub fn uninstall(
         MethodKind::Universal => {
             if let Some(universal) = &ctx.method.universal {
                 if universal.format == "flatpak" {
-                    run_command(
-                        &[
-                            "flatpak".to_string(),
-                            "uninstall".to_string(),
-                            "-y".to_string(),
-                            universal.reference.clone(),
-                        ],
-                        None,
-                        &HashMap::new(),
-                        log,
-                    )?;
+                    let mut command = vec!["flatpak".to_string(), "uninstall".to_string()];
+                    if universal.scope == Some(UniversalScope::User) {
+                        command.push("--user".to_string());
+                    }
+                    command.push("-y".to_string());
+                    command.push(universal.reference.clone());
+                    run_command(&command, None, &HashMap::new(), log)?;
                 } else if universal.format == "snap" {
                     run_command(
                         &[
@@ -1178,8 +1176,14 @@ fn install_universal(
                 .map_err(|err| format!("Failed to make AppImage executable: {err}"))?;
         }
         "flatpak" => {
+            let user_scope = match universal.scope {
+                Some(UniversalScope::User) => true,
+                Some(UniversalScope::System) => false,
+                // Keep the historical behavior for recipes that predate `scope`.
+                None => is_url(&source),
+            };
             let mut command = vec!["flatpak".to_string(), "install".to_string()];
-            if is_url(&source) {
+            if user_scope {
                 command.push("--user".to_string());
             }
             command.push("-y".to_string());

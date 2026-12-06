@@ -66,10 +66,15 @@ export function ImportDialog({ onClose, onImported }: Props) {
   const methods = preview?.recipe.methods ?? []
   const draft = preview?.recipe.draft ?? false
   const [os, arch] = preview ? preview.platform.split('-') : ['', '']
-  const currentMethod = methods.find(
-    (method) => method.when.os.includes(os) && method.when.arch.includes(arch),
-  )
-  const currentAsset = currentMethod?.source?.asset[preview?.platform ?? ''] ?? null
+  const currentMethod =
+    methods.find((method) => method.id === selectedMethodId) ??
+    methods.find(
+      (method) => method.when.os.includes(os) && method.when.arch.includes(arch),
+    )
+  const currentAsset =
+    currentMethod?.label ??
+    currentMethod?.source?.asset[preview?.platform ?? ''] ??
+    null
   const currentService = currentMethod?.service ?? null
   const canImport = Boolean(
     preview && !preview.unusable && !preview.conflict && !busy,

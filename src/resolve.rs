@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::{Method, MethodKind, Recipe};
+use crate::catalog::{Method, MethodKind, Recipe, UniversalScope};
 use crate::probe::{ExistingInstall, HardwareProfile};
 
 pub const TIERS: [&str; 5] = ["T0", "T1", "T2", "T3", "T4"];
@@ -43,23 +43,29 @@ impl MethodSettings {
 pub fn tier_for(method: &Method) -> &'static str {
     match method.kind {
         MethodKind::Portable => "T0",
-        MethodKind::Container => "T1",
+        MethodKind::Universal => match method.universal.as_ref() {
+            Some(spec) if spec.format == "appimage" => "T0",
+            Some(spec)
+                if matches!(spec.format.as_str(), "flatpak" | "snap")
+                    && spec.scope == Some(UniversalScope::User) =>
+            {
+                "T1"
+            }
+            _ => "T3",
+        },
         MethodKind::PackageManager => match method
             .package
             .as_ref()
             .map(|package| package.manager.as_str())
             .unwrap_or("")
         {
-            "brew" | "winget" => "T2",
+            "brew" | "winget" | "scoop" => "T1",
             _ => "T3",
         },
-        MethodKind::Language => "T2",
-        MethodKind::Script => "T3",
-        MethodKind::Universal => match method.universal.as_ref().map(|spec| spec.format.as_str()) {
-            Some("appimage") => "T0",
-            _ => "T3",
-        },
-        MethodKind::Release | MethodKind::Source | MethodKind::Vcs => "T4",
+        MethodKind::Language => "T1",
+        MethodKind::Release => "T2",
+        MethodKind::Container => "T3",
+        MethodKind::Script | MethodKind::Source | MethodKind::Vcs => "T4",
     }
 }
 
@@ -424,7 +430,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{method_options, resolve, Preferences};
+    use super::{method_options, resolve, tier_for, Preferences};
     use crate::catalog::Recipe;
     use crate::probe::HardwareProfile;
 
@@ -635,10 +641,10 @@ mod tests {
         let recipe = recipe(json!([portable("portable", 0), container("container", 90)]));
         let settings = super::MethodSettings {
             order: vec![
-                "T1".to_string(),
+                "T3".to_string(),
                 "T0".to_string(),
                 "T2".to_string(),
-                "T3".to_string(),
+                "T1".to_string(),
                 "T4".to_string(),
             ],
             enabled: std::collections::HashMap::new(),
@@ -654,6 +660,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(plan.method_id, "container");
+        assert_eq!(plan.tier, "T3");
     }
 
     #[test]
@@ -693,7 +700,7 @@ mod tests {
         );
         assert_eq!(options[0].tier, "T0");
         assert!(options[0].available);
-        assert_eq!(options[1].tier, "T1");
+        assert_eq!(options[1].tier, "T3");
         assert!(!options[1].available);
         assert!(options[1].reason.as_deref().unwrap().contains("runtime"));
     }
@@ -703,10 +710,10 @@ mod tests {
         let recipe = recipe(json!([portable("portable", 0), container("container", 90)]));
         let mut settings = super::MethodSettings {
             order: vec![
-                "T1".to_string(),
+                "T3".to_string(),
                 "T0".to_string(),
                 "T2".to_string(),
-                "T3".to_string(),
+                "T1".to_string(),
                 "T4".to_string(),
             ],
             enabled: std::collections::HashMap::new(),
@@ -731,7 +738,7 @@ mod tests {
     }
 
     #[test]
-    fn release_methods_are_t4_and_show_the_published_asset_name() {
+    fn release_methods_are_t2_and_show_the_published_asset_name() {
         let mut release = portable("release", 0);
         release["kind"] = json!("release");
         release["label"] = json!("demo-1.2.3-linux-x86_64.tar.gz");
@@ -742,34 +749,86 @@ mod tests {
         let recipe = recipe(json!([release]));
         let options = method_options(&recipe, &profile(), &super::MethodSettings::default());
         assert_eq!(options.len(), 1);
-        assert_eq!(options[0].tier, "T4");
+        assert_eq!(options[0].tier, "T2");
         assert_eq!(options[0].label, "demo-1.2.3-linux-x86_64.tar.gz");
     }
 
     #[test]
-    fn universal_methods_use_appimage_t0_and_other_formats_t3() {
-        let universal = |id: &str, format: &str| {
+    fn universal_methods_use_scope_aware_tiers() {
+        let universal = |id: &str, format: &str, scope: Option<&str>| {
+            let mut spec = json!({ "format": format, "ref": "demo-{version}.bin" });
+            if let Some(scope) = scope {
+                spec["scope"] = json!(scope);
+            }
             json!({
                 "id": id,
                 "kind": "universal",
                 "prefer": 0,
                 "version": { "type": "github-release", "repo": "owner/repo" },
-                "universal": { "format": format, "ref": "demo-{version}.bin" },
+                "universal": spec,
                 "uninstall": { "native": true }
             })
         };
         let recipe = recipe(json!([
-            universal("appimage", "appimage"),
-            universal("flatpak", "flatpak")
+            universal("appimage", "appimage", None),
+            universal("flatpak-user", "flatpak", Some("user")),
+            universal("flatpak-system", "flatpak", Some("system")),
+            universal("flatpak-default", "flatpak", None),
+            universal("snap-user", "snap", Some("user")),
+            universal("deb", "deb", None)
         ]));
         let options = method_options(&recipe, &profile(), &super::MethodSettings::default());
-        assert_eq!(options.len(), 2);
         assert_eq!(
             options
                 .iter()
                 .map(|option| (option.id.as_str(), option.tier.as_str()))
                 .collect::<Vec<_>>(),
-            vec![("appimage", "T0"), ("flatpak", "T3")]
+            vec![
+                ("appimage", "T0"),
+                ("flatpak-user", "T1"),
+                ("snap-user", "T1"),
+                ("deb", "T3"),
+                ("flatpak-default", "T3"),
+                ("flatpak-system", "T3"),
+            ]
+        );
+    }
+
+    #[test]
+    fn tier_for_matches_the_documented_channel_mapping() {
+        let recipe = recipe(json!([
+            { "id": "portable", "kind": "portable" },
+            { "id": "brew", "kind": "package-manager", "package": { "manager": "brew", "package": "demo" } },
+            { "id": "winget", "kind": "package-manager", "package": { "manager": "winget", "package": "demo" } },
+            { "id": "scoop", "kind": "package-manager", "package": { "manager": "scoop", "package": "demo" } },
+            { "id": "apt", "kind": "package-manager", "package": { "manager": "apt-get", "package": "demo" } },
+            { "id": "npm", "kind": "language", "language": { "ecosystem": "npm", "package": "demo" } },
+            { "id": "release", "kind": "release" },
+            { "id": "container", "kind": "container" },
+            { "id": "script", "kind": "script" },
+            { "id": "source", "kind": "source" },
+            { "id": "vcs", "kind": "vcs" }
+        ]));
+        let tiers: Vec<(&str, &str)> = recipe
+            .methods
+            .iter()
+            .map(|method| (method.id.as_str(), tier_for(method)))
+            .collect();
+        assert_eq!(
+            tiers,
+            vec![
+                ("portable", "T0"),
+                ("brew", "T1"),
+                ("winget", "T1"),
+                ("scoop", "T1"),
+                ("apt", "T3"),
+                ("npm", "T1"),
+                ("release", "T2"),
+                ("container", "T3"),
+                ("script", "T4"),
+                ("source", "T4"),
+                ("vcs", "T4"),
+            ]
         );
     }
 

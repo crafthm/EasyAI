@@ -9,7 +9,7 @@
 |---|---|---|---|
 | [design.md](design.md) | 产品与架构总体设计 | draft for review | 问题与目标、核心概念（Recipe / Probe / Resolver / Job / Lifecycle）、数据模型、模块划分、UI、安全与测试策略。适合先读，建立整体认识。 |
 | [install-methods.md](install-methods.md) | Git 仓库安装方式研究 | research / recommendation | 归纳 release 资产、安装脚本、系统/语言包管理器、VCS、容器、便携包、源码构建等安装渠道，给出发现信号、评分模型、Recipe schema 建议与生命周期影响。 |
-| [tiers-and-platform-detection.md](tiers-and-platform-detection.md) | 安装档位与平台判定 | implementation reference | 从用户安装/维护成本定义 T0–T4、各档识别信号、目标渠道映射、OS/架构 token 规则、平台矩阵，以及与当前实现的待同步项。修改导入/安装方式判定时必读。 |
+| [tiers-and-platform-detection.md](tiers-and-platform-detection.md) | 安装档位与平台判定 | implementation reference | 从用户安装/维护成本定义 T0–T4、各档识别信号、目标渠道映射、OS/架构 token 规则、平台矩阵，以及当前代码的映射状态。修改导入/安装方式判定时必读。 |
 | [preflight-requirements.md](preflight-requirements.md) | 安装前环境检测 | proposal（未实现） | 提出把运行环境条件数据化，在预览、计划、安装三个阶段检查依赖、版本、权限等前置条件，并给出补救方式。 |
 | [usage-guidance-strategy.md](usage-guidance-strategy.md) | 应用使用指引策略 | proposal for review | 定义 USE 模型、按安装方式绑定 usage、证据来源与运行时验证、覆盖度指标和 LLM 使用边界。 |
 | [import-warning-actions.md](import-warning-actions.md) | 导入警告的可操作化 | proposal（仅设计） | 将导入 GitHub 仓库时的只读警告改为「问题 + 可执行动作」，包括数据模型、各类警告的处理方式与落地步骤。 |

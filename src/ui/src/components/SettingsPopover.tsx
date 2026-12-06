@@ -23,24 +23,24 @@ const DEFAULT_ORDER = ['T0', 'T1', 'T2', 'T3', 'T4']
 
 const TIER_INFO: Record<string, { title: string; detail: string }> = {
   T0: {
-    title: 'Official desktop / portable / installer',
-    detail: 'Lifecycle-capable official packaging',
+    title: 'Portable / AppImage',
+    detail: 'Unpack or click to run; no install or admin rights',
   },
   T1: {
-    title: 'Official container image',
-    detail: 'Dockerfile, compose, official images',
+    title: 'Managed user-level install',
+    detail: 'brew, winget, scoop, pip/uv, npm, cargo, go, user-level Flatpak/Snap',
   },
   T2: {
-    title: 'Official package manager / language wheel',
-    detail: 'brew, winget, pip/uv, npm, cargo, go',
+    title: 'Official prebuilt archive',
+    detail: 'Download and extract manually; no package manager',
   },
   T3: {
-    title: 'Install script / community / distro package',
-    detail: 'Install scripts, community taps, apt/dnf/pacman',
+    title: 'System-level or runtime-dependent',
+    detail: 'apt/dnf/pacman, deb/rpm, system Flatpak/Snap, containers',
   },
   T4: {
-    title: 'Release archive / source build / Git install',
-    detail: 'Archive extraction, source builds; advanced opt-in',
+    title: 'Script / community / source build',
+    detail: 'curl | sh, community repos, source or Git builds',
   },
 }
 
