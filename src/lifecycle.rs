@@ -246,6 +246,23 @@ pub fn get_app_detail(
         }
     }
 
+    // The import flow stores the method the user picked on the recipe. Until
+    // the app is installed there is no installed record, so surface that
+    // choice instead of leaving the detail view blank.
+    let method_id = record
+        .as_ref()
+        .and_then(|app| app.method_id.clone())
+        .or_else(|| recipe.default_method_id.clone());
+    let method_kind = record
+        .as_ref()
+        .and_then(|app| app.method_kind.clone())
+        .or_else(|| {
+            method_id
+                .as_deref()
+                .and_then(|id| recipe.method(id))
+                .map(|method| method.kind.as_str().to_string())
+        });
+
     Ok(AppDetail {
         id: recipe.id,
         name: recipe.name,
@@ -257,8 +274,8 @@ pub fn get_app_detail(
         version: record.as_ref().map(|app| app.version.clone()),
         install_dir: record.as_ref().map(|app| app.install_dir.clone()),
         method: record.as_ref().map(|app| app.method.clone()),
-        method_id: record.as_ref().and_then(|app| app.method_id.clone()),
-        method_kind: record.as_ref().and_then(|app| app.method_kind.clone()),
+        method_id,
+        method_kind,
         managed,
         startable,
         start_reason,
@@ -629,6 +646,58 @@ mod tests {
         assert!(ollama.usage.is_some());
         let demo = super::get_app_detail(&path, &data_dir, &jobs, "demo").unwrap();
         assert!(demo.usage.is_none());
+
+        std::fs::remove_dir_all(&data_dir).unwrap();
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn detail_shows_the_import_method_before_install() {
+        let path = std::env::temp_dir().join(format!(
+            "easyai-lifecycle-import-method-test-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        db::init(&path).unwrap();
+        let data_dir = std::env::temp_dir().join(format!(
+            "easyai-lifecycle-import-method-data-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&data_dir);
+        let imported = data_dir.join("catalog/imported");
+        std::fs::create_dir_all(&imported).unwrap();
+        std::fs::write(
+            imported.join("demo.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "recipe": {
+                    "id": "demo",
+                    "name": "Demo",
+                    "platforms": ["linux-x86_64"],
+                    "default_method_id": "release-linux",
+                    "methods": [{
+                        "id": "release-linux",
+                        "kind": "release",
+                        "when": { "os": ["linux"], "arch": ["x86_64"] },
+                        "source": { "repo": "owner/repo", "asset": { "linux-x86_64": "demo-{version}.tar.gz" } },
+                        "version": { "type": "github-release", "repo": "owner/repo" },
+                        "uninstall": { "keep_paths": [] }
+                    }]
+                },
+                "source": {
+                    "url": "https://example.com/demo.json",
+                    "sha256": "abc",
+                    "importedAt": "0"
+                }
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let jobs = JobManager::new();
+        let detail = super::get_app_detail(&path, &data_dir, &jobs, "demo").unwrap();
+        assert_eq!(detail.state, "not_installed");
+        assert_eq!(detail.method_id.as_deref(), Some("release-linux"));
+        assert_eq!(detail.method_kind.as_deref(), Some("release"));
 
         std::fs::remove_dir_all(&data_dir).unwrap();
         std::fs::remove_file(&path).unwrap();
