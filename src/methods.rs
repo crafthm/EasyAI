@@ -21,6 +21,9 @@ use crate::probe;
 /// A service log is rotated once it exceeds this size.
 const SERVICE_LOG_MAX_BYTES: u64 = 32 * 1024 * 1024;
 
+/// The filename an AppImage is installed under inside the app directory.
+const APPIMAGE_FILE: &str = "app.AppImage";
+
 /// Without an active health check, require the child to stay alive for this
 /// long after the initial grace period. This closes the race where a process
 /// exits just after EasyAI's first liveness check.
@@ -182,6 +185,12 @@ fn resolve_start_command(
     }
     if let Some(command) = ctx.method.start_command() {
         return Ok(expand_command(command, record, &app_dir));
+    }
+    if ctx.method.is_appimage() {
+        return Ok(vec![app_dir
+            .join(APPIMAGE_FILE)
+            .to_string_lossy()
+            .to_string()]);
     }
     Err(format!(
         "{} has no verified start command, so Start is unavailable. Configure a long-running command in the Start command field (for example \"{{install_dir}}/app serve\") and test it first. An executable in the install directory is not a service by itself.",
@@ -654,10 +663,10 @@ fn install_release(
         .repo
         .as_ref()
         .ok_or_else(|| "Release method has no repository.".to_string())?;
-    let release = fetch_latest_release(repo)?;
+    let asset_template = probe::asset_for(source, ctx.platform)?;
+    let release = fetch_latest_release(repo, &asset_template)?;
     let version = normalize_version(&release.tag)?;
-    let asset_name =
-        probe::asset_for(source, ctx.platform)?.replace("{version}", &version);
+    let asset_name = asset_template.replace("{version}", &version);
     let asset = release
         .assets
         .iter()
@@ -710,10 +719,10 @@ fn install_portable(
             .repo
             .as_ref()
             .ok_or_else(|| "Portable method has no repository.".to_string())?;
-        let release = fetch_latest_release(repo)?;
+        let asset_template = probe::asset_for(source, ctx.platform)?;
+        let release = fetch_latest_release(repo, &asset_template)?;
         let version = normalize_version(&release.tag)?;
-        let asset_name =
-            probe::asset_for(source, ctx.platform)?.replace("{version}", &version);
+        let asset_name = asset_template.replace("{version}", &version);
         release
             .assets
             .iter()
@@ -1165,7 +1174,7 @@ fn install_universal(
         .map_err(|err| format!("Failed to create the app directory: {err}"))?;
     match universal.format.as_str() {
         "appimage" => {
-            let path = app_dir.join("app.AppImage");
+            let path = app_dir.join(APPIMAGE_FILE);
             ensure_archive(&source, &path, None, log)?;
             let mut permissions = fs::metadata(&path)
                 .map_err(|err| format!("Failed to read AppImage metadata: {err}"))?
@@ -1261,7 +1270,7 @@ fn install_universal(
 
 fn universal_source(universal: &crate::catalog::UniversalSpec) -> Result<String, String> {
     if let (Some(repo), Some(asset)) = (&universal.repo, &universal.asset) {
-        let release = fetch_latest_release(repo)?;
+        let release = fetch_latest_release(repo, asset)?;
         let version = normalize_version(&release.tag)?;
         let name = asset.replace("{version}", &version);
         return release
@@ -1898,7 +1907,21 @@ struct ReleaseAsset {
     url: String,
 }
 
-fn fetch_latest_release(repo: &str) -> Result<Release, String> {
+fn fetch_latest_release(repo: &str, asset_template: &str) -> Result<Release, String> {
+    // Pick up proxy settings configured after startup before the first request
+    // of an install job.
+    crate::proxy::init();
+    match fetch_latest_release_api(repo) {
+        Ok(release) => Ok(release),
+        Err(api_error) => fetch_latest_release_web(repo, asset_template).map_err(|web_error| {
+            format!(
+                "{api_error} The github.com fallback also failed: {web_error}. Check the network or proxy settings."
+            )
+        }),
+    }
+}
+
+fn fetch_latest_release_api(repo: &str) -> Result<Release, String> {
     #[derive(serde::Deserialize)]
     struct ApiRelease {
         tag_name: String,
@@ -1940,6 +1963,47 @@ fn fetch_latest_release(repo: &str) -> Result<Release, String> {
     })
 }
 
+/// Resolves the latest release through the public release page when the API is
+/// unreachable. GitHub redirects `/releases/latest` to `/releases/tag/<tag>`,
+/// which is enough to build the asset URL from the recipe's template.
+fn fetch_latest_release_web(repo: &str, asset_template: &str) -> Result<Release, String> {
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("EasyAI/0.1")
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|err| format!("Failed to create HTTP client: {err}"))?;
+    let response = client
+        .get(format!("https://github.com/{repo}/releases/latest"))
+        .send()
+        .map_err(|err| format!("Could not reach GitHub: {err}"))?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "GitHub release page returned {}.",
+            response.status()
+        ));
+    }
+    let tag = release_tag_from_url(response.url())
+        .ok_or_else(|| "GitHub did not redirect to a release tag.".to_string())?;
+    let version = normalize_version(&tag)?;
+    let name = asset_template.replace("{version}", &version);
+    let url = format!("https://github.com/{repo}/releases/download/{tag}/{name}");
+    Ok(Release {
+        tag,
+        assets: vec![ReleaseAsset { name, url }],
+    })
+}
+
+fn release_tag_from_url(url: &reqwest::Url) -> Option<String> {
+    let segments: Vec<&str> = url
+        .path_segments()?
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    let index = segments
+        .windows(3)
+        .position(|window| window[0] == "releases" && window[1] == "tag")?;
+    segments.get(index + 2).map(|tag| tag.to_string())
+}
+
 fn normalize_version(tag: &str) -> Result<String, String> {
     let version = tag.trim().trim_start_matches(['v', 'V']);
     if version.is_empty()
@@ -1957,12 +2021,68 @@ mod tests {
     use super::{
         classify_early_exit, container_image, container_run_command, exited_during_grace,
         expand_command, launch_executables, manager_install, manager_uninstall, read_bom,
-        resolve_start_command, run_exec_health_output, write_bom, Bom, EarlyExitKind,
-        MethodContext,
+        release_tag_from_url, resolve_start_command, run_exec_health_output, write_bom, Bom,
+        EarlyExitKind, MethodContext,
     };
     use crate::catalog::{ImageSpec, Method, MethodKind, Recipe};
     use crate::db::InstalledApp;
     use serde_json::json;
+
+    #[test]
+    fn reads_the_release_tag_from_the_web_redirect() {
+        let url = reqwest::Url::parse(
+            "https://github.com/storytold/craft-anything/releases/tag/v0.6.1",
+        )
+        .unwrap();
+        assert_eq!(release_tag_from_url(&url).as_deref(), Some("v0.6.1"));
+        let repo_page =
+            reqwest::Url::parse("https://github.com/storytold/craft-anything/releases")
+                .unwrap();
+        assert!(release_tag_from_url(&repo_page).is_none());
+    }
+
+    #[test]
+    fn appimage_start_uses_the_installed_file() {
+        let recipe: Recipe = serde_json::from_value(json!({
+            "id": "demo",
+            "name": "Demo",
+            "platforms": ["linux-x86_64"],
+            "methods": [{
+                "id": "appimage",
+                "kind": "universal",
+                "when": { "os": ["linux"], "arch": ["x86_64"] },
+                "source": { "repo": "owner/repo", "asset": { "linux-x86_64": "demo-{version}.AppImage" } },
+                "version": { "type": "github-release", "repo": "owner/repo" },
+                "uninstall": { "remove_paths": ["{app_dir}"] },
+                "universal": { "format": "appimage", "ref": "demo-{version}.AppImage" }
+            }]
+        }))
+        .unwrap();
+        let method = &recipe.methods[0];
+        let record = InstalledApp {
+            app_id: "demo".to_string(),
+            version: "1.0.0".to_string(),
+            install_dir: "/tmp/easyai/apps/demo".to_string(),
+            method: "universal".to_string(),
+            state: "stopped".to_string(),
+            managed: true,
+            method_id: Some("appimage".to_string()),
+            method_kind: Some("universal".to_string()),
+            provenance_json: None,
+            bom_path: None,
+        };
+        let ctx = MethodContext {
+            recipe: &recipe,
+            method,
+            app_data: std::path::Path::new("/tmp/easyai"),
+            install_root: None,
+            platform: "linux-x86_64",
+        };
+        assert_eq!(
+            resolve_start_command(&ctx, &record, None).unwrap(),
+            vec!["/tmp/easyai/apps/demo/app.AppImage".to_string()]
+        );
+    }
 
     #[test]
     fn start_requires_an_explicit_contract() {

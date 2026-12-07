@@ -343,7 +343,9 @@ export function AppDetail({
       setError('Enter a start command to save.')
       return
     }
-    if (!verification?.ok) {
+    // AppImages are directly executable once the installer sets the execute
+    // bit, so they do not require a separate test before saving a command.
+    if (!detail.appimage && !verification?.ok) {
       setError('Test the start command successfully before saving it.')
       return
     }
@@ -569,9 +571,9 @@ export function AppDetail({
               <div className="plan-section">
                 <h3 className="detail-section-title">Start command</h3>
                 <p className="detail-description">
-                  Start/Stop need a long-running command. Use{' '}
-                  {'{install_dir}'} for the install directory, then test the
-                  command before saving it.
+                  {detail.appimage
+                    ? 'AppImages run directly after the installer sets the execute bit. Enter a launch command for Start/Stop if you need one.'
+                    : `Start/Stop need a long-running command. Use {install_dir} for the install directory, then test the command before saving it.`}
                 </p>
                 {detail.startReason && (
                   <p className="preview-warning">{detail.startReason}</p>
@@ -597,32 +599,38 @@ export function AppDetail({
                   <button
                     type="button"
                     className="popover-button"
-                    disabled={busy || !verification?.ok}
+                    disabled={busy || (!detail.appimage && !verification?.ok)}
                     title={
-                      verification?.ok
-                        ? 'Save the verified start command'
-                        : 'Test the command successfully first'
+                      detail.appimage
+                        ? 'Save the start command'
+                        : verification?.ok
+                          ? 'Save the verified start command'
+                          : 'Test the command successfully first'
                     }
                     onClick={() => void handleSaveStartCommand()}
                   >
                     Save
                   </button>
-                  <button
-                    type="button"
-                    className="popover-button"
-                    disabled={busy || detecting}
-                    onClick={() => void handleDetectStartCommands()}
-                  >
-                    {detecting ? 'Detecting…' : 'Detect'}
-                  </button>
-                  <button
-                    type="button"
-                    className="popover-button"
-                    disabled={busy}
-                    onClick={() => void handleTestStartCommand()}
-                  >
-                    Test
-                  </button>
+                  {!detail.appimage && (
+                    <>
+                      <button
+                        type="button"
+                        className="popover-button"
+                        disabled={busy || detecting}
+                        onClick={() => void handleDetectStartCommands()}
+                      >
+                        {detecting ? 'Detecting…' : 'Detect'}
+                      </button>
+                      <button
+                        type="button"
+                        className="popover-button"
+                        disabled={busy}
+                        onClick={() => void handleTestStartCommand()}
+                      >
+                        Test
+                      </button>
+                    </>
+                  )}
                 </div>
                 {verification && (
                   <p
@@ -756,7 +764,7 @@ export function AppDetail({
                     {new Date(Number(usageReport.checkedAt) * 1000).toLocaleString()}
                   </span>
                 )}
-                {detail.sourceUrl && (
+                {detail.sourceUrl && !detail.appimage && (
                   <button
                     type="button"
                     className="popover-button usage-action"
@@ -766,14 +774,16 @@ export function AppDetail({
                     {reanalyzing ? 'Analyzing…' : 'Re-analyze'}
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="popover-button usage-action"
-                  disabled={detail.state !== 'running' || verifying}
-                  onClick={() => void handleVerifyUsage()}
-                >
-                  {verifying ? 'Checking…' : 'Verify'}
-                </button>
+                {!detail.appimage && (
+                  <button
+                    type="button"
+                    className="popover-button usage-action"
+                    disabled={detail.state !== 'running' || verifying}
+                    onClick={() => void handleVerifyUsage()}
+                  >
+                    {verifying ? 'Checking…' : 'Verify'}
+                  </button>
+                )}
               </div>
             </div>
             {usage.website && (

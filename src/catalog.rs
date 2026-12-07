@@ -1004,6 +1004,14 @@ impl Recipe {
 }
 
 impl Method {
+    /// AppImages are installed as an executable file and can be launched
+    /// directly without a separately configured start command.
+    pub fn is_appimage(&self) -> bool {
+        self.universal
+            .as_ref()
+            .is_some_and(|spec| spec.format == "appimage")
+    }
+
     /// Start/Stop are only offered when the method has an explicit start
     /// contract. A bare executable in the install directory is not one.
     pub fn is_manageable(&self) -> bool {

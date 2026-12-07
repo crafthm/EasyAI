@@ -98,6 +98,8 @@ export type AppDetail = Omit<
 > & {
   installDir: string | null
   method: string | null
+  /** The selected install method is a directly executable AppImage. */
+  appimage: boolean
   healthOk: boolean
   healthMonitored: boolean
   provenanceJson: string | null
@@ -174,6 +176,8 @@ export type MethodOption = {
   tier: string
   label: string
   detail: string
+  /** The method installs a directly executable AppImage. */
+  appimage: boolean
   available: boolean
   reason: string | null
 }

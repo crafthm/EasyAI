@@ -52,6 +52,8 @@ pub struct AppDetail {
     pub method: Option<String>,
     pub method_id: Option<String>,
     pub method_kind: Option<String>,
+    /// Whether the selected method installs a directly executable AppImage.
+    pub appimage: bool,
     pub managed: bool,
     pub startable: bool,
     pub start_reason: Option<String>,
@@ -79,7 +81,7 @@ pub fn start_status(
     let Some(method) = method_for(recipe, record) else {
         return (false, Some("No install method is available for this app.".to_string()));
     };
-    if method.kind == MethodKind::Container {
+    if method.kind == MethodKind::Container || method.is_appimage() {
         return (true, None);
     }
     if db::start_command(db_path, &recipe.id).is_some() || method.start_command().is_some() {
@@ -253,15 +255,15 @@ pub fn get_app_detail(
         .as_ref()
         .and_then(|app| app.method_id.clone())
         .or_else(|| recipe.default_method_id.clone());
+    let selected_method = method_id
+        .as_deref()
+        .and_then(|id| recipe.method(id))
+        .or(method);
     let method_kind = record
         .as_ref()
         .and_then(|app| app.method_kind.clone())
-        .or_else(|| {
-            method_id
-                .as_deref()
-                .and_then(|id| recipe.method(id))
-                .map(|method| method.kind.as_str().to_string())
-        });
+        .or_else(|| selected_method.map(|method| method.kind.as_str().to_string()));
+    let appimage = selected_method.is_some_and(Method::is_appimage);
 
     Ok(AppDetail {
         id: recipe.id,
@@ -276,6 +278,7 @@ pub fn get_app_detail(
         method: record.as_ref().map(|app| app.method.clone()),
         method_id,
         method_kind,
+        appimage,
         managed,
         startable,
         start_reason,
@@ -566,6 +569,41 @@ mod tests {
     }
 
     #[test]
+    fn appimage_is_startable_without_a_configured_command() {
+        let path = std::env::temp_dir().join(format!(
+            "easyai-lifecycle-appimage-start-test-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        db::init(&path).unwrap();
+        let recipe: crate::catalog::Recipe = serde_json::from_value(serde_json::json!({
+            "id": "demo",
+            "name": "Demo",
+            "platforms": ["linux-x86_64"],
+            "methods": [{
+                "id": "appimage",
+                "kind": "universal",
+                "when": { "os": ["linux"], "arch": ["x86_64"] },
+                "source": { "repo": "owner/repo", "asset": { "linux-x86_64": "demo-{version}.AppImage" } },
+                "version": { "type": "github-release", "repo": "owner/repo" },
+                "uninstall": { "remove_paths": ["{app_dir}"] },
+                "universal": { "format": "appimage", "ref": "demo-{version}.AppImage" }
+            }]
+        }))
+        .unwrap();
+        let mut app = record();
+        app.app_id = "demo".to_string();
+        app.method = "universal".to_string();
+        app.method_id = Some("appimage".to_string());
+        app.method_kind = Some("universal".to_string());
+
+        let (startable, reason) = start_status(&path, &recipe, Some(&app));
+        assert!(startable);
+        assert!(reason.is_none());
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
     fn reconciliation_covers_every_combination() {
         let app = record();
         assert_eq!(
@@ -698,6 +736,67 @@ mod tests {
         assert_eq!(detail.state, "not_installed");
         assert_eq!(detail.method_id.as_deref(), Some("release-linux"));
         assert_eq!(detail.method_kind.as_deref(), Some("release"));
+
+        std::fs::remove_dir_all(&data_dir).unwrap();
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn detail_marks_appimage_methods() {
+        let path = std::env::temp_dir().join(format!(
+            "easyai-lifecycle-appimage-test-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        db::init(&path).unwrap();
+        let data_dir = std::env::temp_dir().join(format!(
+            "easyai-lifecycle-appimage-data-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&data_dir);
+        let imported = data_dir.join("catalog/imported");
+        std::fs::create_dir_all(&imported).unwrap();
+        std::fs::write(
+            imported.join("demo-appimage.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "recipe": {
+                    "id": "demo-appimage",
+                    "name": "Demo AppImage",
+                    "platforms": ["linux-x86_64"],
+                    "default_method_id": "universal-linux-x86_64-appimage",
+                    "methods": [{
+                        "id": "universal-linux-x86_64-appimage",
+                        "kind": "universal",
+                        "when": { "os": ["linux"], "arch": ["x86_64"] },
+                        "source": { "repo": "owner/repo", "asset": { "linux-x86_64": "demo-{version}.AppImage" } },
+                        "version": { "type": "github-release", "repo": "owner/repo" },
+                        "uninstall": { "keep_paths": [], "remove_paths": ["{app_dir}"] },
+                        "universal": {
+                            "format": "appimage",
+                            "ref": "demo-{version}.AppImage",
+                            "repo": "owner/repo",
+                            "asset": "demo-{version}.AppImage"
+                        }
+                    }]
+                },
+                "source": {
+                    "url": "https://example.com/demo-appimage.json",
+                    "sha256": "abc",
+                    "importedAt": "0"
+                }
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let jobs = JobManager::new();
+        let detail = super::get_app_detail(&path, &data_dir, &jobs, "demo-appimage").unwrap();
+        assert!(detail.appimage);
+        assert_eq!(
+            detail.method_id.as_deref(),
+            Some("universal-linux-x86_64-appimage")
+        );
+        assert_eq!(detail.method_kind.as_deref(), Some("universal"));
 
         std::fs::remove_dir_all(&data_dir).unwrap();
         std::fs::remove_file(&path).unwrap();

@@ -126,6 +126,8 @@ export function InstallPlanDialog({
   }
 
   const adopt = plan?.action === 'adopt'
+  const appimageMethod =
+    options.find((option) => option.id === selectedMethodId)?.appimage ?? false
 
   return (
     <div
@@ -245,47 +247,36 @@ export function InstallPlanDialog({
               </div>
             )}
 
-            {plan.rejected.length > 0 && (
-              <div className="plan-section">
-                <h3 className="detail-section-title">Not selected</h3>
-                <ul className="plan-list plan-rejected">
-                  {plan.rejected.map((item) => (
-                    <li key={item.methodId}>
-                      <strong>{item.methodId}</strong>: {item.reason}
-                    </li>
-                  ))}
-                </ul>
+            {!appimageMethod && (
+              <div className="plan-toggles">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={allowAdvanced}
+                    disabled={busy}
+                    onChange={(event) => {
+                      setAllowAdvanced(event.target.checked)
+                      setLoading(true)
+                      setError(null)
+                    }}
+                  />
+                  Allow advanced methods (source/VCS/script)
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={allowElevation}
+                    disabled={busy}
+                    onChange={(event) => {
+                      setAllowElevation(event.target.checked)
+                      setLoading(true)
+                      setError(null)
+                    }}
+                  />
+                  Allow elevation
+                </label>
               </div>
             )}
-
-            <div className="plan-toggles">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={allowAdvanced}
-                  disabled={busy}
-                  onChange={(event) => {
-                    setAllowAdvanced(event.target.checked)
-                    setLoading(true)
-                    setError(null)
-                  }}
-                />
-                Allow advanced methods (source/VCS/script)
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={allowElevation}
-                  disabled={busy}
-                  onChange={(event) => {
-                    setAllowElevation(event.target.checked)
-                    setLoading(true)
-                    setError(null)
-                  }}
-                />
-                Allow elevation
-              </label>
-            </div>
 
             {adopt && (
               <p className="preview-warning">

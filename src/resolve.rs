@@ -82,6 +82,8 @@ pub struct MethodOption {
     pub tier: String,
     pub label: String,
     pub detail: String,
+    /// Whether this method installs a directly executable AppImage.
+    pub appimage: bool,
     pub available: bool,
     pub reason: Option<String>,
 }
@@ -133,6 +135,7 @@ pub fn method_options(
                 tier: tier.to_string(),
                 label: method_label(method, &profile.platform),
                 detail: method_detail(method),
+                appimage: method.is_appimage(),
                 available: availability.is_ok(),
                 reason: availability.err(),
             };
@@ -792,6 +795,16 @@ mod tests {
                 ("flatpak-system", "T3"),
             ]
         );
+        assert!(options
+            .iter()
+            .find(|option| option.id == "appimage")
+            .unwrap()
+            .appimage);
+        assert!(!options
+            .iter()
+            .find(|option| option.id == "deb")
+            .unwrap()
+            .appimage);
     }
 
     #[test]

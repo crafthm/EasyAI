@@ -1190,10 +1190,6 @@ body {
   line-height: 1.55;
 }
 
-.plan-rejected {
-  opacity: 0.8;
-}
-
 .plan-toggles {
   display: flex;
   flex-direction: column;
