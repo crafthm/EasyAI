@@ -22,6 +22,7 @@ import {
   saveStartCommand,
   testStartCommand,
   uninstallApp,
+  uninstallPreview,
   type AppDetail as AppDetailData,
   type DetectedEntry,
   type JobRecord,
@@ -439,13 +440,28 @@ export function AppDetail({
 
   async function handleUninstall() {
     if (!detail) return
-    const confirmed = window.confirm(
-      `Uninstall ${detail.name}? Installed files will be removed; models and other user data will be kept.`,
-    )
-    if (!confirmed) return
+    setError(null)
+    let preview
+    try {
+      preview = await uninstallPreview(appId)
+    } catch (err) {
+      reportUiError('preview uninstall', err)
+      setError(String(err))
+      return
+    }
+    const lines = [`Uninstall ${detail.name}?`]
+    if (preview.paths.length) lines.push(`Remove: ${preview.paths.join(', ')}`)
+    if (preview.keepPaths.length) {
+      lines.push(`Keep: ${preview.keepPaths.join(', ')}`)
+    }
+    if (preview.package) lines.push(`Package: ${preview.package}`)
+    if (preview.container) lines.push(`Container: ${preview.container}`)
+    if (preview.image) lines.push(`Image: ${preview.image}`)
+    if (preview.volumes.length) lines.push(`Volumes: ${preview.volumes.join(', ')}`)
+    lines.push('Continue?')
+    if (!window.confirm(lines.join('\n'))) return
 
     setBusy(true)
-    setError(null)
     try {
       await uninstallApp(appId)
       onClose()

@@ -123,6 +123,10 @@ pub struct Method {
     /// release archive is not a long-running service by itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub manageable: Option<bool>,
+    /// Direct launch command for applications that are not long-running
+    /// services. Service commands take precedence when both are declared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launch: Option<Vec<String>>,
     pub uninstall: Option<Uninstall>,
     pub size: Option<u64>,
     pub source: Option<MethodSource>,
@@ -622,6 +626,9 @@ pub struct PackageSpec {
     pub package: String,
     pub tap: Option<String>,
     pub version: Option<String>,
+    /// Executable installed by the package, used as the default launch command.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub executable: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -640,6 +647,9 @@ pub struct ScriptSpec {
     pub url: String,
     pub sha256: Option<String>,
     pub probe: Option<Vec<String>>,
+    /// Interpreter used to run the downloaded script: sh, bash, pwsh, or cmd.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shell: Option<String>,
 }
 
 /// Install scope for formats that support both user and system installs.
@@ -1030,6 +1040,16 @@ impl Method {
             .filter(|command| !command.is_empty())
     }
 
+    pub fn launch_command(&self) -> Option<&Vec<String>> {
+        self.launch.as_ref().filter(|command| !command.is_empty())
+    }
+
+    pub fn package_executable(&self) -> Option<&String> {
+        self.package
+            .as_ref()
+            .and_then(|package| package.executable.as_ref())
+    }
+
     /// Legacy `health_url` recipes keep working; new recipes can declare any
     /// check type. A service with no check falls back to PID liveness.
     pub fn effective_health(&self) -> HealthCheck {
@@ -1181,6 +1201,15 @@ impl Method {
                 recipe_id, self.id
             ));
         }
+        if self.kind == MethodKind::Script
+            && uninstall.command.is_none()
+            && uninstall.remove_paths.is_empty()
+        {
+            return Err(format!(
+                "Recipe '{}' method '{}' is an install script; declare uninstall.command or uninstall.remove_paths so files written outside the app directory can be cleaned up.",
+                recipe_id, self.id
+            ));
+        }
 
         match self.kind {
             MethodKind::Release => {
@@ -1325,6 +1354,9 @@ impl Method {
 
     pub fn all_commands(&self) -> Vec<&Vec<String>> {
         let mut commands = Vec::new();
+        if let Some(launch) = self.launch.as_ref().filter(|command| !command.is_empty()) {
+            commands.push(launch);
+        }
         if let Some(service) = &self.service {
             if !service.command.is_empty() {
                 commands.push(&service.command);
@@ -1789,6 +1821,10 @@ fn npm_method(package: &NpmPackage) -> Method {
         }),
         service: None,
         manageable: Some(false),
+        launch: Some(vec![format!(
+            "{{install_dir}}/node_modules/.bin/{}",
+            package.executable
+        )]),
         uninstall: Some(Uninstall {
             keep_paths: Vec::new(),
             remove_paths: Vec::new(),
@@ -2098,6 +2134,7 @@ fn release_method(repo: &str, choice: &ReleaseAssetChoice, id: String) -> Method
         }),
         service: None,
         manageable: Some(false),
+        launch: None,
         uninstall: Some(Uninstall {
             keep_paths: Vec::new(),
             remove_paths: Vec::new(),
@@ -2121,6 +2158,29 @@ fn release_method(repo: &str, choice: &ReleaseAssetChoice, id: String) -> Method
         universal: None,
         usage: None,
     }
+}
+
+fn universal_launch(format: &str, asset: &str) -> Option<Vec<String>> {
+    match format {
+        "snap" => snap_name_from_asset(asset).map(|name| vec!["snap".into(), "run".into(), name]),
+        "flatpak" => {
+            flatpak_app_id_from_asset(asset).map(|id| vec!["flatpak".into(), "run".into(), id])
+        }
+        _ => None,
+    }
+}
+
+pub(crate) fn snap_name_from_asset(asset: &str) -> Option<String> {
+    let stem = asset.strip_suffix(".snap")?;
+    let (name, _) = stem.split_once('_')?;
+    (!name.is_empty() && !name.contains('.')).then(|| name.to_string())
+}
+
+pub(crate) fn flatpak_app_id_from_asset(asset: &str) -> Option<String> {
+    let stem = asset.strip_suffix(".flatpak")?;
+    let candidate = stem.split_once('_').map(|(name, _)| name).unwrap_or(stem);
+    (candidate.matches('.').count() >= 2 && !candidate.contains('-'))
+        .then(|| candidate.to_string())
 }
 
 fn universal_method(
@@ -2155,6 +2215,7 @@ fn universal_method(
         }),
         service: None,
         manageable: Some(false),
+        launch: universal_launch(format, &choice.label),
         uninstall: Some(Uninstall {
             keep_paths: Vec::new(),
             remove_paths: if format == "appimage" {
@@ -2448,9 +2509,25 @@ mod tests {
     use serde_json::{json, Value};
 
     use super::{
-        entries, find, github_repo_parts, remove_recipe, sha256_hex, store_imported, Method,
-        MethodKind, Recipe, RecipeSource, UniversalScope,
+        entries, find, flatpak_app_id_from_asset, github_repo_parts, remove_recipe, sha256_hex,
+        snap_name_from_asset, store_imported, Method, MethodKind, Recipe, RecipeSource,
+        UniversalScope,
     };
+
+    #[test]
+    fn derives_launch_commands_from_bundle_names() {
+        assert_eq!(snap_name_from_asset("demo_1.0_amd64.snap").as_deref(), Some("demo"));
+        assert!(snap_name_from_asset("demo-1.0-linux-x86_64.snap").is_none());
+        assert_eq!(
+            flatpak_app_id_from_asset("org.example.App.flatpak").as_deref(),
+            Some("org.example.App")
+        );
+        assert_eq!(
+            flatpak_app_id_from_asset("org.example.App_x86_64.flatpak").as_deref(),
+            Some("org.example.App")
+        );
+        assert!(flatpak_app_id_from_asset("demo-1.0-linux-x86_64.flatpak").is_none());
+    }
 
     fn base_recipe() -> Value {
         json!({
@@ -3135,6 +3212,22 @@ mod tests {
             .remove("uninstall");
         let err = parse(value).validate().unwrap_err();
         assert!(err.contains("uninstall"), "{err}");
+    }
+
+    #[test]
+    fn script_requires_an_explicit_uninstall_boundary() {
+        let mut value = base_recipe();
+        value["methods"] = json!([{
+            "id": "script",
+            "kind": "script",
+            "version": { "type": "command", "command": ["demo"] },
+            "script": { "url": "https://example.com/install.sh" },
+            "uninstall": { "keep_paths": [] }
+        }]);
+        let err = parse(value.clone()).validate().unwrap_err();
+        assert!(err.contains("uninstall.command"), "{err}");
+        value["methods"][0]["uninstall"] = json!({ "command": ["demo", "uninstall"] });
+        parse(value).validate().unwrap();
     }
 
     #[test]

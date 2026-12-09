@@ -78,7 +78,8 @@
       "prefer": 60,
       "package": {
         "manager": "brew",
-        "package": "ollama"
+        "package": "ollama",
+        "executable": "ollama"
       },
       "version": {
         "type": "registry",

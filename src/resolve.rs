@@ -46,7 +46,7 @@ pub fn tier_for(method: &Method) -> &'static str {
         MethodKind::Universal => match method.universal.as_ref() {
             Some(spec) if spec.format == "appimage" => "T0",
             Some(spec)
-                if matches!(spec.format.as_str(), "flatpak" | "snap")
+                if spec.format == "flatpak"
                     && spec.scope == Some(UniversalScope::User) =>
             {
                 "T1"
@@ -789,10 +789,10 @@ mod tests {
             vec![
                 ("appimage", "T0"),
                 ("flatpak-user", "T1"),
-                ("snap-user", "T1"),
                 ("deb", "T3"),
                 ("flatpak-default", "T3"),
                 ("flatpak-system", "T3"),
+                ("snap-user", "T3"),
             ]
         );
         assert!(options

@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::process::Command;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
@@ -138,10 +139,15 @@ fn latest_version(method: &Method) -> Result<Latest, String> {
         .as_ref()
         .map(|source| source.kind.as_str())
         .unwrap_or("github-release");
-    if kind != "github-release" {
-        return Err(format!(
-            "Checking updates for the '{kind}' version source is not supported yet."
-        ));
+    match kind {
+        "npm" => return latest_npm(method),
+        "registry" => return latest_registry(method),
+        "github-release" => {}
+        _ => {
+            return Err(format!(
+                "Checking updates for the '{kind}' version source is not supported yet."
+            ));
+        }
     }
     let repo = method
         .version
@@ -163,6 +169,134 @@ fn latest_version(method: &Method) -> Result<Latest, String> {
         version: normalize_tag(&release.tag_name),
         source: "github-release".to_string(),
     })
+}
+
+fn latest_npm(method: &Method) -> Result<Latest, String> {
+    let package = method
+        .version
+        .as_ref()
+        .and_then(|source| source.package.clone())
+        .or_else(|| {
+            method
+                .language
+                .as_ref()
+                .map(|language| language.package.clone())
+        })
+        .ok_or_else(|| "The npm update source has no package name.".to_string())?;
+    crate::proxy::init();
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("EasyAI/0.1")
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|err| format!("Failed to create HTTP client: {err}"))?;
+    let response = client
+        .get(format!("https://registry.npmjs.org/{package}/latest"))
+        .send()
+        .map_err(|err| format!("Could not reach the npm registry: {err}"))?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "npm registry returned {} for {package}.",
+            response.status()
+        ));
+    }
+    let json: serde_json::Value = response
+        .json()
+        .map_err(|err| format!("Invalid npm registry response: {err}"))?;
+    let version = json
+        .get("version")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| format!("npm registry response for {package} has no version."))?;
+    Ok(Latest {
+        version: version.to_string(),
+        source: "npm".to_string(),
+    })
+}
+
+fn latest_registry(method: &Method) -> Result<Latest, String> {
+    let package = method
+        .package
+        .as_ref()
+        .map(|package| package.package.clone())
+        .or_else(|| {
+            method
+                .version
+                .as_ref()
+                .and_then(|source| source.package.clone())
+        })
+        .ok_or_else(|| "The registry update source has no package name.".to_string())?;
+    let manager = method
+        .package
+        .as_ref()
+        .map(|package| package.manager.as_str())
+        .unwrap_or("brew");
+    let (program, args): (&str, Vec<&str>) = match manager {
+        "brew" => ("brew", vec!["info", "--json=v2", package.as_str()]),
+        "apt" | "apt-get" => ("apt-cache", vec!["policy", package.as_str()]),
+        "dnf" | "rpm" => ("dnf", vec!["info", "--available", package.as_str()]),
+        "pacman" => ("pacman", vec!["-Si", package.as_str()]),
+        "zypper" => ("zypper", vec!["info", package.as_str()]),
+        other => {
+            return Err(format!(
+                "Checking registry updates for the '{other}' manager is not supported yet."
+            ));
+        }
+    };
+    let output = Command::new(program)
+        .args(&args)
+        .output()
+        .map_err(|err| format!("Could not run {program}: {err}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "{program} failed for {package}: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    let version = if manager == "brew" {
+        let json: serde_json::Value = serde_json::from_slice(&output.stdout)
+            .map_err(|err| format!("Invalid brew info output: {err}"))?;
+        brew_stable_version(&json)
+            .ok_or_else(|| format!("brew info for {package} has no stable version."))?
+    } else {
+        let text = String::from_utf8_lossy(&output.stdout);
+        let field = if matches!(manager, "apt" | "apt-get") {
+            "Candidate"
+        } else {
+            "Version"
+        };
+        registry_field_version(&text, field)
+            .ok_or_else(|| format!("{manager} info for {package} has no {field}."))?
+    };
+    Ok(Latest {
+        version,
+        source: "registry".to_string(),
+    })
+}
+
+fn registry_field_version(text: &str, field: &str) -> Option<String> {
+    text.lines().find_map(|line| {
+        let (key, value) = line.split_once(':')?;
+        key.trim()
+            .eq_ignore_ascii_case(field)
+            .then(|| value.trim().to_string())
+    })
+}
+
+fn brew_stable_version(json: &serde_json::Value) -> Option<String> {
+    json.get("formulae")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|formulae| formulae.first())
+        .and_then(|formula| formula.get("versions"))
+        .and_then(|versions| versions.get("stable"))
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string)
+        .or_else(|| {
+            json.get("casks")
+                .and_then(serde_json::Value::as_array)
+                .and_then(|casks| casks.first())
+                .and_then(|cask| cask.get("version"))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        })
 }
 
 /// Checks one installed application and caches the outcome.
@@ -276,8 +410,35 @@ fn now() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{compare_versions, normalize_tag, tokenize, Token};
+    use super::{
+        brew_stable_version, compare_versions, normalize_tag, registry_field_version, tokenize,
+        Token,
+    };
     use std::cmp::Ordering;
+
+    #[test]
+    fn reads_brew_formula_and_cask_versions() {
+        let formula = serde_json::json!({
+            "formulae": [{ "versions": { "stable": "1.2.3" } }]
+        });
+        assert_eq!(brew_stable_version(&formula).as_deref(), Some("1.2.3"));
+        let cask = serde_json::json!({
+            "casks": [{ "version": "4.5.6" }]
+        });
+        assert_eq!(brew_stable_version(&cask).as_deref(), Some("4.5.6"));
+    }
+
+    #[test]
+    fn reads_package_manager_version_fields() {
+        assert_eq!(
+            registry_field_version("Candidate: 1.2.3\nInstalled: 1.0.0", "Candidate").as_deref(),
+            Some("1.2.3")
+        );
+        assert_eq!(
+            registry_field_version("Version : 4.5.6", "Version").as_deref(),
+            Some("4.5.6")
+        );
+    }
 
     #[test]
     fn compares_numeric_components_numerically() {

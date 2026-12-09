@@ -243,6 +243,28 @@ pub fn upsert_repo(path: &Path, repo: &RepoInfo) -> rusqlite::Result<()> {
     Ok(())
 }
 
+fn normalize_stored_version(value: String) -> String {
+    if !value.contains("://") {
+        return value;
+    }
+    value
+        .split('/')
+        .find_map(|segment| {
+            let candidate = segment.trim_start_matches(['v', 'V']);
+            let mut parts = candidate.split('.');
+            let first = parts.next()?;
+            if !first.chars().all(|ch| ch.is_ascii_digit()) {
+                return None;
+            }
+            let rest: Vec<&str> = parts.collect();
+            if rest.is_empty() || !rest.iter().all(|part| part.chars().all(|ch| ch.is_ascii_digit())) {
+                return None;
+            }
+            Some(candidate.to_string())
+        })
+        .unwrap_or(value)
+}
+
 pub fn get_installed(path: &Path, app_id: &str) -> rusqlite::Result<Option<InstalledApp>> {
     let conn = Connection::open(path)?;
     let mut stmt = conn.prepare(
@@ -254,7 +276,7 @@ pub fn get_installed(path: &Path, app_id: &str) -> rusqlite::Result<Option<Insta
     match rows.next()? {
         Some(row) => Ok(Some(InstalledApp {
             app_id: row.get(0)?,
-            version: row.get(1)?,
+            version: normalize_stored_version(row.get(1)?),
             install_dir: row.get(2)?,
             method: row.get(3)?,
             state: row.get(4)?,
@@ -278,7 +300,7 @@ pub fn list_installed(path: &Path) -> rusqlite::Result<Vec<InstalledApp>> {
     let rows = stmt.query_map([], |row| {
         Ok(InstalledApp {
             app_id: row.get(0)?,
-            version: row.get(1)?,
+            version: normalize_stored_version(row.get(1)?),
             install_dir: row.get(2)?,
             method: row.get(3)?,
             state: row.get(4)?,
@@ -639,6 +661,17 @@ pub fn get_job(path: &Path, job_id: i64) -> rusqlite::Result<Option<JobRecord>> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normalizes_legacy_url_versions() {
+        assert_eq!(
+            normalize_stored_version(
+                "https://github.com/storytold/craft-anything/releases/download/v0.6.1/craft-anything-0.6.1-linux-x86_64.AppImage".to_string()
+            ),
+            "0.6.1"
+        );
+        assert_eq!(normalize_stored_version("1.2.3".to_string()), "1.2.3");
+    }
 
     fn sample_repo() -> RepoInfo {
         RepoInfo {

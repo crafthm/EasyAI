@@ -53,6 +53,12 @@ pub const TOOLS: &[ToolSpec] = &[
         inputs: &["app_id", "origin", "confirmed"],
     },
     ToolSpec {
+        name: "uninstall_preview",
+        description: "Preview paths, packages, containers, and volumes affected by uninstall.",
+        mutating: false,
+        inputs: &["app_id"],
+    },
+    ToolSpec {
         name: "uninstall_app",
         description: "Uninstall an application while keeping user data.",
         mutating: true,
@@ -224,6 +230,7 @@ mod tests {
             "install_app",
             "start_app",
             "stop_app",
+            "uninstall_preview",
             "uninstall_app",
             "plan_install",
             "get_app_detail",

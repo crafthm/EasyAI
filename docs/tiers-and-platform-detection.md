@@ -34,7 +34,8 @@
 | `universal`（appimage） | T0 | 单文件、用户态运行 |
 | `language`（pip/uv/npm/cargo/go） | T1 | 用户级语言包管理器 |
 | `package-manager`（brew/winget/scoop） | T1 | 用户级包管理器 |
-| `universal`（用户级 flatpak/snap） | T1 | 用户态安装、由商店/运行时维护 |
+| `universal`（用户级 flatpak） | T1 | 用户态安装、由商店/运行时维护 |
+| `universal`（snap） | T3 | snap 实际为系统级安装，需要提权 |
 | `release`（预构建归档） | T2 | 官方构建产物，手动维护 |
 | `package-manager`（apt/dnf/pacman/zypper/apk） | T3 | 系统级包管理器，通常需要提权 |
 | `universal`（deb/rpm、系统级 flatpak/snap） | T3 | 系统级安装 |
@@ -48,6 +49,8 @@
 > 服务端/Web UI 应用使用容器可能比源码构建更省心，可在应用形态维度上调；桌面应用则相反。
 
 无法判定任何可用安装方式的仓库不加档位，导入为 `draft: true`，界面按「无安装方式」呈现。
+
+> 当前自动安装范围：Portable 归档和 AppImage。`.dmg`、`.msi`、`.msix`、`.exe`、`.pkg` 等用户级桌面安装包只会作为平台证据被识别；导入预览会提示需要手工安装，不会自动执行。
 
 ## 2. 各档识别信号
 
@@ -70,7 +73,8 @@
 | npm | `package.json` 的 `bin`、`npm i -g` |
 | cargo | `cargo install <crate>`、`[package] name` |
 | go | `go install <module>@latest` |
-| 用户级 Flatpak/Snap | 用户 scope 的 remote/manifest、`flatpak install --user`、`snap install` |
+| 用户级 Flatpak | 用户 scope 的 remote/manifest、`flatpak install --user` |
+| Snap | `snap install`，实际为系统级安装 |
 
 ### T2 官方预构建，手动维护
 

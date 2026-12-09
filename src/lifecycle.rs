@@ -67,8 +67,8 @@ pub struct AppDetail {
     pub start_command: Option<Vec<String>>,
 }
 
-/// Start is only offered when an explicit, long-running start contract exists.
-/// A user override counts as one; an inferred `usage.launch` does not.
+/// Start is offered when a service/launch contract, a language executable, or
+/// an inferred usage launch command exists.
 pub fn start_status(
     db_path: &Path,
     recipe: &Recipe,
@@ -84,7 +84,22 @@ pub fn start_status(
     if method.kind == MethodKind::Container || method.is_appimage() {
         return (true, None);
     }
-    if db::start_command(db_path, &recipe.id).is_some() || method.start_command().is_some() {
+    let language_launch = method
+        .language
+        .as_ref()
+        .and_then(|language| language.executable.as_ref())
+        .is_some();
+    let usage_launch = recipe
+        .effective_usage(method)
+        .and_then(|usage| usage.launch)
+        .is_some();
+    if db::start_command(db_path, &recipe.id).is_some()
+        || method.start_command().is_some()
+        || method.launch_command().is_some()
+        || language_launch
+        || method.package_executable().is_some()
+        || usage_launch
+    {
         return (true, None);
     }
     (false, Some(reason.to_string()))
@@ -596,6 +611,81 @@ mod tests {
         app.method = "universal".to_string();
         app.method_id = Some("appimage".to_string());
         app.method_kind = Some("universal".to_string());
+
+        let (startable, reason) = start_status(&path, &recipe, Some(&app));
+        assert!(startable);
+        assert!(reason.is_none());
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn language_executable_is_startable_without_a_service() {
+        let path = std::env::temp_dir().join(format!(
+            "easyai-lifecycle-language-start-test-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        db::init(&path).unwrap();
+        let recipe: crate::catalog::Recipe = serde_json::from_value(serde_json::json!({
+            "id": "demo",
+            "name": "Demo",
+            "platforms": ["linux-x86_64"],
+            "methods": [{
+                "id": "npm",
+                "kind": "language",
+                "when": { "os": ["linux"], "arch": ["x86_64"] },
+                "version": { "type": "npm", "package": "demo" },
+                "uninstall": { "native": true },
+                "language": {
+                    "ecosystem": "npm",
+                    "package": "demo",
+                    "executable": "{install_dir}/node_modules/.bin/demo"
+                }
+            }]
+        }))
+        .unwrap();
+        let mut app = record();
+        app.app_id = "demo".to_string();
+        app.method = "language".to_string();
+        app.method_id = Some("npm".to_string());
+        app.method_kind = Some("language".to_string());
+
+        let (startable, reason) = start_status(&path, &recipe, Some(&app));
+        assert!(startable);
+        assert!(reason.is_none());
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn inferred_usage_launch_is_startable_without_a_service() {
+        let path = std::env::temp_dir().join(format!(
+            "easyai-lifecycle-usage-start-test-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        db::init(&path).unwrap();
+        let recipe: crate::catalog::Recipe = serde_json::from_value(serde_json::json!({
+            "id": "demo",
+            "name": "Demo",
+            "platforms": ["linux-x86_64"],
+            "usage": {
+                "launch": { "command": "{install_dir}/bin/demo", "source": "artifact" }
+            },
+            "methods": [{
+                "id": "release",
+                "kind": "release",
+                "when": { "os": ["linux"], "arch": ["x86_64"] },
+                "source": { "repo": "owner/repo", "asset": { "linux-x86_64": "demo.tar.gz" } },
+                "version": { "type": "github-release", "repo": "owner/repo" },
+                "uninstall": { "remove_paths": ["{app_dir}"] }
+            }]
+        }))
+        .unwrap();
+        let mut app = record();
+        app.app_id = "demo".to_string();
+        app.method = "release".to_string();
+        app.method_id = Some("release".to_string());
+        app.method_kind = Some("release".to_string());
 
         let (startable, reason) = start_status(&path, &recipe, Some(&app));
         assert!(startable);

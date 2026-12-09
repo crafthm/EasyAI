@@ -325,6 +325,19 @@ export function stopApp(appId: string): Promise<void> {
   return invoke('stop_app', { appId, origin: 'ui', confirmed: true })
 }
 
+export type UninstallPreview = {
+  paths: string[]
+  keepPaths: string[]
+  package: string | null
+  container: string | null
+  image: string | null
+  volumes: string[]
+}
+
+export function uninstallPreview(appId: string): Promise<UninstallPreview> {
+  return invoke('uninstall_preview', { appId })
+}
+
 export function uninstallApp(appId: string): Promise<void> {
   return invoke('uninstall_app', { appId, origin: 'ui', confirmed: true })
 }

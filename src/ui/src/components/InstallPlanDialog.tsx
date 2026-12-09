@@ -34,8 +34,9 @@ export function InstallPlanDialog({
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [allowAdvanced, setAllowAdvanced] = useState(true)
-  const [allowElevation, setAllowElevation] = useState(true)
+  // Advanced and elevated methods require an explicit opt-in.
+  const [allowAdvanced, setAllowAdvanced] = useState(false)
+  const [allowElevation, setAllowElevation] = useState(false)
   const [options, setOptions] = useState<MethodOption[]>([])
   const [optionsLoading, setOptionsLoading] = useState(true)
   const [selectedMethodId, setSelectedMethodId] = useState<string | null>(null)
@@ -109,9 +110,11 @@ export function InstallPlanDialog({
     setBusy(true)
     setError(null)
     try {
+      // Use the method the resolver actually planned; the selected method may
+      // have been rejected by the advanced/elevation switches.
       await install(
         app.id,
-        selectedMethodId ?? plan.methodId,
+        plan.methodId,
         allowAdvanced,
         allowElevation,
         upgrade,

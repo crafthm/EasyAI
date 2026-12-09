@@ -178,6 +178,7 @@ fn main() {
             commands::install_app,
             commands::start_app,
             commands::stop_app,
+            commands::uninstall_preview,
             commands::uninstall_app,
             commands::list_jobs,
             commands::get_job_log,

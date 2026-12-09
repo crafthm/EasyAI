@@ -361,6 +361,77 @@ pub async fn stop_app(
     .await
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UninstallPreview {
+    pub paths: Vec<String>,
+    pub keep_paths: Vec<String>,
+    pub package: Option<String>,
+    pub container: Option<String>,
+    pub image: Option<String>,
+    pub volumes: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn uninstall_preview(
+    state: State<'_, AppState>,
+    app_id: String,
+) -> Result<UninstallPreview, String> {
+    let app_data = state.app_data_dir.clone();
+    let db_path = state.db_path.clone();
+    let install_root = state.install_root.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let recipe = catalog::find(&app_data, &app_id)?.recipe;
+        let record = db::get_installed(&db_path, &app_id)
+            .map_err(|err| format!("Failed to load application state: {err}"))?
+            .ok_or_else(|| "The application is not installed.".to_string())?;
+        let method = lifecycle::method_for(&recipe, &record)
+            .ok_or_else(|| "The installed method is no longer present in the recipe.".to_string())?;
+        let app_dir = probe::app_dir(&app_data, install_root.as_deref(), &app_id);
+        let expand = |path: &str| {
+            path.replace("{app_dir}", &app_dir.to_string_lossy())
+                .replace("{install_dir}", &record.install_dir)
+        };
+        let uninstall = method.uninstall.as_ref();
+        let mut paths: Vec<String> = uninstall
+            .map(|item| item.remove_paths.iter().map(|path| expand(path)).collect())
+            .unwrap_or_default();
+        if !matches!(
+            method.kind,
+            crate::catalog::MethodKind::PackageManager
+                | crate::catalog::MethodKind::Container
+                | crate::catalog::MethodKind::Universal
+        ) {
+            paths.push(app_dir.to_string_lossy().to_string());
+        }
+        let image = method
+            .image
+            .as_ref()
+            .map(|image| match (&image.tag, &image.digest) {
+                (_, Some(digest)) => format!("{}@{digest}", image.image),
+                (Some(tag), None) => format!("{}:{tag}", image.image),
+                (None, None) => image.image.clone(),
+            });
+        Ok(UninstallPreview {
+            paths,
+            keep_paths: uninstall
+                .map(|item| item.keep_paths.iter().map(|path| expand(path)).collect())
+                .unwrap_or_default(),
+            package: method.package.as_ref().map(|package| package.package.clone()),
+            container: (method.kind == crate::catalog::MethodKind::Container)
+                .then(|| format!("easyai-{app_id}")),
+            image,
+            volumes: method
+                .image
+                .as_ref()
+                .map(|image| image.volumes.clone())
+                .unwrap_or_default(),
+        })
+    })
+    .await
+    .map_err(|err| format!("Failed to preview uninstall: {err}"))?
+}
+
 #[tauri::command]
 pub async fn uninstall_app(
     app: AppHandle,
