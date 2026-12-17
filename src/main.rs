@@ -12,6 +12,7 @@ mod logging;
 mod methods;
 mod probe;
 mod proxy;
+mod readme_infer;
 mod resolve;
 mod start_detect;
 mod tools;

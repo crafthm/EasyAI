@@ -418,8 +418,13 @@ pub async fn uninstall_preview(
                 .map(|item| item.keep_paths.iter().map(|path| expand(path)).collect())
                 .unwrap_or_default(),
             package: method.package.as_ref().map(|package| package.package.clone()),
-            container: (method.kind == crate::catalog::MethodKind::Container)
-                .then(|| format!("easyai-{app_id}")),
+            container: (method.kind == crate::catalog::MethodKind::Container).then(|| {
+                method
+                    .compose
+                    .as_ref()
+                    .and_then(|compose| compose.project.clone())
+                    .unwrap_or_else(|| format!("easyai-{app_id}"))
+            }),
             image,
             volumes: method
                 .image

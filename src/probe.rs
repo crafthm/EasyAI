@@ -135,7 +135,9 @@ pub fn find_existing(
                 }
             }
         }
-        if matches!(method.kind, crate::catalog::MethodKind::Container) {
+        if matches!(method.kind, crate::catalog::MethodKind::Container)
+            && method.compose.is_none()
+        {
             let name = format!("easyai-{}", recipe.id);
             if container_exists(&name) {
                 found.push(ExistingInstall {

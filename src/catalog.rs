@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -131,6 +131,13 @@ pub struct Method {
     pub size: Option<u64>,
     pub source: Option<MethodSource>,
     pub image: Option<ImageSpec>,
+    /// Builds a local container image from a checked-out repository instead of
+    /// pulling an existing image.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container_build: Option<ContainerBuildSpec>,
+    /// Runs a repository's Docker Compose file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compose: Option<ComposeSpec>,
     pub package: Option<PackageSpec>,
     pub language: Option<LanguageSpec>,
     pub script: Option<ScriptSpec>,
@@ -620,6 +627,40 @@ pub struct ImageSpec {
     pub restart: Option<String>,
 }
 
+fn default_build_context() -> String {
+    ".".to_string()
+}
+
+fn default_dockerfile() -> String {
+    "Dockerfile".to_string()
+}
+
+fn default_compose_file() -> String {
+    "compose.yaml".to_string()
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ContainerBuildSpec {
+    #[serde(default = "default_build_context")]
+    pub context: String,
+    #[serde(default = "default_dockerfile")]
+    pub dockerfile: String,
+    #[serde(default)]
+    pub args: HashMap<String, String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ComposeSpec {
+    #[serde(default = "default_compose_file")]
+    pub file: String,
+    #[serde(default)]
+    pub services: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<String>,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct PackageSpec {
     pub manager: String,
@@ -719,6 +760,8 @@ pub struct RecipePreview {
     pub unusable: bool,
     pub hint: Option<String>,
     pub conflict: bool,
+    #[serde(default)]
+    pub warnings: Vec<String>,
 }
 
 /// Describes why a candidate recipe cannot be used on `platform`, if it cannot.
@@ -1235,19 +1278,77 @@ impl Method {
                 }
             }
             MethodKind::Container => {
-                let image = self.image.as_ref().ok_or_else(|| {
-                    format!(
-                        "Recipe '{}' method '{}' is missing an image section.",
-                        recipe_id, self.id
-                    )
-                })?;
-                if image.image.trim().is_empty()
-                    || (image.tag.is_none() && image.digest.is_none())
+                if self.compose.is_some()
+                    && (self.image.is_some() || self.container_build.is_some())
                 {
                     return Err(format!(
-                        "Recipe '{}' method '{}' needs an image and a tag or digest.",
+                        "Recipe '{}' method '{}' cannot combine compose with an image or Docker build.",
                         recipe_id, self.id
                     ));
+                }
+                if let Some(compose) = &self.compose {
+                    let source = self.kind_source(recipe_id)?;
+                    if !is_safe_relative_path(&compose.file) {
+                        return Err(format!(
+                            "Recipe '{}' method '{}' has an unsafe compose file path '{}'.",
+                            recipe_id, self.id, compose.file
+                        ));
+                    }
+                    if source.git.as_deref().unwrap_or("").trim().is_empty()
+                        || source.git_ref.as_deref().unwrap_or("").trim().is_empty()
+                    {
+                        return Err(format!(
+                            "Recipe '{}' method '{}' needs a pinned source for Docker Compose.",
+                            recipe_id, self.id
+                        ));
+                    }
+                } else if let Some(build) = &self.container_build {
+                    let image = self.image.as_ref().ok_or_else(|| {
+                        format!(
+                            "Recipe '{}' method '{}' is missing an image section.",
+                            recipe_id, self.id
+                        )
+                    })?;
+                    let source = self.kind_source(recipe_id)?;
+                    if image.image.trim().is_empty()
+                        || (image.tag.is_none() && image.digest.is_none())
+                    {
+                        return Err(format!(
+                            "Recipe '{}' method '{}' needs an image and a tag or digest.",
+                            recipe_id, self.id
+                        ));
+                    }
+                    if !is_safe_relative_path(&build.context)
+                        || !is_safe_relative_path(&build.dockerfile)
+                    {
+                        return Err(format!(
+                            "Recipe '{}' method '{}' has an unsafe Docker build path.",
+                            recipe_id, self.id
+                        ));
+                    }
+                    if source.git.as_deref().unwrap_or("").trim().is_empty()
+                        || source.git_ref.as_deref().unwrap_or("").trim().is_empty()
+                    {
+                        return Err(format!(
+                            "Recipe '{}' method '{}' needs a pinned source for Dockerfile builds.",
+                            recipe_id, self.id
+                        ));
+                    }
+                } else {
+                    let image = self.image.as_ref().ok_or_else(|| {
+                        format!(
+                            "Recipe '{}' method '{}' is missing an image section.",
+                            recipe_id, self.id
+                        )
+                    })?;
+                    if image.image.trim().is_empty()
+                        || (image.tag.is_none() && image.digest.is_none())
+                    {
+                        return Err(format!(
+                            "Recipe '{}' method '{}' needs an image and a tag or digest.",
+                            recipe_id, self.id
+                        ));
+                    }
                 }
             }
             MethodKind::PackageManager => {
@@ -1391,6 +1492,18 @@ impl Method {
     }
 }
 
+fn is_safe_relative_path(path: &str) -> bool {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let path = Path::new(trimmed);
+    !path.is_absolute()
+        && path
+            .components()
+            .all(|component| matches!(component, Component::Normal(_) | Component::CurDir))
+}
+
 pub fn split_platform(platform: &str) -> Result<(&str, &str), String> {
     platform
         .split_once('-')
@@ -1508,7 +1621,7 @@ fn preview_draft(
         )
     });
     let (recipe, mut warnings, analysis) =
-        candidate_recipe(&owner, &repo, release.as_ref(), inference.as_ref());
+        candidate_recipe_for_repo(&owner, &repo, release.as_ref(), inference.as_ref());
     if let Some(err) = release_error {
         warnings.push(format!(
             "Couldn't check the latest release on GitHub, so the preview may be missing version or download details. Try again later. ({err})"
@@ -1540,6 +1653,7 @@ fn preview_draft(
         unusable: availability.unusable,
         hint: availability.hint,
         conflict,
+        warnings,
     })
 }
 
@@ -1563,7 +1677,7 @@ fn import_draft(
         )
     });
     let (mut recipe, _, analysis) =
-        candidate_recipe(&owner, &repo, release.as_ref(), inference.as_ref());
+        candidate_recipe_for_repo(&owner, &repo, release.as_ref(), inference.as_ref());
     // Storing an invalid recipe would make it invisible: `entries` skips any
     // stored recipe that fails validation.
     recipe.validate()?;
@@ -1794,6 +1908,42 @@ fn npm_bin_name(bin: &serde_json::Value, package: &str) -> Option<String> {
 /// no arch filter is applied.
 const NPM_PLATFORMS: [&str; 3] = ["linux", "macos", "windows"];
 
+/// Stable channel identity used to merge install methods found by different
+/// detectors (for example README and package.json).
+pub(crate) fn method_dedupe_key(method: &Method) -> Option<String> {
+    match method.kind {
+        MethodKind::Language => {
+            let language = method.language.as_ref()?;
+            Some(format!(
+                "language:{}:{}:{}",
+                language.ecosystem,
+                language.manager.as_deref().unwrap_or(""),
+                language.package
+            ))
+        }
+        MethodKind::PackageManager => {
+            let package = method.package.as_ref()?;
+            Some(format!(
+                "package-manager:{}:{}",
+                package.manager, package.package
+            ))
+        }
+        MethodKind::Container => {
+            if let Some(compose) = &method.compose {
+                Some(format!("container:compose:{}", compose.file))
+            } else if method.container_build.is_some() {
+                Some("container:build".to_string())
+            } else {
+                method
+                    .image
+                    .as_ref()
+                    .map(|image| format!("container:image:{}", image.image))
+            }
+        }
+        _ => None,
+    }
+}
+
 /// Builds the npm install method.
 ///
 /// `npm install --prefix <app>` puts the shim in `node_modules/.bin`, so the
@@ -1834,6 +1984,8 @@ fn npm_method(package: &NpmPackage) -> Method {
         size: None,
         source: None,
         image: None,
+        container_build: None,
+        compose: None,
         package: None,
         language: Some(LanguageSpec {
             ecosystem: "npm".to_string(),
@@ -1859,6 +2011,73 @@ fn candidate_recipe(
     repo: &crate::github::RepoSummary,
     release: Option<&crate::github::ReleaseInfo>,
     inference: Option<&crate::usage_infer::Inference>,
+) -> (Recipe, Vec<String>, DraftAnalysis) {
+    candidate_recipe_with_readme(owner, repo, release, inference, None, &[], None)
+}
+
+/// Fetches README and repository path metadata defensively, then builds the
+/// candidate recipe. README failures never fail the preview.
+fn candidate_recipe_for_repo(
+    owner: &str,
+    repo: &crate::github::RepoSummary,
+    release: Option<&crate::github::ReleaseInfo>,
+    inference: Option<&crate::usage_infer::Inference>,
+) -> (Recipe, Vec<String>, DraftAnalysis) {
+    let mut readme_warnings = Vec::new();
+    let readme = match crate::github::repo_readme(owner, &repo.name) {
+        Ok(readme) => readme,
+        Err(err) => {
+            log::info!(
+                target: "catalog",
+                "Could not read README for {}/{}: {err}",
+                owner,
+                repo.name
+            );
+            readme_warnings.push(format!(
+                "Couldn't read the repository README, so README-based install methods are unavailable. ({err})"
+            ));
+            None
+        }
+    };
+    let lower_readme = readme.as_deref().unwrap_or("").to_ascii_lowercase();
+    let paths = if lower_readme.contains("docker") || lower_readme.contains("podman") {
+        crate::github::repo_tree_paths(owner, &repo.name, &repo.default_branch)
+    } else {
+        Vec::new()
+    };
+    let git_ref = if lower_readme.contains("docker build")
+        || lower_readme.contains("docker compose")
+        || lower_readme.contains("docker-compose")
+        || lower_readme.contains("podman build")
+        || lower_readme.contains("podman compose")
+    {
+        crate::github::repo_commit_sha(owner, &repo.name, &repo.default_branch).or_else(|| {
+            (!repo.default_branch.trim().is_empty()).then(|| repo.default_branch.clone())
+        })
+    } else {
+        None
+    };
+    let (recipe, mut warnings, analysis) = candidate_recipe_with_readme(
+        owner,
+        repo,
+        release,
+        inference,
+        readme.as_deref(),
+        &paths,
+        git_ref.as_deref(),
+    );
+    warnings.extend(readme_warnings);
+    (recipe, warnings, analysis)
+}
+
+fn candidate_recipe_with_readme(
+    owner: &str,
+    repo: &crate::github::RepoSummary,
+    release: Option<&crate::github::ReleaseInfo>,
+    inference: Option<&crate::usage_infer::Inference>,
+    readme: Option<&str>,
+    paths: &[String],
+    git_ref: Option<&str>,
 ) -> (Recipe, Vec<String>, DraftAnalysis) {
     let full_repo = format!("{owner}/{}", repo.name);
     let mut assets: Vec<ReleaseAssetChoice> = Vec::new();
@@ -1929,10 +2148,46 @@ fn candidate_recipe(
         })
         .collect();
     let mut warnings = Vec::new();
-    let release_count = methods.len();
-    // Only consult the registry when the release has nothing runnable. When it
-    // does, a second method would compete with a download that is already
-    // known to work.
+
+    // README commands are an independent channel source. They can contribute
+    // npm/npx, package-manager, Docker, Dockerfile and Compose methods even
+    // when the release table already has downloadable assets.
+    let mut readme_platforms: BTreeSet<String> = BTreeSet::new();
+    let mut readme_count = 0usize;
+    if let Some(readme) = readme {
+        let readme_inference =
+            crate::readme_infer::infer(owner, repo, Some(readme), paths, git_ref);
+        warnings.extend(readme_inference.warnings);
+        for method in readme_inference.methods {
+            if let Some(key) = method_dedupe_key(&method) {
+                if methods
+                    .iter()
+                    .any(|existing| method_dedupe_key(existing).as_deref() == Some(key.as_str()))
+                {
+                    continue;
+                }
+            }
+            if method.when.os.is_empty() {
+                readme_platforms.extend(
+                    NPM_PLATFORMS.iter().map(|platform| (*platform).to_string()),
+                );
+            } else {
+                readme_platforms.extend(method.when.os.iter().cloned());
+            }
+            methods.push(method);
+            readme_count += 1;
+        }
+        if readme_count > 0 {
+            warnings.push(
+                "Some install methods were inferred from the repository README. Review the selected method before installing."
+                    .to_string(),
+            );
+        }
+    }
+
+    // Only consult the registry when the release and README have nothing
+    // runnable. When they do, a second method would compete with a download
+    // that is already known to work.
     let npm = if methods.is_empty() {
         probe_npm_package(owner, repo)
     } else {
@@ -1952,8 +2207,7 @@ fn candidate_recipe(
                     .to_string(),
             );
         }
-    } else if release_count == 0 {
-        let package = npm.as_ref().expect("npm method implies a probe result");
+    } else if let Some(package) = &npm {
         warnings.push(format!(
             "The release has no installable archive, so EasyAI guessed an npm install from {} (package '{}'). Check the install method before adding it.",
             package.manifest, package.name
@@ -2010,12 +2264,21 @@ fn candidate_recipe(
         color: String::new(),
         icon: repo.logo.clone().unwrap_or_default(),
         draft: methods.is_empty(),
-        platforms: if npm.is_some() {
-            // An npm method is architecture-agnostic; advertising the release
-            // platforms here would claim less than it can install.
-            NPM_PLATFORMS.iter().map(|item| item.to_string()).collect()
-        } else {
-            method_platforms.into_iter().collect()
+        platforms: {
+            let mut platforms = method_platforms;
+            platforms.extend(readme_platforms);
+            if methods.iter().any(|method| {
+                method.kind == MethodKind::Language
+                    && method
+                        .language
+                        .as_ref()
+                        .is_some_and(|language| language.ecosystem == "npm")
+            }) {
+                // npm methods are architecture-agnostic; advertising only the
+                // release platforms would claim less than they can install.
+                platforms.extend(NPM_PLATFORMS.iter().map(|item| (*item).to_string()));
+            }
+            platforms.into_iter().collect()
         },
         category,
         methods,
@@ -2152,6 +2415,8 @@ fn release_method(repo: &str, choice: &ReleaseAssetChoice, id: String) -> Method
             build: None,
         }),
         image: None,
+        container_build: None,
+        compose: None,
         package: None,
         language: None,
         script: None,
@@ -2237,6 +2502,8 @@ fn universal_method(
             build: None,
         }),
         image: None,
+        container_build: None,
+        compose: None,
         package: None,
         language: None,
         script: None,
@@ -3245,6 +3512,42 @@ mod tests {
     }
 
     #[test]
+    fn container_build_and_compose_require_pinned_sources() {
+        let mut value = base_recipe();
+        value["methods"] = json!([{
+            "id": "compose",
+            "kind": "container",
+            "version": { "type": "git" },
+            "compose": { "file": "compose.yaml", "services": ["web"] },
+            "uninstall": { "native": true }
+        }]);
+        let err = parse(value.clone()).validate().unwrap_err();
+        assert!(err.contains("source"), "{err}");
+        value["methods"][0]["source"] = json!({
+            "git": "https://github.com/owner/repo.git",
+            "ref": "abc123"
+        });
+        parse(value.clone()).validate().unwrap();
+
+        value["methods"] = json!([{
+            "id": "build",
+            "kind": "container",
+            "version": { "type": "git" },
+            "image": { "image": "easyai-repo", "tag": "local" },
+            "container_build": { "context": ".", "dockerfile": "Dockerfile" },
+            "source": {
+                "git": "https://github.com/owner/repo.git",
+                "ref": "abc123"
+            },
+            "uninstall": { "native": true }
+        }]);
+        parse(value.clone()).validate().unwrap();
+        value["methods"][0]["compose"] = json!({ "file": "compose.yaml" });
+        let err = parse(value).validate().unwrap_err();
+        assert!(err.contains("cannot combine compose"), "{err}");
+    }
+
+    #[test]
     fn source_requires_pinned_ref_and_build_commands() {
         let mut value = base_recipe();
         value["methods"] = json!([{
@@ -3725,6 +4028,56 @@ mod tests {
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         directory
+    }
+
+    #[test]
+    fn candidate_recipe_merges_readme_methods_with_release_methods() {
+        let repo = crate::github::RepoSummary {
+            name: "demo".to_string(),
+            html_url: "https://github.com/acme/demo".to_string(),
+            description: None,
+            homepage: None,
+            logo: None,
+            default_branch: "main".to_string(),
+        };
+        let release = crate::github::ReleaseInfo {
+            tag_name: "v1.0.0".to_string(),
+            assets: vec![crate::github::ReleaseAsset {
+                name: "demo-1.0.0-linux-x86_64.tar.gz".to_string(),
+                size: 0,
+            }],
+        };
+        let readme =
+            "## Installation\n\n```bash\nnpx demo@1.0.0\ndocker compose up -d\n```\n";
+        let paths = vec!["compose.yaml".to_string()];
+        let (recipe, warnings, _) = super::candidate_recipe_with_readme(
+            "acme",
+            &repo,
+            Some(&release),
+            None,
+            Some(readme),
+            &paths,
+            Some("abc123"),
+        );
+        assert!(!recipe.draft);
+        assert!(recipe
+            .methods
+            .iter()
+            .any(|method| method.kind == MethodKind::Release));
+        assert!(recipe.methods.iter().any(|method| {
+            method
+                .language
+                .as_ref()
+                .is_some_and(|language| language.package == "demo")
+        }));
+        assert!(recipe
+            .methods
+            .iter()
+            .any(|method| method.compose.is_some()));
+        assert!(warnings.iter().any(|warning| warning.contains("README")));
+        if let Err(error) = recipe.validate() {
+            panic!("README-derived recipe should validate: {error}");
+        }
     }
 
     #[test]

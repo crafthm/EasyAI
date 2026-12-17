@@ -644,7 +644,7 @@ fn fetch_repo(owner: &str, name: &str) -> Result<GithubRepo, String> {
 
 /// Downloads the root README through GitHub's readme endpoint, which resolves
 /// the file name's casing and extension (`README.md`, `readme.rst`, ...).
-fn fetch_readme(owner: &str, name: &str) -> Result<Vec<u8>, String> {
+fn fetch_readme_bytes(owner: &str, name: &str) -> Result<Option<Vec<u8>>, String> {
     let response = http_client()?
         .get(format!(
             "https://api.github.com/repos/{owner}/{name}/readme"
@@ -654,9 +654,11 @@ fn fetch_readme(owner: &str, name: &str) -> Result<Vec<u8>, String> {
         .map_err(|err| format!("Could not reach GitHub: {err}"))?;
 
     let status = response.status();
+    if status.as_u16() == 404 {
+        return Ok(None);
+    }
     if !status.is_success() {
         return Err(match status.as_u16() {
-            404 => "This repository has no README at its root.".to_string(),
             403 => "GitHub API rate limit exceeded. Try again later.".to_string(),
             _ => format!("GitHub API returned {status}."),
         });
@@ -664,8 +666,66 @@ fn fetch_readme(owner: &str, name: &str) -> Result<Vec<u8>, String> {
 
     response
         .bytes()
-        .map(|bytes| bytes.to_vec())
+        .map(|bytes| Some(bytes.to_vec()))
         .map_err(|err| format!("Failed to read README from GitHub: {err}"))
+}
+
+fn fetch_readme(owner: &str, name: &str) -> Result<Vec<u8>, String> {
+    fetch_readme_bytes(owner, name)?
+        .ok_or_else(|| "This repository has no README at its root.".to_string())
+}
+
+/// Reads the repository README for install-method inference.
+///
+/// A missing README is a normal condition and returns `Ok(None)`. Other
+/// failures (rate limits, network errors) are returned so callers can log or
+/// warn without failing the whole preview.
+pub fn repo_readme(owner: &str, name: &str) -> Result<Option<String>, String> {
+    const MAX_README_CHARS: usize = 128 * 1024;
+    let Some(bytes) = fetch_readme_bytes(owner, name)? else {
+        return Ok(None);
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    Ok(Some(text.chars().take(MAX_README_CHARS).collect()))
+}
+
+/// Lists blob paths in the repository tree. Failures collapse to an empty
+/// list so README inference can still proceed with conservative defaults.
+pub fn repo_tree_paths(owner: &str, name: &str, branch: &str) -> Vec<String> {
+    if branch.is_empty() {
+        return Vec::new();
+    }
+    fetch_tree(owner, name, branch)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|entry| entry.kind == "blob")
+        .map(|entry| entry.path)
+        .collect()
+}
+
+/// Resolves the default branch to a commit SHA when possible, so generated
+/// build/compose methods can pin the source instead of following a moving
+/// branch.
+pub fn repo_commit_sha(owner: &str, name: &str, branch: &str) -> Option<String> {
+    if branch.is_empty() {
+        return None;
+    }
+    let response = http_client()
+        .ok()?
+        .get(format!(
+            "https://api.github.com/repos/{owner}/{name}/commits/{branch}"
+        ))
+        .send()
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let value = response.json::<serde_json::Value>().ok()?;
+    value
+        .get("sha")
+        .and_then(|sha| sha.as_str())
+        .filter(|sha| !sha.is_empty())
+        .map(str::to_string)
 }
 
 #[cfg(test)]

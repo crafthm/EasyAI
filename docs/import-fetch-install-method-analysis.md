@@ -2,9 +2,9 @@
 
 状态：implementation reference
 
-本文记录 `Import application` 对话框中点击 `Fetch` 后，EasyAI 如何从 GitHub 仓库元数据与
-最新 Release 资产推断安装方式，并把结果组织成界面可选的 `Install method`。文档描述当前实现，
-不包含新的设计建议。
+本文记录 `Import application` 对话框中点击 `Fetch` 后，EasyAI 如何从 GitHub 仓库元数据、
+最新 Release 资产和仓库 README 推断安装方式，并把结果组织成界面可选的 `Install method`。
+文档描述当前实现，不包含新的设计建议。
 
 ## 1. 入口与调用链
 
@@ -30,6 +30,8 @@ ImportDialog.handlePreview()
        -> github::repo_summary()
        -> github::latest_release()
        -> usage_infer::infer_release()
+       -> github::repo_readme()
+       -> readme_infer::infer()
        -> catalog::candidate_recipe()
        -> catalog::Availability::describe()
   -> probe::collect()
@@ -54,7 +56,8 @@ ImportDialog.handlePreview()
 | `RepoSummary` | `github::repo_summary()`（`src/github.rs:228`） | 仓库名、描述、默认分支、主页、logo 等 |
 | `ReleaseInfo` / `ReleaseAsset` | `github::latest_release()`（`src/github.rs:203`） | 最新版本 tag 与可下载资产名 |
 | `Inference` | `usage_infer::infer_release()`（`src/usage_infer.rs:38`） | 类别、启动/CLI 使用方式与警告；不直接决定安装方式 |
-| 候选 `Recipe` | `candidate_recipe()`（`src/catalog.rs:1813`） | 从 Release 资产或 npm manifest 生成方法 |
+| README | `github::repo_readme()`（`src/github.rs`）与 `readme_infer::infer()` | 识别 README 中的 npx/npm、pip/uv、包管理器、Docker、Dockerfile 和 Compose 命令 |
+| 候选 `Recipe` | `candidate_recipe()`（`src/catalog.rs`） | 合并 Release 资产与 README 方法，并保留 npm manifest fallback |
 | `Availability` | `Availability::describe()`（`src/catalog.rs:723`） | `supported`、`detectedPlatforms`、`unusable`、`hint` |
 | `methodOptions` | `resolve::method_options()`（`src/resolve.rs:105`） | 当前机器可自动安装的选项，按档位优先级排序 |
 
@@ -139,8 +142,8 @@ scope、GitHub Release 版本来源写入 `UniversalSpec`。`.exe`、`.msi`、`.
 
 ### 3.6 npm fallback
 
-只有在 Release 分析没有生成任何方法时，`candidate_recipe()` 才调用
-`probe_npm_package()`（`src/catalog.rs:1681`）。它按顺序读取：
+`probe_npm_package()` 是 manifest 层的兜底探测，只有在 Release 和 README 都没有产生方法时才会调用
+（`src/catalog.rs`）。它按顺序读取：
 
 ```text
 package.json
@@ -162,7 +165,27 @@ Linux、macOS、Windows，不限制架构，并把可执行文件路径记录为
 `{install_dir}/node_modules/.bin/{bin}`。Release 有可安装方法时不会追加 npm，因为已经存在的官方
 下载比 registry 猜测更确定。
 
-### 3.7 draft 与警告
+### 3.7 README 安装方式分析
+
+README 与 Release 是并列的证据源，而不是“Release 没有方法时才看”的兜底。`candidate_recipe_for_repo()`
+会防御性读取根 README：404 视为没有 README，限流或网络错误只记录警告，不影响 Fetch 继续生成
+Release 方法。README 最多读取 128K 字符，并在解析前去除围栏代码块、提示符和常见 Markdown 包装。
+
+`readme_infer::infer()` 只识别白名单命令并映射为结构化 `Method`，不会执行 README 原文：
+
+- `npx`、`npm install -g` → `Language/npm`；
+- `pip`、`pipx`、`uv tool install`、`uvx` → `Language/python`；
+- `brew`、`winget`、`scoop`、`choco` → `PackageManager`；
+- `docker run`、`docker pull` → `Container`，要求镜像带 tag 或 digest；
+- `docker build` → `Container` 的 `container_build` 模式，要求仓库存在 Dockerfile；
+- `docker compose up` → `Container` 的 `compose` 模式，要求仓库存在 compose 文件。
+
+README 方法会和 Release 方法一起合并，按渠道身份去重，但不同渠道会同时保留。例如一个项目同时
+有 Linux Release 归档和 README 中的 npx、Docker Compose，三者都会进入 `Recipe.methods`，最终由
+`resolve::method_options()` 按本机环境与 T0–T4 档位筛选排序。Dockerfile 和 Compose 方法会固定到
+仓库 commit（无法取得时退回默认分支），checkout 和路径均限制在应用目录内。
+
+### 3.8 draft 与警告
 
 如果上述流程最终仍没有方法：
 
@@ -236,6 +259,8 @@ Fetch 返回 UI 前会再次过滤 `available`，所以对话框的 `Install met
 - `src/catalog.rs:2862` `candidate_recipe_infers_release_methods_from_assets`
 - `src/catalog.rs:2919` `candidate_recipe_keeps_each_archive_and_marks_portable_assets`
 - `src/catalog.rs:2983` `candidate_recipe_infers_universal_methods_from_native_assets`
+- `src/catalog.rs` `candidate_recipe_merges_readme_methods_with_release_methods`
+- `src/readme_infer.rs` README 命令解析测试
 - `src/resolve.rs:689` `method_options_are_ordered_and_marked_available`
 
 修改资产分类、平台 token、方法生成或档位筛选逻辑时，应先更新或补充这些测试，再同步本文和

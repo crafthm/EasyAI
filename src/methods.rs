@@ -69,7 +69,7 @@ pub fn install(ctx: &MethodContext<'_>, log: &mut JobLogger) -> Result<Installed
     let app = match ctx.method.kind {
         MethodKind::Release => install_release(ctx, log)?,
         MethodKind::Portable => install_portable(ctx, &app_dir, log)?,
-        MethodKind::Container => install_container(ctx, log)?,
+        MethodKind::Container => install_container(ctx, &app_dir, log)?,
         MethodKind::PackageManager => install_package(ctx, log)?,
         MethodKind::Language => install_language(ctx, &app_dir, log)?,
         MethodKind::Script => install_script(ctx, &app_dir, log)?,
@@ -115,6 +115,19 @@ pub fn start(
 ) -> Result<(), String> {
     if ctx.method.kind == MethodKind::Container {
         let runtime = container_runtime(ctx.method)?;
+        if ctx.method.compose.is_some() {
+            let app_dir = probe::app_dir(ctx.app_data, ctx.install_root, &ctx.recipe.id);
+            let file = compose_file_for_app_dir(ctx.method, &app_dir)?;
+            let mut command = compose_base_command(&runtime, ctx.method, &ctx.recipe.id, &file);
+            command.push("up".to_string());
+            command.push("-d".to_string());
+            if let Some(compose) = &ctx.method.compose {
+                command.extend(compose.services.iter().cloned());
+            }
+            run_command(&command, None, &HashMap::new(), log)?;
+            log.log("Compose project started.");
+            return wait_for_health(ctx, None, log, Duration::from_secs(30));
+        }
         run_command(
             &[runtime.clone(), "start".to_string(), container_name(&ctx.recipe.id)],
             None,
@@ -505,6 +518,15 @@ pub fn stop(
 ) -> Result<(), String> {
     if ctx.method.kind == MethodKind::Container {
         let runtime = container_runtime(ctx.method)?;
+        if ctx.method.compose.is_some() {
+            let app_dir = probe::app_dir(ctx.app_data, ctx.install_root, &ctx.recipe.id);
+            let file = compose_file_for_app_dir(ctx.method, &app_dir)?;
+            let mut command = compose_base_command(&runtime, ctx.method, &ctx.recipe.id, &file);
+            command.push("stop".to_string());
+            run_command(&command, None, &HashMap::new(), log)?;
+            log.log("Compose project stopped.");
+            return Ok(());
+        }
         run_command(
             &[runtime, "stop".to_string(), container_name(&ctx.recipe.id)],
             None,
@@ -763,6 +785,31 @@ fn uninstall_container(
     log: &mut JobLogger,
 ) -> Result<(), String> {
     let runtime = container_runtime(ctx.method)?;
+    if ctx.method.compose.is_some() {
+        let app_dir = probe::app_dir(ctx.app_data, ctx.install_root, &ctx.recipe.id);
+        let file = compose_file_for_app_dir(ctx.method, &app_dir)?;
+        if file.is_file() {
+            let mut command = compose_base_command(&runtime, ctx.method, &ctx.recipe.id, &file);
+            command.extend(
+                ["down", "--remove-orphans", "--rmi", "local"]
+                    .iter()
+                    .map(|item| (*item).to_string()),
+            );
+            if let Err(err) = run_command(&command, None, &HashMap::new(), log) {
+                log.log(format!(
+                    "Compose down with local image cleanup failed, retrying without image removal: {err}"
+                ));
+                let mut retry = compose_base_command(&runtime, ctx.method, &ctx.recipe.id, &file);
+                retry.push("down".to_string());
+                retry.push("--remove-orphans".to_string());
+                run_command(&retry, None, &HashMap::new(), log)?;
+            }
+        } else {
+            log.log("Compose file was already absent; skipping compose down.");
+        }
+        log.log("Compose project removed.");
+        return Ok(());
+    }
     let name = container_name(&ctx.recipe.id);
     if container_exists(&runtime, &name)? {
         run_command(
@@ -1014,6 +1061,27 @@ pub fn is_running(method: &Method, record: &InstalledApp, app_data: &Path) -> bo
         let Ok(runtime) = container_runtime(method) else {
             return false;
         };
+        if method.compose.is_some() {
+            let app_dir = PathBuf::from(&record.install_dir);
+            let Ok(file) = compose_file_for_app_dir(method, &app_dir) else {
+                return false;
+            };
+            let mut command = Command::new(&runtime);
+            command.args(compose_base_command(
+                &runtime,
+                method,
+                &record.app_id,
+                &file,
+            ));
+            command.args(["ps", "--status", "running", "-q"]);
+            return command
+                .output()
+                .map(|output| {
+                    output.status.success()
+                        && !String::from_utf8_lossy(&output.stdout).trim().is_empty()
+                })
+                .unwrap_or(false);
+        }
         let output = Command::new(runtime)
             .args([
                 "inspect",
@@ -1169,21 +1237,72 @@ fn install_portable(
 
 fn install_container(
     ctx: &MethodContext<'_>,
+    app_dir: &Path,
     log: &mut JobLogger,
 ) -> Result<InstalledApp, String> {
+    let runtime = container_runtime(ctx.method)?;
+    if let Some(compose) = &ctx.method.compose {
+        let checkout = checkout_container_source(ctx, app_dir, log)?;
+        let file = compose_file_for_checkout(ctx.method, &checkout)?;
+        if !file.is_file() {
+            return Err(format!(
+                "Compose file '{}' was not found in the checked out repository.",
+                compose.file
+            ));
+        }
+        let mut command = compose_base_command(&runtime, ctx.method, &ctx.recipe.id, &file);
+        command.push("up".to_string());
+        command.push("-d".to_string());
+        command.extend(compose.services.iter().cloned());
+        run_command(&command, None, &HashMap::new(), log)?;
+        let app = installed(
+            ctx,
+            "compose".to_string(),
+            app_dir.to_string_lossy().to_string(),
+        );
+        wait_for_health(ctx, Some(&app), log, Duration::from_secs(30))?;
+        log.log("Started Compose project.");
+        return Ok(app);
+    }
+
     let image = ctx
         .method
         .image
         .as_ref()
         .ok_or_else(|| "Container method has no image.".to_string())?;
-    let runtime = container_runtime(ctx.method)?;
     let image_ref = container_image(image)?;
-    run_command(
-        &[runtime.clone(), "pull".to_string(), image_ref.clone()],
-        None,
-        &HashMap::new(),
-        log,
-    )?;
+    if let Some(build) = &ctx.method.container_build {
+        let checkout = checkout_container_source(ctx, app_dir, log)?;
+        let context_path = safe_child(&checkout, &build.context)?;
+        let dockerfile = safe_child(&checkout, &build.dockerfile)?;
+        if !dockerfile.is_file() {
+            return Err(format!(
+                "Dockerfile '{}' was not found in the checked out repository.",
+                build.dockerfile
+            ));
+        }
+        let mut command = vec![
+            runtime.clone(),
+            "build".to_string(),
+            "-t".to_string(),
+            image_ref.clone(),
+            "-f".to_string(),
+            dockerfile.to_string_lossy().to_string(),
+        ];
+        for (key, value) in &build.args {
+            command.push("--build-arg".to_string());
+            command.push(format!("{key}={value}"));
+        }
+        command.push(context_path.to_string_lossy().to_string());
+        run_command(&command, None, &HashMap::new(), log)?;
+    } else {
+        run_command(
+            &[runtime.clone(), "pull".to_string(), image_ref.clone()],
+            None,
+            &HashMap::new(),
+            log,
+        )?;
+    }
     let name = container_name(&ctx.recipe.id);
     let _ = run_command(
         &[runtime.clone(), "rm".to_string(), "-f".to_string(), name.clone()],
@@ -1197,6 +1316,127 @@ fn install_container(
     wait_for_health(ctx, Some(&app), log, Duration::from_secs(30))?;
     log.log(format!("Started container {name}."));
     Ok(app)
+}
+
+fn checkout_container_source(
+    ctx: &MethodContext<'_>,
+    app_dir: &Path,
+    log: &mut JobLogger,
+) -> Result<PathBuf, String> {
+    let source = ctx
+        .method
+        .source
+        .as_ref()
+        .ok_or_else(|| "Container source is missing.".to_string())?;
+    let git = source
+        .git
+        .as_deref()
+        .ok_or_else(|| "Container source has no git URL.".to_string())?;
+    let git_ref = source
+        .git_ref
+        .as_deref()
+        .ok_or_else(|| "Container source has no pinned ref.".to_string())?;
+    fs::create_dir_all(app_dir)
+        .map_err(|err| format!("Failed to create the app directory: {err}"))?;
+    let checkout = app_dir.join("src");
+    if checkout.exists() {
+        fs::remove_dir_all(&checkout)
+            .map_err(|err| format!("Failed to clear the previous checkout: {err}"))?;
+    }
+    let cloned = run_command(
+        &[
+            "git".to_string(),
+            "clone".to_string(),
+            "--depth".to_string(),
+            "1".to_string(),
+            "--branch".to_string(),
+            git_ref.to_string(),
+            git.to_string(),
+            checkout.to_string_lossy().to_string(),
+        ],
+        None,
+        &HashMap::new(),
+        log,
+    );
+    if cloned.is_err() {
+        let _ = fs::remove_dir_all(&checkout);
+        run_command(
+            &[
+                "git".to_string(),
+                "clone".to_string(),
+                git.to_string(),
+                checkout.to_string_lossy().to_string(),
+            ],
+            None,
+            &HashMap::new(),
+            log,
+        )?;
+        run_command(
+            &[
+                "git".to_string(),
+                "-C".to_string(),
+                checkout.to_string_lossy().to_string(),
+                "checkout".to_string(),
+                git_ref.to_string(),
+            ],
+            None,
+            &HashMap::new(),
+            log,
+        )?;
+    }
+    Ok(checkout)
+}
+
+fn safe_child(base: &Path, relative: &str) -> Result<PathBuf, String> {
+    let relative = Path::new(relative.trim());
+    if relative.is_absolute()
+        || relative
+            .components()
+            .any(|component| matches!(component, std::path::Component::ParentDir))
+    {
+        return Err(format!(
+            "Refusing unsafe repository path '{}'.",
+            relative.display()
+        ));
+    }
+    Ok(base.join(relative))
+}
+
+fn compose_file_for_checkout(method: &Method, checkout: &Path) -> Result<PathBuf, String> {
+    let compose = method
+        .compose
+        .as_ref()
+        .ok_or_else(|| "Container method has no compose section.".to_string())?;
+    safe_child(checkout, &compose.file)
+}
+
+fn compose_file_for_app_dir(method: &Method, app_dir: &Path) -> Result<PathBuf, String> {
+    compose_file_for_checkout(method, &app_dir.join("src"))
+}
+
+fn compose_project(method: &Method, app_id: &str) -> String {
+    method
+        .compose
+        .as_ref()
+        .and_then(|compose| compose.project.clone())
+        .filter(|project| !project.trim().is_empty())
+        .unwrap_or_else(|| container_name(app_id))
+}
+
+fn compose_base_command(
+    runtime: &str,
+    method: &Method,
+    app_id: &str,
+    file: &Path,
+) -> Vec<String> {
+    vec![
+        runtime.to_string(),
+        "compose".to_string(),
+        "-p".to_string(),
+        compose_project(method, app_id),
+        "-f".to_string(),
+        file.to_string_lossy().to_string(),
+    ]
 }
 
 fn install_package(
@@ -1927,6 +2167,8 @@ fn installed(ctx: &MethodContext<'_>, version: String, install_dir: String) -> I
         "platform": ctx.platform,
         "source": ctx.method.source,
         "image": ctx.method.image,
+        "containerBuild": ctx.method.container_build,
+        "compose": ctx.method.compose,
         "package": ctx.method.package,
         "language": ctx.method.language,
         "script": ctx.method.script,
@@ -2243,6 +2485,12 @@ fn container_runtime(method: &Method) -> Result<String, String> {
         .image
         .as_ref()
         .and_then(|image| image.runtime.as_deref())
+        .or_else(|| {
+            method
+                .compose
+                .as_ref()
+                .and_then(|compose| compose.runtime.as_deref())
+        })
         .unwrap_or("auto");
     if requested != "auto" {
         return Ok(requested.to_string());

@@ -177,14 +177,31 @@ fn method_label(method: &Method, platform: &str) -> String {
             .as_ref()
             .map(|package| format!("{} · {}", package.manager, package.package))
             .unwrap_or_else(|| method.id.clone()),
-        MethodKind::Container => method
-            .image
-            .as_ref()
-            .map(|image| match &image.tag {
-                Some(tag) if !tag.is_empty() => format!("{}:{}", image.image, tag),
-                _ => image.image.clone(),
-            })
-            .unwrap_or_else(|| method.id.clone()),
+        MethodKind::Container => {
+            if let Some(compose) = &method.compose {
+                format!("docker compose · {}", compose.file)
+            } else if method.container_build.is_some() {
+                method
+                    .image
+                    .as_ref()
+                    .map(|image| match &image.tag {
+                        Some(tag) if !tag.is_empty() => {
+                            format!("docker build · {}:{}", image.image, tag)
+                        }
+                        _ => format!("docker build · {}", image.image),
+                    })
+                    .unwrap_or_else(|| method.id.clone())
+            } else {
+                method
+                    .image
+                    .as_ref()
+                    .map(|image| match &image.tag {
+                        Some(tag) if !tag.is_empty() => format!("{}:{}", image.image, tag),
+                        _ => image.image.clone(),
+                    })
+                    .unwrap_or_else(|| method.id.clone())
+            }
+        }
         _ => method.id.clone(),
     }
 }
