@@ -1,5 +1,21 @@
 import type { AppSummary, LifecycleState } from './api/apps'
 
+/** Progress summary shown while an app is installing. */
+export type InstallProgress = {
+  stage: string
+  detail: string
+  percent: number | null
+}
+
+/** One-line label for a running job, e.g. "Downloading 52%" or "Extracting". */
+export function progressLabel(progress: InstallProgress | undefined): string | null {
+  if (!progress) return null
+  if (progress.percent !== null) {
+    return `${progress.stage} ${progress.percent}%`
+  }
+  return progress.stage
+}
+
 const STATE_LABEL: Record<LifecycleState, string> = {
   not_installed: 'Not installed',
   installing: 'Installing',

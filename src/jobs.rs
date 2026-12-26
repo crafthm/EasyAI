@@ -109,6 +109,33 @@ pub struct JobFinishedEvent {
     pub error: Option<String>,
 }
 
+fn progress_percent(bytes: Option<u64>, total_bytes: Option<u64>) -> Option<u8> {
+    match (bytes, total_bytes) {
+        (Some(bytes), Some(total)) if total > 0 => {
+            Some(((bytes.saturating_mul(100) / total).min(100)) as u8)
+        }
+        _ => None,
+    }
+}
+
+/// Coarse progress of a running job, emitted as the job moves through its
+/// stages and, while downloading, as the byte count advances.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobProgressEvent {
+    pub job_id: i64,
+    pub app_id: String,
+    /// Short human-readable label for the current stage, e.g. "Downloading",
+    /// "Extracting", "Installing".
+    pub stage: String,
+    /// Human-readable detail line, e.g. "36.5 MB of 70.2 MB (52%)".
+    pub detail: String,
+    /// Percentage 0-100 once the stage knows its total size.
+    pub percent: Option<u8>,
+    pub bytes: Option<u64>,
+    pub total_bytes: Option<u64>,
+}
+
 pub fn emit_state(
     app: &AppHandle,
     app_id: &str,
@@ -216,6 +243,28 @@ impl JobLogger {
         );
     }
 
+    pub fn progress(
+        &self,
+        stage: impl Into<String>,
+        detail: impl Into<String>,
+        bytes: Option<u64>,
+        total_bytes: Option<u64>,
+    ) {
+        let percent = progress_percent(bytes, total_bytes);
+        let _ = self.app.emit(
+            "job-progress",
+            JobProgressEvent {
+                job_id: self.job_id,
+                app_id: self.app_id.clone(),
+                stage: stage.into(),
+                detail: detail.into(),
+                percent,
+                bytes,
+                total_bytes,
+            },
+        );
+    }
+
     pub fn finish(mut self, result: Result<(), String>) -> Result<(), String> {
         let elapsed = self.started.elapsed().as_secs_f64();
         let (state, error) = match &result {
@@ -248,7 +297,16 @@ mod tests {
     use std::io::Read;
     use std::sync::Arc;
 
-    use super::{JobManager, LogFile, Phase};
+    use super::{progress_percent, JobManager, LogFile, Phase};
+
+    #[test]
+    fn progress_percent_is_bounded_and_requires_a_total() {
+        assert_eq!(progress_percent(Some(50), Some(100)), Some(50));
+        assert_eq!(progress_percent(Some(200), Some(100)), Some(100));
+        assert_eq!(progress_percent(Some(10), Some(0)), None);
+        assert_eq!(progress_percent(Some(10), None), None);
+        assert_eq!(progress_percent(None, Some(100)), None);
+    }
 
     #[test]
     fn rejects_second_job_for_same_app() {

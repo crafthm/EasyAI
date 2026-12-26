@@ -28,8 +28,17 @@ function matchesQuery(app: AppSummary, query: string): boolean {
 }
 
 function App() {
-  const { apps, loading, error, install, start, stop, refresh, dismissError } =
-    useApps()
+  const {
+    apps,
+    progress,
+    loading,
+    error,
+    install,
+    start,
+    stop,
+    refresh,
+    dismissError,
+  } = useApps()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focusStartId, setFocusStartId] = useState<string | null>(null)
   const [plan, setPlan] = useState<{
@@ -110,7 +119,7 @@ function App() {
           <p className="grid-message">Loading applications…</p>
         </main>
       ) : (
-        <AppGrid items={visibleApps} onOpen={setSelectedId} />
+        <AppGrid items={visibleApps} progress={progress} onOpen={setSelectedId} />
       )}
       {selectedId && (
         <AppDetail
@@ -129,6 +138,7 @@ function App() {
         <InstallPlanDialog
           app={planApp}
           upgrade={plan.upgrade}
+          progress={progress[planApp.id]}
           onClose={closePlan}
           onInstalled={() => void refresh()}
           install={install}

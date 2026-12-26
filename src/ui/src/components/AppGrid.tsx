@@ -1,14 +1,16 @@
 import { useRef } from 'react'
 import type { AppSummary } from '../api/apps'
 import { useGridLayout } from '../hooks/useGridLayout'
+import type { AppProgress } from '../hooks/useApps'
 import { AppTile } from './AppTile'
 
 type Props = {
   items: AppSummary[]
+  progress: Record<string, AppProgress>
   onOpen: (appId: string) => void
 }
 
-export function AppGrid({ items, onOpen }: Props) {
+export function AppGrid({ items, progress, onOpen }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const { cols, rows } = useGridLayout(viewportRef, items.length)
   const placeholderCount = Math.max(0, cols * rows - items.length)
@@ -20,7 +22,12 @@ export function AppGrid({ items, onOpen }: Props) {
         style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
       >
         {items.map((item) => (
-          <AppTile key={item.id} app={item} onOpen={onOpen} />
+          <AppTile
+            key={item.id}
+            app={item}
+            progress={progress[item.id]}
+            onOpen={onOpen}
+          />
         ))}
         {Array.from({ length: placeholderCount }, (_, index) => (
           <div

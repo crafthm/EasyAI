@@ -275,8 +275,31 @@ export type JobFinishedEvent = {
   error: string | null
 }
 
+export type JobProgressEvent = {
+  jobId: number
+  appId: string
+  stage: string
+  detail: string
+  percent: number | null
+  bytes: number | null
+  totalBytes: number | null
+}
+
 export function listApps(): Promise<AppSummary[]> {
   return invoke('list_apps')
+}
+
+export type AppIcon = {
+  dataUrl: string
+  source: string
+}
+
+/**
+ * Fetches an application icon through the backend, which honours the system
+ * proxy. The webview cannot load remote images directly on proxied networks.
+ */
+export function loadAppIcon(appId: string, sourceUrl: string): Promise<AppIcon> {
+  return invoke('load_app_icon', { appId, sourceUrl })
 }
 
 export function getAppDetail(appId: string): Promise<AppDetail> {
@@ -558,6 +581,14 @@ export function onJobFinished(
   handler: (event: JobFinishedEvent) => void,
 ): Promise<UnlistenFn> {
   return listen<JobFinishedEvent>('job-finished', (event) =>
+    handler(event.payload),
+  )
+}
+
+export function onJobProgress(
+  handler: (event: JobProgressEvent) => void,
+): Promise<UnlistenFn> {
+  return listen<JobProgressEvent>('job-progress', (event) =>
     handler(event.payload),
   )
 }
