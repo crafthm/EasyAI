@@ -497,13 +497,14 @@ pub async fn get_job_log(
 
 #[tauri::command]
 pub async fn preview_recipe(
+    app: AppHandle,
     state: State<'_, AppState>,
     url: String,
 ) -> Result<RecipePreview, String> {
     let app_data = state.app_data_dir.clone();
     let db_path = state.db_path.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let mut preview = catalog::preview_recipe(&app_data, &url)?;
+        let mut preview = catalog::preview_recipe(&app_data, &url, Some(&app))?;
         let profile = probe::collect(&app_data)?;
         let settings = load_method_settings(&db_path);
         preview.method_options = resolve::method_options(&preview.recipe, &profile, &settings)
@@ -518,6 +519,7 @@ pub async fn preview_recipe(
 
 #[tauri::command]
 pub async fn import_recipe(
+    app: AppHandle,
     state: State<'_, AppState>,
     url: String,
     sha256: String,
@@ -528,7 +530,7 @@ pub async fn import_recipe(
     authorize("import_recipe", origin, confirmed)?;
     let app_data = state.app_data_dir.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        catalog::import_recipe(&app_data, &url, &sha256, method_id).map(|_| ())
+        catalog::import_recipe(&app_data, &url, &sha256, method_id, Some(&app)).map(|_| ())
     })
     .await
     .map_err(|err| format!("Failed to import the recipe: {err}"))?;
@@ -1020,6 +1022,7 @@ fn reinfer_usage_blocking(app_data: &Path, app_id: &str) -> Result<(), String> {
         repo.description.as_deref(),
         &release,
         &platform,
+        None,
     );
     if inference.category.is_none() && inference.launch.is_none() && inference.cli.is_empty() {
         return Err(if inference.warnings.is_empty() {

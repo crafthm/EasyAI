@@ -109,7 +109,7 @@ pub struct JobFinishedEvent {
     pub error: Option<String>,
 }
 
-fn progress_percent(bytes: Option<u64>, total_bytes: Option<u64>) -> Option<u8> {
+pub(crate) fn progress_percent(bytes: Option<u64>, total_bytes: Option<u64>) -> Option<u8> {
     match (bytes, total_bytes) {
         (Some(bytes), Some(total)) if total > 0 => {
             Some(((bytes.saturating_mul(100) / total).min(100)) as u8)
@@ -134,6 +134,23 @@ pub struct JobProgressEvent {
     pub percent: Option<u8>,
     pub bytes: Option<u64>,
     pub total_bytes: Option<u64>,
+}
+
+/// Percentage progress for a fetch operation (e.g. previewing/importing a
+/// recipe). `percent` is `None` until a download knows its total size.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FetchProgressEvent {
+    pub percent: Option<u8>,
+}
+
+pub fn emit_fetch_progress(app: Option<&AppHandle>, percent: Option<u8>) {
+    if let Some(app) = app {
+        let _ = app.emit(
+            "fetch-progress",
+            FetchProgressEvent { percent },
+        );
+    }
 }
 
 pub fn emit_state(

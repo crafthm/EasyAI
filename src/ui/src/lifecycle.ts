@@ -51,11 +51,9 @@ export function primaryAction(
     case 'not_installed':
       return { label: 'Install', disabled: false }
     case 'stopped':
-      // An app without a verified start contract must be configured first;
+      // An app without a verified start contract cannot be started;
       // pressing Start would only run a one-shot CLI and fail.
-      return app.startable
-        ? { label: 'Start', disabled: false }
-        : { label: 'Configure start command', disabled: false }
+      return { label: 'Start', disabled: !app.startable }
     case 'running':
       return app.managed
         ? { label: 'Stop', disabled: false }

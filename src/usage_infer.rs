@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use tauri::AppHandle;
 
 use crate::catalog::{Category, CliUsage, LaunchUsage};
 use crate::github::{ReleaseAsset, ReleaseInfo};
@@ -41,6 +43,7 @@ pub fn infer_release(
     description: Option<&str>,
     release: &ReleaseInfo,
     platform: &str,
+    app: Option<&AppHandle>,
 ) -> Inference {
     let Some(asset) = select_asset(release, platform) else {
         return empty_inference("No inspectable release archive was found for this machine.");
@@ -53,7 +56,7 @@ pub fn infer_release(
         release.tag_name, asset.name
     );
     let path = temp_path(owner, &release.tag_name, &asset.name);
-    let result = download(&url, &path)
+    let result = download(&url, &path, app)
         .and_then(|()| read_inventory(&path, &asset.name))
         .map(|inventory| infer_inventory(repo_name, description, &inventory));
     let _ = fs::remove_file(&path);
@@ -370,7 +373,7 @@ fn temp_path(owner: &str, tag: &str, asset: &str) -> PathBuf {
     ))
 }
 
-fn download(url: &str, destination: &Path) -> Result<(), String> {
+fn download(url: &str, destination: &Path, app: Option<&AppHandle>) -> Result<(), String> {
     let client = reqwest::blocking::Client::builder()
         .user_agent("EasyAI/0.1")
         .timeout(Duration::from_secs(120))
@@ -383,16 +386,15 @@ fn download(url: &str, destination: &Path) -> Result<(), String> {
     if !response.status().is_success() {
         return Err(format!("release server returned {}", response.status()));
     }
-    if response
-        .content_length()
-        .is_some_and(|length| length > MAX_INSPECT_BYTES)
-    {
+    let total = response.content_length();
+    if total.is_some_and(|length| length > MAX_INSPECT_BYTES) {
         return Err("archive is too large to inspect".to_string());
     }
     let mut file = File::create(destination)
         .map_err(|err| format!("create temporary file: {err}"))?;
     let mut written = 0u64;
     let mut buffer = [0u8; 64 * 1024];
+    let mut last_emit = Instant::now();
     loop {
         let read = response
             .read(&mut buffer)
@@ -406,7 +408,16 @@ fn download(url: &str, destination: &Path) -> Result<(), String> {
         }
         file.write_all(&buffer[..read])
             .map_err(|err| format!("write archive: {err}"))?;
+        if total.is_some() && last_emit.elapsed() >= Duration::from_millis(250) {
+            crate::jobs::emit_fetch_progress(
+                app,
+                crate::jobs::progress_percent(Some(written), total),
+            );
+            last_emit = Instant::now();
+        }
     }
+    // Back to indeterminate while the archive is being inspected.
+    crate::jobs::emit_fetch_progress(app, None);
     Ok(())
 }
 
@@ -609,7 +620,7 @@ mod tests {
             }],
         };
         let inference =
-            super::infer_release("owner", "demo", None, &release, "linux-x86_64");
+            super::infer_release("owner", "demo", None, &release, "linux-x86_64", None);
         assert!(inference.launch.is_none());
         assert!(inference
             .warnings
@@ -682,7 +693,7 @@ mod tests {
             }],
         };
         let inference =
-            super::infer_release("owner", "demo", None, &release, "linux-x86_64");
+            super::infer_release("owner", "demo", None, &release, "linux-x86_64", None);
         assert!(inference.launch.is_none());
         assert!(inference
             .warnings

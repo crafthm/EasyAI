@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use tauri::AppHandle;
 
 use crate::resolve::MethodOption;
 
@@ -1595,9 +1596,13 @@ pub fn find(app_data: &Path, app_id: &str) -> Result<CatalogEntry, String> {
         .ok_or_else(|| format!("Unknown application '{app_id}'."))
 }
 
-pub fn preview_recipe(app_data: &Path, input: &str) -> Result<RecipePreview, String> {
+pub fn preview_recipe(
+    app_data: &Path,
+    input: &str,
+    app: Option<&AppHandle>,
+) -> Result<RecipePreview, String> {
     let platform = crate::probe::current_platform_id()?;
-    preview_draft(app_data, input, &platform)
+    preview_draft(app_data, input, &platform, app)
 }
 
 /// Whether the archive usage inference would inspect for `platform` is small
@@ -1665,6 +1670,7 @@ fn preview_draft(
     app_data: &Path,
     input: &str,
     platform: &str,
+    app: Option<&AppHandle>,
 ) -> Result<RecipePreview, String> {
     let (owner, repo_name) = github_repo_from_input(input)?;
     let repo = crate::github::repo_summary(&owner, &repo_name)?;
@@ -1687,6 +1693,7 @@ fn preview_draft(
             repo.description.as_deref(),
             release,
             platform,
+            app,
         )
     });
     let (recipe, mut warnings, analysis) =
@@ -1737,6 +1744,7 @@ fn import_draft(
     input: &str,
     expected_sha256: &str,
     method_id: Option<String>,
+    app: Option<&AppHandle>,
 ) -> Result<CatalogEntry, String> {
     let (owner, repo_name) = github_repo_from_input(input)?;
     let repo = crate::github::repo_summary(&owner, &repo_name)?;
@@ -1757,6 +1765,7 @@ fn import_draft(
                 repo.description.as_deref(),
                 release,
                 &platform,
+                app,
             )
         });
     let (mut recipe, _, analysis) =
@@ -1809,11 +1818,12 @@ pub fn import_recipe(
     input: &str,
     expected_sha256: &str,
     method_id: Option<String>,
+    app: Option<&AppHandle>,
 ) -> Result<CatalogEntry, String> {
     if expected_sha256.trim().is_empty() {
         return Err("The recipe preview is missing its checksum. Preview it again.".to_string());
     }
-    import_draft(app_data, input, expected_sha256, method_id)
+    import_draft(app_data, input, expected_sha256, method_id, app)
 }
 
 pub fn update_imported_recipe(

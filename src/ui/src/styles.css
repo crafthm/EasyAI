@@ -1314,6 +1314,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.import-progress {
+  margin-top: 0;
+}
+
 .import-actions {
   display: flex;
   justify-content: flex-end;

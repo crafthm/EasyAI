@@ -286,6 +286,10 @@ export type JobProgressEvent = {
   totalBytes: number | null
 }
 
+export type FetchProgressEvent = {
+  percent: number | null
+}
+
 export function listApps(): Promise<AppSummary[]> {
   return invoke('list_apps')
 }
@@ -590,6 +594,14 @@ export function onJobProgress(
   handler: (event: JobProgressEvent) => void,
 ): Promise<UnlistenFn> {
   return listen<JobProgressEvent>('job-progress', (event) =>
+    handler(event.payload),
+  )
+}
+
+export function onFetchProgress(
+  handler: (event: FetchProgressEvent) => void,
+): Promise<UnlistenFn> {
+  return listen<FetchProgressEvent>('fetch-progress', (event) =>
     handler(event.payload),
   )
 }

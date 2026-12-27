@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import type { UnlistenFn } from '@tauri-apps/api/event'
 import {
   importRecipe,
+  onFetchProgress,
   previewRecipe,
   reportUiError,
   type RecipePreview,
@@ -16,7 +18,25 @@ export function ImportDialog({ onClose, onImported }: Props) {
   const [preview, setPreview] = useState<RecipePreview | null>(null)
   const [selectedMethodId, setSelectedMethodId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [fetchPercent, setFetchPercent] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let disposed = false
+    let unlisten: UnlistenFn | undefined
+    onFetchProgress((event) => {
+      if (!disposed) setFetchPercent(event.percent)
+    })
+      .then((fn) => {
+        if (disposed) fn()
+        else unlisten = fn
+      })
+      .catch((err) => reportUiError('subscribe to fetch progress', err))
+    return () => {
+      disposed = true
+      void unlisten?.()
+    }
+  }, [])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -33,6 +53,7 @@ export function ImportDialog({ onClose, onImported }: Props) {
       return
     }
     setBusy(true)
+    setFetchPercent(null)
     setError(null)
     setPreview(null)
     setSelectedMethodId(null)
@@ -45,12 +66,14 @@ export function ImportDialog({ onClose, onImported }: Props) {
       setError(String(err))
     } finally {
       setBusy(false)
+      setFetchPercent(null)
     }
   }
 
   async function handleImport() {
     if (!preview) return
     setBusy(true)
+    setFetchPercent(null)
     setError(null)
     try {
       await importRecipe(preview.sourceUrl, preview.sha256, selectedMethodId)
@@ -60,6 +83,7 @@ export function ImportDialog({ onClose, onImported }: Props) {
       reportUiError('import recipe', err)
       setError(String(err))
       setBusy(false)
+      setFetchPercent(null)
     }
   }
 
@@ -141,6 +165,35 @@ export function ImportDialog({ onClose, onImported }: Props) {
           <p className="popover-error" role="alert">
             {error}
           </p>
+        )}
+
+        {busy && (
+          <div className="install-progress import-progress" role="status">
+            <div className="install-progress-head">
+              <span className="install-progress-stage">
+                {preview ? 'Adding…' : 'Fetching…'}
+              </span>
+              {fetchPercent !== null && (
+                <span className="install-progress-percent">
+                  {fetchPercent}%
+                </span>
+              )}
+            </div>
+            <div className="install-progress-track">
+              <div
+                className={`install-progress-bar${
+                  fetchPercent === null
+                    ? ' install-progress-bar--indeterminate'
+                    : ''
+                }`}
+                style={
+                  fetchPercent === null
+                    ? undefined
+                    : { width: `${fetchPercent}%` }
+                }
+              />
+            </div>
+          </div>
         )}
 
         {preview && (
