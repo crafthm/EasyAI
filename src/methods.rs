@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::net::TcpStream;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -65,6 +65,7 @@ impl StoredIdentity {
 }
 
 pub fn install(ctx: &MethodContext<'_>, log: &mut JobLogger) -> Result<InstalledApp, String> {
+    log.progress("Installing", "Preparing installation…", None, None);
     let app_dir = probe::app_dir(ctx.app_data, ctx.install_root, &ctx.recipe.id);
     let app = match ctx.method.kind {
         MethodKind::Release => install_release(ctx, log)?,
@@ -238,10 +239,7 @@ fn resolve_start_command(
         ));
     }
     if ctx.method.is_appimage() {
-        return Ok(vec![app_dir
-            .join(APPIMAGE_FILE)
-            .to_string_lossy()
-            .to_string()]);
+        return Ok(vec![locate_appimage(ctx, &app_dir)?.to_string_lossy().to_string()]);
     }
     if let Some(launch) = ctx
         .recipe
@@ -1147,7 +1145,9 @@ fn install_release(
     if staging.exists() {
         let _ = fs::remove_dir_all(&staging);
     }
+    log.progress("Extracting", "Extracting archive…", None, None);
     extract(&archive, &staging)?;
+    log.progress("Installing", "Activating new version…", None, None);
     if install_dir.exists() {
         fs::remove_dir_all(&install_dir)
             .map_err(|err| format!("Failed to replace existing install: {err}"))?;
@@ -1211,8 +1211,10 @@ fn install_portable(
         fs::create_dir_all(parent)
             .map_err(|err| format!("Failed to create the apps directory: {err}"))?;
     }
+    log.progress("Extracting", "Extracting archive…", None, None);
     extract(&archive, &staging)?;
     if app_dir.exists() {
+        log.progress("Installing", "Activating bundle…", None, None);
         fs::rename(app_dir, &backup)
             .map_err(|err| format!("Failed to stage the existing bundle: {err}"))?;
     }
@@ -1624,6 +1626,115 @@ fn split_launch_command(command: &str) -> Vec<String> {
         .collect()
 }
 
+fn locate_appimage(
+    ctx: &MethodContext<'_>,
+    app_dir: &Path,
+) -> Result<PathBuf, String> {
+    let installed = app_dir.join(APPIMAGE_FILE);
+    if installed.is_file() {
+        return Ok(installed);
+    }
+    if let Some(found) = appimage_from_integrated_desktop(ctx) {
+        return Ok(found);
+    }
+    Ok(installed)
+}
+
+/// AppImageLauncher moves new AppImages into `~/Applications` and leaves an
+/// `appimagekit_*.desktop` entry pointing at the moved file. That entry is the
+/// authoritative record of where the AppImage went, so follow its `Exec=`
+/// when the original file is gone.
+fn appimage_from_integrated_desktop(ctx: &MethodContext<'_>) -> Option<PathBuf> {
+    integrated_appimage_for(&integration_entries_dir()?, ctx)
+}
+
+fn integrated_appimage_for(entries_dir: &Path, ctx: &MethodContext<'_>) -> Option<PathBuf> {
+    let hints = appimage_search_hints(ctx);
+    let mut candidates: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
+    for entry in fs::read_dir(entries_dir).ok()?.filter_map(|entry| entry.ok()) {
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if !name.starts_with("appimagekit_") || !name.ends_with(".desktop") {
+            continue;
+        }
+        let content = match fs::read_to_string(&path) {
+            Ok(content) => content,
+            Err(_) => continue,
+        };
+        let metadata = content.to_ascii_lowercase();
+        if !hints.iter().any(|hint| metadata.contains(hint)) {
+            continue;
+        }
+        let Some(target) = integrated_appimage_target(&content) else {
+            continue;
+        };
+        if !target.is_file() {
+            continue;
+        }
+        let modified = entry
+            .metadata()
+            .and_then(|metadata| metadata.modified())
+            .unwrap_or(std::time::UNIX_EPOCH);
+        candidates.push((modified, target));
+    }
+    candidates.sort_by(|left, right| right.0.cmp(&left.0));
+    candidates.into_iter().next().map(|(_, path)| path)
+}
+
+fn appimage_search_hints(ctx: &MethodContext<'_>) -> Vec<String> {
+    let mut hints = vec![
+        ctx.recipe.id.to_ascii_lowercase(),
+        ctx.recipe.name.to_ascii_lowercase(),
+    ];
+    if let Some(source) = ctx.method.source.as_ref() {
+        if let Some(repo) = source.repo.as_deref() {
+            hints.push(repo.to_ascii_lowercase());
+            if let Some((_, repo_name)) = repo.split_once('/') {
+                hints.push(repo_name.to_ascii_lowercase());
+            }
+        }
+    }
+    hints.retain(|hint| !hint.is_empty());
+    hints
+}
+
+fn integrated_appimage_target(content: &str) -> Option<PathBuf> {
+    let mut in_main_section = true;
+    let mut exec = None;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') {
+            in_main_section = trimmed == "[Desktop Entry]";
+            continue;
+        }
+        if !in_main_section || exec.is_some() {
+            continue;
+        }
+        if let Some(value) = trimmed.strip_prefix("Exec=") {
+            exec = Some(value.trim());
+        }
+    }
+    let exec = exec?;
+    let program = exec
+        .strip_prefix('"')
+        .and_then(|rest| rest.split('"').next())
+        .or_else(|| exec.split_whitespace().next())?;
+    let path = PathBuf::from(program);
+    if path.is_absolute() && path.is_file() {
+        Some(path)
+    } else {
+        None
+    }
+}
+
+fn integration_entries_dir() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from)?;
+    let dir = home.join(".local/share/applications");
+    dir.is_dir().then_some(dir)
+}
+
 fn script_command(shell: &str, path: &Path) -> Result<Vec<String>, String> {
     let path = path.to_string_lossy().to_string();
     match shell {
@@ -1989,6 +2100,7 @@ fn install_universal(
         .universal
         .as_ref()
         .ok_or_else(|| "Universal method has no universal section.".to_string())?;
+    log.progress("Resolving", "Resolving download source…", None, None);
     let resolved = universal_source(universal)?;
     let source = resolved.source;
     let mut identity = StoredIdentity {
@@ -2000,8 +2112,10 @@ fn install_universal(
         .map_err(|err| format!("Failed to create the app directory: {err}"))?;
     match universal.format.as_str() {
         "appimage" => {
+            log.progress("Installing", "Preparing AppImage…", None, None);
             let path = app_dir.join(APPIMAGE_FILE);
             ensure_archive(&source, &path, None, log)?;
+            log.progress("Installing", "Making AppImage executable…", None, None);
             let mut permissions = fs::metadata(&path)
                 .map_err(|err| format!("Failed to read AppImage metadata: {err}"))?
                 .permissions();
@@ -2009,6 +2123,7 @@ fn install_universal(
             permissions.set_mode(0o755);
             fs::set_permissions(&path, permissions)
                 .map_err(|err| format!("Failed to make AppImage executable: {err}"))?;
+            log.progress("Installing", "AppImage ready", None, None);
         }
         "flatpak" => {
             let user_scope = match universal.scope {
@@ -2693,6 +2808,7 @@ fn run_command(
         return Err("Empty command.".to_string());
     }
     log.log(format!("$ {}", args.join(" ")));
+    log.progress("Installing", command_progress_label(args), None, None);
     let started = Instant::now();
     let mut command = Command::new(&args[0]);
     command.args(&args[1..]);
@@ -2748,9 +2864,15 @@ fn ensure_archive(
         }
     }
     log.log(format!("Downloading {url}"));
+    log.progress("Downloading", "Starting download…", None, None);
+    crate::proxy::init();
     let client = reqwest::blocking::Client::builder()
         .user_agent("EasyAI/0.1")
-        .timeout(Duration::from_secs(600))
+        // A large artifact on a slow proxy connection can legitimately take
+        // many minutes, so the total timeout is generous; connection setup is
+        // still bounded separately.
+        .connect_timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(1800))
         .build()
         .map_err(|err| format!("Failed to create HTTP client: {err}"))?;
     let mut response = client
@@ -2760,10 +2882,38 @@ fn ensure_archive(
     if !response.status().is_success() {
         return Err(format!("Download failed: server returned {}.", response.status()));
     }
+    let total = response.content_length();
+    log.progress("Downloading", "0 B", Some(0), total);
     let mut file = File::create(path)
         .map_err(|err| format!("Failed to create {}: {err}", path.display()))?;
-    io::copy(&mut response, &mut file)
-        .map_err(|err| format!("Failed to write {}: {err}", path.display()))?;
+    let mut buffer = [0u8; 64 * 1024];
+    let mut downloaded: u64 = 0;
+    let mut last_report = Instant::now();
+    let mut last_logged: Option<Instant> = None;
+    loop {
+        let read = match response.read(&mut buffer) {
+            Ok(read) => read,
+            Err(err) => return Err(format!("Download interrupted: {err}")),
+        };
+        if read == 0 {
+            break;
+        }
+        file.write_all(&buffer[..read])
+            .map_err(|err| format!("Failed to write {}: {err}", path.display()))?;
+        downloaded += read as u64;
+        if last_report.elapsed() >= Duration::from_millis(250) {
+            last_report = Instant::now();
+            let detail = format_download_progress(downloaded, total);
+            log.progress("Downloading", detail.clone(), Some(downloaded), total);
+            if last_logged.is_none_or(|at| at.elapsed() >= Duration::from_secs(5)) {
+                last_logged = Some(Instant::now());
+                log.log(format!("Downloading: {detail}"));
+            }
+        }
+    }
+    let detail = format_download_progress(downloaded, total);
+    log.log(format!("Downloaded {detail}."));
+    log.progress("Downloading", detail, Some(downloaded), total.or(Some(downloaded)));
     if let Some(expected) = expected_sha256 {
         let actual = file_sha256(path)?;
         if actual != expected {
@@ -2772,6 +2922,47 @@ fn ensure_archive(
         }
     }
     Ok(())
+}
+
+fn command_progress_label(args: &[String]) -> String {
+    let program = args
+        .first()
+        .map(|arg| Path::new(arg).file_name().and_then(|name| name.to_str()).unwrap_or(arg))
+        .unwrap_or("command");
+    let action = args
+        .iter()
+        .skip(1)
+        .find(|arg| !arg.starts_with('-'))
+        .map(String::as_str)
+        .unwrap_or("run");
+    format!("Running {program} {action}…")
+}
+
+fn format_bytes(bytes: u64) -> String {
+    const MB: f64 = 1024.0 * 1024.0;
+    const KB: f64 = 1024.0;
+    let value = bytes as f64;
+    if value >= MB {
+        format!("{:.1} MB", value / MB)
+    } else if value >= KB {
+        format!("{:.1} KB", value / KB)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
+fn format_download_progress(downloaded: u64, total: Option<u64>) -> String {
+    match total {
+        Some(total) if total > 0 => {
+            let percent = downloaded.saturating_mul(100) / total;
+            format!(
+                "{} of {} ({percent}%)",
+                format_bytes(downloaded),
+                format_bytes(total)
+            )
+        }
+        _ => format_bytes(downloaded),
+    }
 }
 
 fn file_sha256(path: &Path) -> Result<String, String> {
@@ -2995,14 +3186,13 @@ fn normalize_version(tag: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        classify_early_exit, container_image, container_run_command, exited_during_grace,
-        expand_command, expand_env_vars, expand_paths_in_command, git_ref_is_commit,
-        launch_executables, manager_install, manager_uninstall, named_volume,
-        preserve_keep_paths, read_bom, release_tag_from_url, resolve_start_command,
-        volume_is_protected,
-        restore_keep_paths, run_exec_health_output, script_command, set_uninstall_identity,
-        stored_identity, universal_bundle_identity, write_bom, Bom, EarlyExitKind, MethodContext,
-        StoredIdentity,
+        classify_early_exit, command_progress_label, container_image, container_run_command,
+        exited_during_grace, expand_command, expand_env_vars, expand_paths_in_command,
+        format_bytes, format_download_progress, git_ref_is_commit, launch_executables,
+        manager_install, manager_uninstall, named_volume, preserve_keep_paths, read_bom,
+        release_tag_from_url, resolve_start_command, volume_is_protected, restore_keep_paths,
+        run_exec_health_output, script_command, set_uninstall_identity, stored_identity,
+        universal_bundle_identity, write_bom, Bom, EarlyExitKind, MethodContext, StoredIdentity,
     };
     use crate::catalog::{ImageSpec, Method, MethodKind, Recipe};
     use crate::db::InstalledApp;
@@ -3019,6 +3209,27 @@ mod tests {
             reqwest::Url::parse("https://github.com/storytold/craft-anything/releases")
                 .unwrap();
         assert!(release_tag_from_url(&repo_page).is_none());
+    }
+
+    #[test]
+    fn formats_download_progress_with_and_without_total() {
+        assert_eq!(format_bytes(512), "512 B");
+        assert_eq!(format_bytes(2048), "2.0 KB");
+        assert_eq!(format_download_progress(1_048_576, Some(4_194_304)), "1.0 MB of 4.0 MB (25%)");
+        assert_eq!(format_download_progress(2048, None), "2.0 KB");
+        assert_eq!(format_download_progress(10, Some(0)), "10 B");
+    }
+
+    #[test]
+    fn labels_a_running_command_for_progress() {
+        let args = vec![
+            "/usr/bin/flatpak".to_string(),
+            "install".to_string(),
+            "--user".to_string(),
+            "org.example.App".to_string(),
+        ];
+        assert_eq!(command_progress_label(&args), "Running flatpak install…");
+        assert_eq!(command_progress_label(&[]), "Running command run…");
     }
 
     #[test]
@@ -3245,6 +3456,57 @@ mod tests {
             resolve_start_command(&ctx, &record, None).unwrap(),
             vec!["/tmp/easyai/apps/demo/app.AppImage".to_string()]
         );
+    }
+
+    #[test]
+    fn relocated_appimage_is_found_through_integrated_desktop_entry() {
+        use super::integrated_appimage_for;
+        let root = std::env::temp_dir().join(format!(
+            "easyai-integrated-appimage-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let applications = root.join("applications");
+        let launcher = root.join("Applications");
+        std::fs::create_dir_all(&applications).unwrap();
+        std::fs::create_dir_all(&launcher).unwrap();
+        let moved = launcher.join("app_4f809fb2d673f41dd4d1a77e1ed815b5.AppImage");
+        std::fs::write(&moved, b"appimage").unwrap();
+        std::fs::write(
+            applications.join("appimagekit_775216308af26b52f1665213725c67d3-Craft_Anything.desktop"),
+            format!(
+                "[Desktop Entry]\nName=Craft Anything (0.7.0)\nExec=\"{}\" %F\n\n[Desktop Action AppImageLauncher-Remove-AppImage]\nExec=/opt/appimageluncher/remove \"{}\"\n",
+                moved.display(),
+                moved.display()
+            ),
+        )
+        .unwrap();
+
+        let recipe: Recipe = serde_json::from_value(json!({
+            "id": "storytold-craft-anything",
+            "name": "Craft Anything",
+            "platforms": ["linux-x86_64"],
+            "methods": [{
+                "id": "appimage",
+                "kind": "universal",
+                "when": { "os": ["linux"], "arch": ["x86_64"] },
+                "source": { "repo": "storytold/craft-anything", "asset": { "linux-x86_64": "craft-anything-{version}-linux-x86_64.AppImage" } },
+                "version": { "type": "github-release", "repo": "storytold/craft-anything" },
+                "uninstall": { "remove_paths": ["{app_dir}"] },
+                "universal": { "format": "appimage", "ref": "craft-anything-{version}-linux-x86_64.AppImage" }
+            }]
+        }))
+        .unwrap();
+        let ctx = MethodContext {
+            recipe: &recipe,
+            method: &recipe.methods[0],
+            app_data: &root,
+            install_root: None,
+            platform: "linux-x86_64",
+        };
+
+        assert_eq!(integrated_appimage_for(&applications, &ctx), Some(moved));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

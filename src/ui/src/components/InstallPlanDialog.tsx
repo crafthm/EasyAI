@@ -7,11 +7,14 @@ import {
   type InstallPlan,
   type MethodOption,
 } from '../api/apps'
+import type { AppProgress } from '../hooks/useApps'
 
 type Props = {
   app: AppSummary
   /** Set when the dialog was opened from "Update to …". */
   upgrade?: boolean
+  /** Live progress of the install job, when one is running. */
+  progress?: AppProgress
   onClose: () => void
   onInstalled: () => void
   install: (
@@ -26,6 +29,7 @@ type Props = {
 export function InstallPlanDialog({
   app,
   upgrade = false,
+  progress,
   onClose,
   onInstalled,
   install,
@@ -288,6 +292,36 @@ export function InstallPlanDialog({
               </p>
             )}
           </>
+        )}
+
+        {busy && (
+          <div className="install-progress" role="status" aria-live="polite">
+            <div className="install-progress-head">
+              <span className="install-progress-stage">
+                {progress?.stage ?? (upgrade ? 'Updating…' : 'Installing…')}
+              </span>
+              {progress?.percent != null && (
+                <span className="install-progress-percent">
+                  {progress.percent}%
+                </span>
+              )}
+            </div>
+            <div className="install-progress-track">
+              <div
+                className={`install-progress-bar${
+                  progress?.percent == null ? ' install-progress-bar--indeterminate' : ''
+                }`}
+                style={
+                  progress?.percent != null
+                    ? { width: `${progress.percent}%` }
+                    : undefined
+                }
+              />
+            </div>
+            {progress?.detail && (
+              <p className="install-progress-detail">{progress.detail}</p>
+            )}
+          </div>
         )}
 
         <div className="import-actions">

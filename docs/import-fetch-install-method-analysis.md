@@ -42,7 +42,18 @@ ImportDialog.handlePreview()
 ```
 
 `catalog::preview_recipe()`（`src/catalog.rs:1445`）获取当前平台 id 后调用
-`preview_draft()`（`src/catalog.rs:1450`）。命令层最后收集硬件 profile 和用户档位设置，再调用
+`preview_draft()`（`src/catalog.rs:1450`）。`latest_release()` 先请求
+`https://api.github.com/repos/{owner}/{repo}/releases/latest`；失败（网络错误、403 限流、5xx）
+时再请求 `https://github.com/{owner}/{repo}/releases/latest`，从重定向地址取 tag，并读取
+`https://github.com/{owner}/{repo}/releases/expanded_assets/{tag}` 解析资产名。该回退拿不到
+资产大小（`size = 0`），此时 preview/import 跳过 `usage_infer::infer_release()` 的归档下载探测，
+并给出“未检查归档内容”的警告。即使 `usage_infer` 的探测因下载超时等原因失败，它也只追加
+warning，不影响已生成的安装方法。
+
+`preview_draft()` / `import_draft()` 只在 `usage_infer::select_asset()` 会选中的归档大小不超过
+200 MiB 时调用 `infer_release()`（`inference_archive_inspectable()`，`src/catalog.rs:1495`）。
+选中的归档超过上限时直接跳过探测，避免 preview 在下载一个最终无法打开的 190 MB+ 归档上卡住
+（例如 t3code 的 `t3-0.1.18-linux-x64.tar.gz`）。命令层最后收集硬件 profile 和用户档位设置，再调用
 `resolve::method_options()`（`src/resolve.rs:105`）生成排序后的安装方式选项，并在
 `src/commands.rs:433` 中过滤为 `available: true` 的项后返回 UI。
 
@@ -54,7 +65,7 @@ ImportDialog.handlePreview()
 | 数据 | 来源 | 用途 |
 |---|---|---|
 | `RepoSummary` | `github::repo_summary()`（`src/github.rs:228`） | 仓库名、描述、默认分支、主页、logo 等 |
-| `ReleaseInfo` / `ReleaseAsset` | `github::latest_release()`（`src/github.rs:203`） | 最新版本 tag 与可下载资产名 |
+| `ReleaseInfo` / `ReleaseAsset` | `github::latest_release()`（`src/github.rs:203`） | 最新版本 tag 与可下载资产名；API 不可达/限流时回退到 `github.com` release 页 |
 | `Inference` | `usage_infer::infer_release()`（`src/usage_infer.rs:38`） | 类别、启动/CLI 使用方式与警告；不直接决定安装方式 |
 | README | `github::repo_readme()`（`src/github.rs`）与 `readme_infer::infer()` | 识别 README 中的 npx/npm、pip/uv、包管理器、Docker、Dockerfile 和 Compose 命令 |
 | 候选 `Recipe` | `candidate_recipe()`（`src/catalog.rs`） | 合并 Release 资产与 README 方法，并保留 npm manifest fallback |
@@ -153,6 +164,11 @@ server/package.json
 packages/server/package.json
 packages/core/package.json
 ```
+
+如果这 6 个路径都没有可发布 manifest，`probe_npm_package()` 再通过
+`github::repo_manifest_paths()`（`src/github.rs:341`）从仓库树里查找
+`apps/*/package.json` 与 `packages/*/package.json`（按路径排序，目录名与仓库名一致的优先），
+适配 `apps/server` 这类 monorepo 布局（例如 t3code 的 `apps/server/package.json` 发布 `t3`）。
 
 `npm_package_from_manifest()`（`src/catalog.rs:1709`）接受满足以下条件的第一个 manifest：
 

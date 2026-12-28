@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { AppSummary } from '../api/apps'
-import { lifecycleLabel } from '../lifecycle'
+import { loadAppIcon, type AppSummary } from '../api/apps'
+import type { AppProgress } from '../hooks/useApps'
+import { lifecycleLabel, progressLabel } from '../lifecycle'
 
 type Props = {
   app: AppSummary
+  progress?: AppProgress
   onOpen: (appId: string) => void
 }
 
@@ -78,41 +80,73 @@ function trimIconMargins(image: HTMLImageElement): string | null {
   }
 }
 
-export function AppTile({ app, onOpen }: Props) {
-  const [logoFailed, setLogoFailed] = useState(false)
+export function AppTile({ app, progress, onOpen }: Props) {
   const state = lifecycleLabel(app)
-  const logo = logoFailed ? null : app.iconUrl
+  const installing = app.state === 'installing'
+  const activeProgress = installing ? progress : undefined
+  const shortLabel = progressLabel(activeProgress)
+  const remoteLogo = app.iconUrl
+  const [loaded, setLoaded] = useState<{
+    source: string
+    src: string
+  } | null>(null)
+  const [failed, setFailed] = useState<string | null>(null)
   const [processed, setProcessed] = useState<{
     source: string
     src: string
   } | null>(null)
-  const logoSrc = logo && processed?.source === logo ? processed.src : logo
+  const logo = remoteLogo && failed !== remoteLogo ? remoteLogo : null
+  const resolved = logo && loaded?.source === logo ? loaded.src : null
+  const logoSrc = logo && processed?.source === logo ? processed.src : resolved
   const running = app.state === 'running'
 
+  // The webview has no proxy of its own, so remote icons are fetched through
+  // the backend and handed back as data URLs.
   useEffect(() => {
-    if (!logo) return
+    if (!remoteLogo) return
+    let cancelled = false
+    loadAppIcon(app.id, remoteLogo)
+      .then((icon) => {
+        if (!cancelled) {
+          setLoaded({ source: remoteLogo, src: icon.dataUrl })
+          setFailed(null)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(remoteLogo)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [app.id, remoteLogo])
 
+  useEffect(() => {
+    if (!logoSrc) return
+
+    const key = logo ?? logoSrc
     let cancelled = false
     const image = new Image()
-    image.crossOrigin = 'anonymous'
     image.onload = () => {
       if (cancelled) return
       const trimmed = trimIconMargins(image)
-      if (trimmed) setProcessed({ source: logo, src: trimmed })
+      setProcessed(trimmed ? { source: key, src: trimmed } : null)
     }
-    image.src = logo
+    image.onerror = () => {
+      if (!cancelled) setProcessed(null)
+    }
+    image.src = logoSrc
 
     return () => {
       cancelled = true
     }
-  }, [logo])
+  }, [logo, logoSrc])
 
   return (
     <div className="app-tile">
       <button
         type="button"
         className="app-tile-button"
-        aria-label={`${app.name}, ${state}${
+        aria-label={`${app.name}, ${shortLabel ? `${state} (${shortLabel})` : state}${
           app.updateAvailable ? `, update available ${app.updateAvailable}` : ''
         }. Open details.`}
         onClick={() => onOpen(app.id)}
@@ -120,7 +154,7 @@ export function AppTile({ app, onOpen }: Props) {
         <span
           className="app-tile-art"
           style={{
-            background: logo
+            background: logoSrc
               ? '#fff'
               : app.color || 'linear-gradient(135deg, #4b5563, #1f2937)',
           }}
@@ -132,11 +166,31 @@ export function AppTile({ app, onOpen }: Props) {
               alt=""
               aria-hidden="true"
               draggable={false}
-              onError={() => setLogoFailed(true)}
+              onError={() => setFailed(logo)}
             />
           )}
-          {!logo && <span className="app-tile-shade" aria-hidden="true" />}
-          {app.state !== 'not_installed' && (
+          {!logoSrc && <span className="app-tile-shade" aria-hidden="true" />}
+          {activeProgress && (
+            <span className="app-tile-progress" aria-hidden="true">
+              <span className="app-tile-progress-label">
+                {activeProgress.stage}
+                {activeProgress.percent !== null
+                  ? ` ${activeProgress.percent}%`
+                  : ''}
+              </span>
+              <span className="app-tile-progress-track">
+                <span
+                  className="app-tile-progress-bar"
+                  style={
+                    activeProgress.percent !== null
+                      ? { width: `${activeProgress.percent}%` }
+                      : undefined
+                  }
+                />
+              </span>
+            </span>
+          )}
+          {app.state !== 'not_installed' && !installing && (
             <span
               className={`app-tile-status ${
                 running ? 'app-tile-status--up' : 'app-tile-status--down'

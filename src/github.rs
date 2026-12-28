@@ -200,7 +200,26 @@ pub struct ReleaseAsset {
 
 /// Latest published (non-prerelease) release, or `None` when the repository
 /// has not published one.
+///
+/// The releases API is tried first. When it is unreachable or rate limited the
+/// public release page is used instead: `/releases/latest` redirects to the
+/// tag, and `/releases/expanded_assets/<tag>` lists the asset names, so a
+/// working browser path to github.com still yields a preview.
 pub fn latest_release(owner: &str, name: &str) -> Result<Option<ReleaseInfo>, String> {
+    // Pick up proxy settings configured after startup before the first request.
+    crate::proxy::init();
+    match latest_release_api(owner, name) {
+        Ok(release) => Ok(release),
+        Err(api_error) => match latest_release_web(owner, name) {
+            Ok(release) => Ok(release),
+            Err(web_error) => Err(format!(
+                "{api_error} The github.com fallback also failed: {web_error}"
+            )),
+        },
+    }
+}
+
+fn latest_release_api(owner: &str, name: &str) -> Result<Option<ReleaseInfo>, String> {
     let response = http_client()?
         .get(format!(
             "https://api.github.com/repos/{owner}/{name}/releases/latest"
@@ -223,6 +242,80 @@ pub fn latest_release(owner: &str, name: &str) -> Result<Option<ReleaseInfo>, St
         .json::<ReleaseInfo>()
         .map(Some)
         .map_err(|err| format!("Invalid release metadata from GitHub: {err}"))
+}
+
+/// Resolves the latest release from the public web pages. A redirect that
+/// does not land on a tag means the repository has no published release.
+fn latest_release_web(owner: &str, name: &str) -> Result<Option<ReleaseInfo>, String> {
+    let client = http_client()?;
+    let response = client
+        .get(format!("https://github.com/{owner}/{name}/releases/latest"))
+        .send()
+        .map_err(|err| format!("Could not reach GitHub: {err}"))?;
+    let status = response.status();
+    if status.as_u16() == 404 {
+        return Ok(None);
+    }
+    if !status.is_success() {
+        return Err(format!("GitHub returned {status} for the release page."));
+    }
+    let Some(tag) = release_tag_from_url(response.url()) else {
+        return Ok(None);
+    };
+    let html = client
+        .get(format!(
+            "https://github.com/{owner}/{name}/releases/expanded_assets/{tag}"
+        ))
+        .send()
+        .map_err(|err| format!("Could not reach GitHub: {err}"))?
+        .error_for_status()
+        .map_err(|err| format!("GitHub asset list failed: {err}"))?
+        .text()
+        .map_err(|err| format!("Could not read the release asset list: {err}"))?;
+    Ok(Some(ReleaseInfo {
+        assets: release_assets_from_html(&html, owner, name, &tag),
+        tag_name: tag,
+    }))
+}
+
+fn release_tag_from_url(url: &reqwest::Url) -> Option<String> {
+    let segments: Vec<&str> = url
+        .path_segments()?
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    let index = segments
+        .windows(3)
+        .position(|window| window[0] == "releases" && window[1] == "tag")?;
+    segments.get(index + 2).map(|tag| tag.to_string())
+}
+
+/// Extracts the asset names from the expanded assets fragment. Each asset is
+/// linked as `/owner/repo/releases/download/<tag>/<name>`; query strings and
+/// duplicates are dropped.
+fn release_assets_from_html(html: &str, owner: &str, name: &str, tag: &str) -> Vec<ReleaseAsset> {
+    let prefix = format!("/{owner}/{name}/releases/download/{tag}/");
+    let mut assets: Vec<ReleaseAsset> = Vec::new();
+    let mut rest = html;
+    while let Some(index) = rest.find(&prefix) {
+        rest = &rest[index + prefix.len()..];
+        let end = rest
+            .find(|ch: char| matches!(ch, '"' | '\'' | '<' | ' '))
+            .unwrap_or(rest.len());
+        let file = &rest[..end];
+        // GitHub appends query strings to download links (`?download=1`).
+        let file = file.split(['?', '#']).next().unwrap_or("");
+        if file.is_empty()
+            || file.contains('/')
+            || assets.iter().any(|asset| asset.name == file)
+        {
+            continue;
+        }
+        assets.push(ReleaseAsset {
+            name: file.to_string(),
+            size: 0,
+        });
+    }
+    assets
 }
 
 pub fn repo_summary(owner: &str, name: &str) -> Result<RepoSummary, String> {
@@ -249,6 +342,31 @@ pub fn repo_summary(owner: &str, name: &str) -> Result<RepoSummary, String> {
 /// error for a missing file, so callers can treat "no package.json" as absent.
 pub fn repo_file(owner: &str, name: &str, branch: &str, path: &str) -> Result<String, String> {
     read_repo_file(owner, name, branch, path)
+}
+
+/// Manifests under the conventional workspace directories, in stable order.
+///
+/// Used by the npm probe so a monorepo keeping its publishable package under
+/// `apps/` or `packages/` is still recognised. Returns `None` when the tree
+/// cannot be listed, so the probe just keeps the fixed candidates.
+pub fn repo_manifest_paths(owner: &str, name: &str, branch: &str) -> Option<Vec<String>> {
+    let tree = fetch_tree(owner, name, branch)?;
+    let mut paths: Vec<String> = tree
+        .into_iter()
+        .filter(|entry| entry.kind == "blob")
+        .map(|entry| entry.path)
+        .filter(|path| {
+            let mut parts = path.split('/');
+            let (Some(first), Some(_), Some(third), None) =
+                (parts.next(), parts.next(), parts.next(), parts.next())
+            else {
+                return false;
+            };
+            (first == "apps" || first == "packages") && third == "package.json"
+        })
+        .collect();
+    paths.sort();
+    Some(paths)
 }
 
 /// How many candidates are probed before giving up. Keeps the import preview
@@ -732,7 +850,8 @@ pub fn repo_commit_sha(owner: &str, name: &str, branch: &str) -> Option<String> 
 mod tests {
     use super::{
         gif_dimensions, icon_shape_ok, jpeg_dimensions, logo_score, parse_repo_url,
-        parse_svg_dimensions, png_dimensions, webp_dimensions,
+        parse_svg_dimensions, png_dimensions, release_assets_from_html,
+        release_tag_from_url, webp_dimensions,
     };
 
     #[test]
@@ -861,4 +980,39 @@ mod tests {
             assert!(parse_repo_url(url).is_err(), "expected {url:?} to fail");
         }
     }
+
+    #[test]
+    fn reads_the_release_tag_from_the_latest_redirect() {
+        let url = reqwest::Url::parse(
+            "https://github.com/pingdotgg/t3code/releases/tag/v0.1.18",
+        )
+        .unwrap();
+        assert_eq!(release_tag_from_url(&url).as_deref(), Some("v0.1.18"));
+        let repo_page =
+            reqwest::Url::parse("https://github.com/pingdotgg/t3code/releases").unwrap();
+        assert!(release_tag_from_url(&repo_page).is_none());
+    }
+
+    #[test]
+    fn extracts_asset_names_from_the_expanded_assets_page() {
+        let html = r#"
+            <a href="/pingdotgg/t3code/releases/download/v0.1.18/T3-Code-x86_64.AppImage">T3</a>
+            <a href='/pingdotgg/t3code/releases/download/v0.1.18/T3-Code-0.1.18-amd64.deb'>deb</a>
+            <a href="/pingdotgg/t3code/releases/download/v0.1.18/T3-Code-x86_64.AppImage">dup</a>
+            <a href="/pingdotgg/t3code/releases/download/v0.1.18/SHA256SUMS?raw=1">sums</a>
+            <a href="/pingdotgg/t3code/releases/download/v0.1.17/old.zip">old</a>
+        "#;
+        let assets = release_assets_from_html(html, "pingdotgg", "t3code", "v0.1.18");
+        let names: Vec<&str> = assets.iter().map(|asset| asset.name.as_str()).collect();
+        assert_eq!(
+            names,
+            vec![
+                "T3-Code-x86_64.AppImage",
+                "T3-Code-0.1.18-amd64.deb",
+                "SHA256SUMS",
+            ]
+        );
+    }
+
+
 }

@@ -5,6 +5,7 @@ mod catalog;
 mod commands;
 mod db;
 mod github;
+mod icons;
 mod jobs;
 mod lanscan;
 mod lifecycle;
@@ -210,7 +211,8 @@ fn main() {
             commands::check_all_updates,
             commands::get_update_status,
             commands::scan_lan,
-            commands::log_ui_error
+            commands::log_ui_error,
+            icons::load_app_icon
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

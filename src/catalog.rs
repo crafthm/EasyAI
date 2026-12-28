@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use tauri::AppHandle;
 
 use crate::resolve::MethodOption;
 
@@ -1595,15 +1596,81 @@ pub fn find(app_data: &Path, app_id: &str) -> Result<CatalogEntry, String> {
         .ok_or_else(|| format!("Unknown application '{app_id}'."))
 }
 
-pub fn preview_recipe(app_data: &Path, input: &str) -> Result<RecipePreview, String> {
+pub fn preview_recipe(
+    app_data: &Path,
+    input: &str,
+    app: Option<&AppHandle>,
+) -> Result<RecipePreview, String> {
     let platform = crate::probe::current_platform_id()?;
-    preview_draft(app_data, input, &platform)
+    preview_draft(app_data, input, &platform, app)
+}
+
+/// Whether the archive usage inference would inspect for `platform` is small
+/// enough to download. The inference picks the best matching archive and skips
+/// anything over the 200 MiB inspection limit, so releases that only match an
+/// oversized archive (for example a 190 MB electron tarball) are skipped here
+/// instead of timing out mid-download.
+fn inference_archive_inspectable(release: &crate::github::ReleaseInfo, platform: &str) -> bool {
+    const MAX_INSPECT_BYTES: u64 = 200 * 1024 * 1024;
+    let (os, arch) = platform.split_once('-').unwrap_or(("", ""));
+    let os_tokens: &[&str] = match os {
+        "linux" => &["linux"],
+        "macos" => &["macos", "darwin", "osx"],
+        "windows" => &["windows", "win64", "win32"],
+        _ => &[],
+    };
+    let arch_tokens: &[&str] = match arch {
+        "x86_64" => &["x86_64", "amd64", "x64"],
+        "aarch64" => &["aarch64", "arm64"],
+        _ => &[],
+    };
+    let mut best: Option<(i32, u64)> = None;
+    for asset in &release.assets {
+        let name = asset.name.to_ascii_lowercase();
+        let rank = if name.ends_with(".zip") {
+            5
+        } else if name.ends_with(".tar.zst") {
+            4
+        } else if name.ends_with(".tar.gz") || name.ends_with(".tgz") {
+            3
+        } else if name.ends_with(".tar") {
+            2
+        } else {
+            continue;
+        };
+        let other_os = ["linux", "macos", "darwin", "windows", "win64", "win32"]
+            .iter()
+            .any(|token| name.contains(token) && !os_tokens.contains(token));
+        if other_os {
+            continue;
+        }
+        // The inference only treats an archive as architecture-specific when
+        // its name carries an arch token; otherwise it can match any platform.
+        let has_arch_token = ["x86_64", "amd64", "x64", "aarch64", "arm64", "armhf", "armv7", "i386", "i686", "x86"]
+            .iter()
+            .any(|token| name.contains(token));
+        if has_arch_token && !arch_tokens.iter().any(|token| name.contains(token)) {
+            continue;
+        }
+        let mut score = rank * 100;
+        if os_tokens.iter().any(|token| name.contains(token)) {
+            score += 1000;
+        }
+        if arch_tokens.iter().any(|token| name.contains(token)) {
+            score += 500;
+        }
+        if best.map_or(true, |(current, _)| score > current) {
+            best = Some((score, asset.size));
+        }
+    }
+    best.is_some_and(|(_, size)| size > 0 && size <= MAX_INSPECT_BYTES)
 }
 
 fn preview_draft(
     app_data: &Path,
     input: &str,
     platform: &str,
+    app: Option<&AppHandle>,
 ) -> Result<RecipePreview, String> {
     let (owner, repo_name) = github_repo_from_input(input)?;
     let repo = crate::github::repo_summary(&owner, &repo_name)?;
@@ -1611,17 +1678,32 @@ fn preview_draft(
         Ok(release) => (release, None),
         Err(err) => (None, Some(err)),
     };
-    let inference = release.as_ref().map(|release| {
+    // When only the web fallback succeeded the asset sizes are unknown (0);
+    // skip the archive inspection instead of downloading an unchecked file.
+    let web_only = release
+        .as_ref()
+        .is_some_and(|release| release.assets.iter().any(|asset| asset.size == 0));
+    let inference = release
+        .as_ref()
+        .filter(|release| !web_only && inference_archive_inspectable(release, platform))
+        .map(|release| {
         crate::usage_infer::infer_release(
             &owner,
             &repo.name,
             repo.description.as_deref(),
             release,
             platform,
+            app,
         )
     });
     let (recipe, mut warnings, analysis) =
         candidate_recipe_for_repo(&owner, &repo, release.as_ref(), inference.as_ref());
+    if web_only {
+        warnings.push(
+            "Asset sizes could not be read from the GitHub API, so the preview was built from the release page and the archive contents were not inspected."
+                .to_string(),
+        );
+    }
     if let Some(err) = release_error {
         warnings.push(format!(
             "Couldn't check the latest release on GitHub, so the preview may be missing version or download details. Try again later. ({err})"
@@ -1662,20 +1744,30 @@ fn import_draft(
     input: &str,
     expected_sha256: &str,
     method_id: Option<String>,
+    app: Option<&AppHandle>,
 ) -> Result<CatalogEntry, String> {
     let (owner, repo_name) = github_repo_from_input(input)?;
     let repo = crate::github::repo_summary(&owner, &repo_name)?;
     let release = crate::github::latest_release(&owner, &repo_name)?;
     let platform = crate::probe::current_platform_id()?;
-    let inference = release.as_ref().map(|release| {
-        crate::usage_infer::infer_release(
-            &owner,
-            &repo.name,
-            repo.description.as_deref(),
-            release,
-            &platform,
-        )
-    });
+    // The preview skipped archive inspection when sizes were unknown; the
+    // import must skip it too so the recipe checksum still matches.
+    let web_only = release
+        .as_ref()
+        .is_some_and(|release| release.assets.iter().any(|asset| asset.size == 0));
+    let inference = release
+        .as_ref()
+        .filter(|release| !web_only && inference_archive_inspectable(release, &platform))
+        .map(|release| {
+            crate::usage_infer::infer_release(
+                &owner,
+                &repo.name,
+                repo.description.as_deref(),
+                release,
+                &platform,
+                app,
+            )
+        });
     let (mut recipe, _, analysis) =
         candidate_recipe_for_repo(&owner, &repo, release.as_ref(), inference.as_ref());
     // Storing an invalid recipe would make it invisible: `entries` skips any
@@ -1726,11 +1818,12 @@ pub fn import_recipe(
     input: &str,
     expected_sha256: &str,
     method_id: Option<String>,
+    app: Option<&AppHandle>,
 ) -> Result<CatalogEntry, String> {
     if expected_sha256.trim().is_empty() {
         return Err("The recipe preview is missing its checksum. Preview it again.".to_string());
     }
-    import_draft(app_data, input, expected_sha256, method_id)
+    import_draft(app_data, input, expected_sha256, method_id, app)
 }
 
 pub fn update_imported_recipe(
@@ -1850,6 +1943,32 @@ fn probe_npm_package(owner: &str, repo: &crate::github::RepoSummary) -> Option<N
             continue;
         };
         if let Some(package) = npm_package_from_manifest(&text, path) {
+            return Some(package);
+        }
+    }
+    // Monorepos often keep the app workspace under `apps/` or `packages/`
+    // without a `cli`/`server`/`core` name. Look for any workspace manifest
+    // that exposes a command or names the repository package.
+    if let Some(paths) = crate::github::repo_manifest_paths(owner, &repo.name, branch) {
+        let mut matched: Vec<NpmPackage> = paths
+            .iter()
+            .filter_map(|path| {
+                let text = crate::github::repo_file(owner, &repo.name, branch, path).ok()?;
+                npm_package_from_manifest(&text, path)
+            })
+            .collect();
+        // Prefer the package whose directory mirrors the repository name;
+        // otherwise keep the alphabetical order of the manifest paths.
+        let repo_lower = repo.name.to_ascii_lowercase();
+        matched.sort_by_key(|package| {
+            let dir_matches = package
+                .manifest
+                .split('/')
+                .nth(1)
+                .is_some_and(|dir| dir.eq_ignore_ascii_case(&repo_lower));
+            (!dir_matches, package.manifest.clone())
+        });
+        if let Some(package) = matched.into_iter().next() {
             return Some(package);
         }
     }
@@ -4105,4 +4224,71 @@ mod tests {
         std::fs::remove_dir_all(&directory).unwrap();
     }
 
+
+    #[test]
+    fn t3code_release_assets_yield_linux_methods_on_their_own() {
+        let repo = crate::github::RepoSummary {
+            name: "t3code".to_string(),
+            html_url: "https://github.com/pingdotgg/t3code".to_string(),
+            description: None,
+            homepage: Some("https://t3.codes".to_string()),
+            logo: None,
+            default_branch: "main".to_string(),
+        };
+        let asset = |name: &str, size: u64| crate::github::ReleaseAsset {
+            name: name.to_string(),
+            size,
+        };
+        let release = crate::github::ReleaseInfo {
+            tag_name: "v0.1.18".to_string(),
+            assets: vec![
+                asset("builder-debug.yml", 2887),
+                asset("t3-0.1.18-darwin-arm64.tar.gz", 163_611_226),
+                asset("t3-0.1.18-linux-x64.tar.gz", 197_752_910),
+                asset("t3-0.1.18-win32-x64.zip", 197_721_282),
+                asset("T3-Code-0.1.18-amd64.deb", 225_077_396),
+                asset("T3-Code-0.1.18-x64.exe", 435_886_144),
+                asset("T3-Code-x86_64.AppImage", 267_989_345),
+            ],
+        };
+        let (recipe, warnings, analysis) =
+            super::candidate_recipe("pingdotgg", &repo, Some(&release), None);
+        assert!(!recipe.methods.is_empty(), "warnings: {warnings:?}");
+        assert!(!analysis.assets_present || !recipe.methods.is_empty());
+        let kinds: Vec<&str> = recipe
+            .methods
+            .iter()
+            .filter(|method| method.when.os.contains(&"linux".to_string()))
+            .map(|method| method.kind.as_str())
+            .collect();
+        assert!(kinds.contains(&"release"));
+        assert!(kinds.contains(&"universal"));
+        let availability =
+            super::Availability::describe(&recipe, "linux-x86_64", &analysis).unwrap();
+        assert!(availability.supported);
+        assert!(availability.hint.is_none());
+    }
+
+    #[test]
+    fn oversized_release_archives_are_not_inspected() {
+        let asset = |name: &str, size: u64| crate::github::ReleaseAsset {
+            name: name.to_string(),
+            size,
+        };
+        let huge = crate::github::ReleaseInfo {
+            tag_name: "v0.1.18".to_string(),
+            assets: vec![asset("t3-0.1.18-linux-x64.tar.gz", 197_752_910)],
+        };
+        assert!(super::inference_archive_inspectable(&huge, "linux-x86_64"));
+        let too_big = crate::github::ReleaseInfo {
+            tag_name: "v1.0.0".to_string(),
+            assets: vec![asset("app-1.0.0-linux-x64.tar.gz", 250_000_000)],
+        };
+        assert!(!super::inference_archive_inspectable(&too_big, "linux-x86_64"));
+        let web_only = crate::github::ReleaseInfo {
+            tag_name: "v0.1.18".to_string(),
+            assets: vec![asset("t3-0.1.18-linux-x64.tar.gz", 0)],
+        };
+        assert!(!super::inference_archive_inspectable(&web_only, "linux-x86_64"));
+    }
 }

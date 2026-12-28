@@ -65,3 +65,6 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 ## Project-specific
 
 - Task/TODO files must be created under `todo/` (gitignored). Do not add TODO files under `docs/`.
+
+## CLI Added Memories
+- 记住在考虑某个github库的安装、卸载等维护问题时，不能只考虑当前库软件，方案要有普遍适用性

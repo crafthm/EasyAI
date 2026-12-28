@@ -4,17 +4,30 @@ import {
   installApp,
   listApps,
   onAppState,
+  onJobFinished,
+  onJobProgress,
   onUpdateAvailable,
   reportUiError,
   startApp,
   stopApp,
   type AppStateEvent,
   type AppSummary,
+  type JobFinishedEvent,
+  type JobProgressEvent,
   type UpdateAvailableEvent,
 } from '../api/apps'
 
+/** Latest progress reported by the backend for an app's running job. */
+export type AppProgress = {
+  jobId: number
+  stage: string
+  detail: string
+  percent: number | null
+}
+
 export function useApps() {
   const [apps, setApps] = useState<AppSummary[]>([])
+  const [progress, setProgress] = useState<Record<string, AppProgress>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -56,10 +69,34 @@ export function useApps() {
     )
   }, [])
 
+  const handleJobProgress = useCallback((event: JobProgressEvent) => {
+    setProgress((current) => ({
+      ...current,
+      [event.appId]: {
+        jobId: event.jobId,
+        stage: event.stage,
+        detail: event.detail,
+        percent: event.percent,
+      },
+    }))
+  }, [])
+
+  const handleJobFinished = useCallback((event: JobFinishedEvent) => {
+    setProgress((current) => {
+      const entry = current[event.appId]
+      if (!entry || entry.jobId !== event.jobId) return current
+      const next = { ...current }
+      delete next[event.appId]
+      return next
+    })
+  }, [])
+
   useEffect(() => {
     let disposed = false
     let unlisten: UnlistenFn | undefined
     let unlistenUpdate: UnlistenFn | undefined
+    let unlistenProgress: UnlistenFn | undefined
+    let unlistenFinished: UnlistenFn | undefined
 
     void (async () => {
       try {
@@ -91,12 +128,33 @@ export function useApps() {
       })
       .catch((err) => reportUiError('subscribe to update events', err))
 
+    onJobProgress(handleJobProgress)
+      .then((fn) => {
+        if (disposed) fn()
+        else unlistenProgress = fn
+      })
+      .catch((err) => reportUiError('subscribe to job progress', err))
+
+    onJobFinished(handleJobFinished)
+      .then((fn) => {
+        if (disposed) fn()
+        else unlistenFinished = fn
+      })
+      .catch((err) => reportUiError('subscribe to job completion', err))
+
     return () => {
       disposed = true
       unlisten?.()
       unlistenUpdate?.()
+      unlistenProgress?.()
+      unlistenFinished?.()
     }
-  }, [handleAppState, handleUpdateAvailable])
+  }, [
+    handleAppState,
+    handleUpdateAvailable,
+    handleJobProgress,
+    handleJobFinished,
+  ])
 
   const run = useCallback(async (action: () => Promise<void>) => {
     setError(null)
@@ -109,6 +167,7 @@ export function useApps() {
 
   return {
     apps,
+    progress,
     loading,
     error,
     refresh,
