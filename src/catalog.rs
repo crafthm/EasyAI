@@ -2006,6 +2006,10 @@ fn npm_method(package: &NpmPackage) -> Method {
 
 /// Builds a candidate recipe from repository metadata and its latest release.
 /// Without a usable archive the recipe stays a metadata-only draft.
+///
+/// Only the tests use this shortcut; the app builds candidates through
+/// [`candidate_recipe_for_repo`], which also reads the README.
+#[cfg(test)]
 fn candidate_recipe(
     owner: &str,
     repo: &crate::github::RepoSummary,

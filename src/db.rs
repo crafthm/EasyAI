@@ -119,6 +119,12 @@ pub fn init(path: &Path) -> rusqlite::Result<()> {
     conn.execute_batch(SCHEMA)?;
     migrate(&conn)?;
     conn.pragma_update(None, "user_version", 2)?;
+    // WAL lets readers and a writer work on the same file, which matters
+    // because the state refresh, the update check and the UI commands all
+    // touch the database from their own threads.
+    if let Err(err) = conn.pragma_update(None, "journal_mode", "WAL") {
+        log::warn!("Could not switch the database to WAL mode: {err}");
+    }
     Ok(())
 }
 
@@ -661,6 +667,93 @@ pub fn get_job(path: &Path, job_id: i64) -> rusqlite::Result<Option<JobRecord>> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn init_enables_wal_mode() {
+        let path =
+            std::env::temp_dir().join(format!("easyai-db-wal-test-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+
+        init(&path).unwrap();
+
+        let conn = Connection::open(&path).unwrap();
+        let mode: String = conn
+            .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(mode, "wal");
+
+        drop(conn);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn concurrent_writes_wait_for_a_short_lived_lock() {
+        let path = std::env::temp_dir().join(format!(
+            "easyai-db-concurrent-test-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        init(&path).unwrap();
+
+        // Hold a write transaction open on another connection, the way a
+        // second app instance would, and release it shortly after. The write
+        // below must wait for the lock instead of failing with "database is
+        // locked".
+        let lock_path = path.clone();
+        let holder = std::thread::spawn(move || {
+            let conn = Connection::open(&lock_path).unwrap();
+            conn.execute_batch(
+                "BEGIN EXCLUSIVE; INSERT INTO settings (key, value) VALUES ('a', '1')",
+            )
+            .unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            conn.execute_batch("COMMIT").unwrap();
+        });
+
+        set_setting(&path, "b", "2").unwrap();
+        holder.join().unwrap();
+
+        assert_eq!(get_setting(&path, "b").unwrap().as_deref(), Some("2"));
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_reader_is_not_blocked_by_an_open_write_transaction() {
+        let path = std::env::temp_dir().join(format!(
+            "easyai-db-reader-test-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        init(&path).unwrap();
+
+        let lock_path = path.clone();
+        let holder = std::thread::spawn(move || {
+            let conn = Connection::open(&lock_path).unwrap();
+            conn.execute_batch(
+                "BEGIN EXCLUSIVE; INSERT INTO settings (key, value) VALUES ('a', '1')",
+            )
+            .unwrap();
+            std::thread::sleep(Duration::from_millis(800));
+            conn.execute_batch("COMMIT").unwrap();
+        });
+
+        // In WAL mode a reader sees the last committed state right away. In
+        // rollback-journal mode it has to wait for the writer to finish, which
+        // is what used to surface as "database is locked" during a state
+        // refresh.
+        let started = Instant::now();
+        list_installed(&path).unwrap();
+        assert!(
+            started.elapsed() < Duration::from_millis(500),
+            "reading took {:?} while a write transaction was open",
+            started.elapsed()
+        );
+
+        holder.join().unwrap();
+        let _ = std::fs::remove_file(&path);
+    }
 
     #[test]
     fn normalizes_legacy_url_versions() {
