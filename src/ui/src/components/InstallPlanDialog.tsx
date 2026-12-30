@@ -254,37 +254,6 @@ export function InstallPlanDialog({
               </div>
             )}
 
-            {!appimageMethod && (
-              <div className="plan-toggles">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={allowAdvanced}
-                    disabled={busy}
-                    onChange={(event) => {
-                      setAllowAdvanced(event.target.checked)
-                      setLoading(true)
-                      setError(null)
-                    }}
-                  />
-                  Allow advanced methods (source/VCS/script)
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={allowElevation}
-                    disabled={busy}
-                    onChange={(event) => {
-                      setAllowElevation(event.target.checked)
-                      setLoading(true)
-                      setError(null)
-                    }}
-                  />
-                  Allow elevation
-                </label>
-              </div>
-            )}
-
             {adopt && (
               <p className="preview-warning">
                 An existing installation was found. Uninstall it or manage it
@@ -292,6 +261,39 @@ export function InstallPlanDialog({
               </p>
             )}
           </>
+        )}
+
+        {/* Opt-in switches must stay visible when the plan failed: advanced and
+            elevated methods are rejected until the user enables them here. */}
+        {!appimageMethod && (
+          <div className="plan-toggles">
+            <label>
+              <input
+                type="checkbox"
+                checked={allowAdvanced}
+                disabled={busy}
+                onChange={(event) => {
+                  setAllowAdvanced(event.target.checked)
+                  setLoading(true)
+                  setError(null)
+                }}
+              />
+              Allow advanced methods (source/VCS/script)
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={allowElevation}
+                disabled={busy}
+                onChange={(event) => {
+                  setAllowElevation(event.target.checked)
+                  setLoading(true)
+                  setError(null)
+                }}
+              />
+              Allow elevation
+            </label>
+          </div>
         )}
 
         {busy && (

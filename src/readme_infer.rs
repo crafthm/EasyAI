@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::catalog::{
     method_dedupe_key, ComposeSpec, ContainerBuildSpec, ImageSpec, LanguageSpec, Method,
-    MethodKind, MethodSource, MethodWhen, PackageSpec, Uninstall, VersionSource,
+    MethodKind, MethodSource, MethodWhen, PackageSpec, ScriptSpec, Uninstall, VersionSource,
 };
 use crate::github::RepoSummary;
 
@@ -48,7 +48,8 @@ pub fn infer(
 
     let mut result = ReadmeInference::default();
     let mut seen = HashSet::new();
-    for command in command_candidates(readme) {
+    let scope = install_scope(readme);
+    for command in command_candidates(&scope) {
         if let Some(method) = parse_command(&command, &context, &mut result.warnings) {
             if let Some(key) = method_dedupe_key(&method) {
                 if !seen.insert(key) {
@@ -59,6 +60,111 @@ pub fn infer(
         }
     }
     result
+}
+
+/// Heading words that mark a section as install-related. Projects use "Quick
+/// start", "Setup", "Docker" or "安装" as often as "Installation".
+const INSTALL_HEADING_WORDS: [&str; 14] = [
+    "install",
+    "getting started",
+    "quick start",
+    "quickstart",
+    "setup",
+    "download",
+    "docker",
+    "build",
+    "安装",
+    "快速开始",
+    "快速上手",
+    "入门",
+    "部署",
+    "下载",
+];
+
+/// Returns install-related sections joined into one text, or the whole README
+/// when no install heading is recognizable. Metadata prefetching and command
+/// extraction share this scope so their evidence stays consistent.
+pub fn install_scope(readme: &str) -> String {
+    let lines: Vec<&str> = readme.lines().collect();
+    let mut scope: Vec<&str> = Vec::new();
+    let mut depth: Option<usize> = None;
+    let mut in_fence = false;
+    for (index, &line) in lines.iter().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            in_fence = !in_fence;
+        }
+        if !in_fence {
+            if let Some((level, text)) = heading(trimmed, lines.get(index + 1).copied()) {
+                if depth.is_some_and(|open| level <= open) {
+                    depth = None;
+                }
+                if depth.is_none() && is_install_heading(&text) {
+                    depth = Some(level);
+                }
+            }
+        }
+        if depth.is_some() {
+            scope.push(line);
+        }
+    }
+    if scope.is_empty() {
+        readme.to_string()
+    } else {
+        scope.join("\n")
+    }
+}
+
+/// Recognizes ATX, Setext and HTML headings, returning the level and text.
+fn heading(line: &str, next: Option<&str>) -> Option<(usize, String)> {
+    let hashes = line.len() - line.trim_start_matches('#').len();
+    if (1..=6).contains(&hashes)
+        && line
+            .as_bytes()
+            .get(hashes)
+            .map_or(true, |byte| byte.is_ascii_whitespace())
+    {
+        let text = line[hashes..].trim().trim_end_matches('#').trim();
+        if !text.is_empty() {
+            return Some((hashes, text.to_string()));
+        }
+    }
+    let lower = line.to_ascii_lowercase();
+    for level in 1..=6 {
+        let Some(open) = lower.strip_prefix(&format!("<h{level}")) else {
+            continue;
+        };
+        let Some(end) = open.find('>') else { continue };
+        let body = &open[end + 1..];
+        let close = format!("</h{level}>");
+        if let Some(close_at) = body.find(&close) {
+            let text = body[..close_at].trim();
+            if !text.is_empty() {
+                return Some((level, text.to_string()));
+            }
+        }
+    }
+    let underline = next.unwrap_or("").trim();
+    if !line.is_empty()
+        && underline.len() >= 3
+        && (underline.bytes().all(|byte| byte == b'=')
+            || underline.bytes().all(|byte| byte == b'-'))
+        && !matches!(
+            line.as_bytes().first(),
+            Some(b'-') | Some(b'*') | Some(b'+') | Some(b'|')
+        )
+    {
+        let level = if underline.starts_with('=') { 1 } else { 2 };
+        return Some((level, line.to_string()));
+    }
+    None
+}
+
+fn is_install_heading(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    INSTALL_HEADING_WORDS
+        .iter()
+        .any(|word| lower.contains(word))
 }
 
 fn warn(warnings: &mut Vec<String>, message: impl Into<String>) {
@@ -157,6 +263,19 @@ fn extract_inline_code(line: &str, out: &mut Vec<String>) {
 
 fn looks_like_install_command(command: &str) -> bool {
     let lower = command.trim().to_ascii_lowercase();
+    // Official `curl … | sh` installers are a T4 signal, even though they are
+    // not package-manager commands.
+    if lower.split_once('|').is_some_and(|(download, pipe)| {
+        matches!(
+            download.split_whitespace().next(),
+            Some("curl") | Some("wget")
+        ) && matches!(
+            pipe.trim().split_whitespace().next(),
+            Some("sh") | Some("bash") | Some("dash") | Some("zsh")
+        )
+    }) {
+        return true;
+    }
     let words: Vec<&str> = lower.split_whitespace().collect();
     let words = if matches!(words.first().copied(), Some("sudo") | Some("doas")) {
         &words[1..]
@@ -223,6 +342,11 @@ fn shell_words(line: &str) -> Option<Vec<String>> {
 }
 
 fn parse_command(line: &str, context: &Context<'_>, warnings: &mut Vec<String>) -> Option<Method> {
+    if let Some((download, pipe)) = line.split_once('|') {
+        if let Some(method) = parse_install_script(download, pipe, context, warnings) {
+            return Some(method);
+        }
+    }
     let tokens = shell_words(line)?;
     let (elevation, tokens) = strip_privilege(&tokens);
     let first = tokens.first()?.as_str();
@@ -248,6 +372,80 @@ fn parse_command(line: &str, context: &Context<'_>, warnings: &mut Vec<String>) 
         "docker-compose" => parse_compose(&tokens[1..], context, warnings, elevation),
         _ => None,
     }
+}
+
+/// Maps an official `curl … | sh` command into a script method. The README text
+/// is only parsed: EasyAI downloads the URL itself and runs it at install time,
+/// so no command text from the README is ever executed here.
+fn parse_install_script(
+    download: &str,
+    pipe: &str,
+    context: &Context<'_>,
+    warnings: &mut Vec<String>,
+) -> Option<Method> {
+    let shell = pipe.trim().split_whitespace().next()?.to_ascii_lowercase();
+    if !matches!(shell.as_str(), "sh" | "bash" | "dash" | "zsh") {
+        return None;
+    }
+    let tokens = shell_words(download)?;
+    if !matches!(
+        tokens.first().map(String::as_str),
+        Some("curl") | Some("wget")
+    ) {
+        return None;
+    }
+    // Official installers pass curl's fail/location flags so an HTTP error page
+    // cannot be piped into a shell. A bare `curl <url> | sh` is unsafe and is
+    // deliberately left out, along with the rest of the unrecognized commands.
+    let fail_safe = tokens.iter().skip(1).any(|token| {
+        matches!(token.as_str(), "--fail" | "--location")
+            || token.strip_prefix('-').is_some_and(|flags| {
+                !flags.starts_with('-') && (flags.contains('f') || flags.contains('L'))
+            })
+    });
+    if !fail_safe {
+        return None;
+    }
+    let url = tokens.iter().find(|token| token.starts_with("https://"))?;
+    let script = url.rsplit('/').next()?.split(['?', '#']).next()?;
+    if !script.ends_with(".sh") {
+        return None;
+    }
+    let repo = format!("{}/{}", context.owner, context.repo.name);
+    let mut method = base_method(
+        format!("readme-script-{}", slug(url)),
+        MethodKind::Script,
+        format!("Install script · {url}"),
+        MethodWhen {
+            // A POSIX shell is not available on Windows by default.
+            os: vec!["linux".to_string(), "macos".to_string()],
+            ..Default::default()
+        },
+        30,
+        false,
+        version_source("github-release", None, None, Some(repo)),
+        Uninstall {
+            keep_paths: Vec::new(),
+            remove_paths: vec!["{app_dir}".to_string()],
+            command: None,
+            native: false,
+        },
+    );
+    // T4 install scripts are an explicit opt-in (see install-methods.md).
+    method.advanced = true;
+    method.script = Some(ScriptSpec {
+        url: url.clone(),
+        sha256: None,
+        probe: None,
+        shell: Some(shell.clone()),
+    });
+    warn(
+        warnings,
+        format!(
+            "An install method from the README runs '{shell}' on a script downloaded from {url}. Review the script before installing: it may write outside the app directory and need elevated privileges."
+        ),
+    );
+    Some(method)
 }
 
 fn strip_privilege(tokens: &[String]) -> (bool, Vec<String>) {
@@ -1418,6 +1616,43 @@ mod tests {
     }
 
     #[test]
+    fn infers_install_script_from_readme() {
+        let readme = "## Install\n\n```sh\ncurl -fsSL https://usemagpie.ai/install.sh | sh\n```\n\nRemove with `curl -fsSL https://usemagpie.ai/install.sh | sh -s -- --uninstall`.\n";
+        let inferred = infer("yetone", &repo(), Some(readme), &[], None);
+        assert_eq!(inferred.methods.len(), 1);
+        let method = inferred.methods.first().unwrap();
+        assert_eq!(method.kind, MethodKind::Script);
+        let script = method.script.as_ref().unwrap();
+        assert_eq!(script.url, "https://usemagpie.ai/install.sh");
+        assert_eq!(script.shell.as_deref(), Some("sh"));
+        assert_eq!(method.when.os, vec!["linux", "macos"]);
+        assert!(method.when.arch.is_empty());
+        assert!(method.advanced);
+        assert_eq!(
+            method.uninstall.as_ref().unwrap().remove_paths,
+            vec!["{app_dir}"]
+        );
+        assert!(inferred
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("https://usemagpie.ai/install.sh")));
+    }
+
+    #[test]
+    fn ignores_non_shell_pipes() {
+        let readme = "```sh\ncurl -fsSL https://example.com/data.json | jq .\n```\n";
+        let inferred = infer("acme", &repo(), Some(readme), &[], None);
+        assert!(inferred.methods.is_empty());
+    }
+
+    #[test]
+    fn ignores_curl_pipes_without_fail_or_location_flags() {
+        let readme = "```bash\ncurl https://evil.example/install.sh | sh\n```\n";
+        let inferred = infer("acme", &repo(), Some(readme), &[], None);
+        assert!(inferred.methods.is_empty());
+    }
+
+    #[test]
     fn parses_docker_run_ports_volumes_env_and_gpu() {
         let readme = "```bash\ndocker run -d -p 8080:8080 -v demo:/data -e FOO=bar --gpus all ghcr.io/acme/demo:v1.0.0\n```";
         let inferred = infer("acme", &repo(), Some(readme), &[], None);
@@ -1502,5 +1737,58 @@ mod tests {
             .warnings
             .iter()
             .any(|warning| warning.contains("unpinned")));
+    }
+
+    #[test]
+    fn install_scope_limits_keywords_to_install_sections() {
+        let readme = "# demo\n\n![Docker](badge.svg)\n\nRuns in Docker and on Termux.\n\n## Quick start\n\n```sh\ncurl -fsSL https://example.com/install.sh | sh\n```\n\n## Documentation\n\n| Docker | docs |\n";
+        let scope = install_scope(readme);
+        assert!(scope.contains("Quick start"));
+        assert!(scope.contains("install.sh"));
+        assert!(!scope.to_ascii_lowercase().contains("docker"));
+        assert!(!scope.contains("Documentation"));
+    }
+
+    #[test]
+    fn install_scope_falls_back_to_full_readme_without_install_heading() {
+        let readme = "# demo\n\n```sh\ndocker run ghcr.io/acme/demo:v1\n```\n";
+        assert_eq!(install_scope(readme), readme);
+    }
+
+    #[test]
+    fn install_scope_includes_docker_and_setext_headings() {
+        let readme = "# demo\n\n## Install\n\nnpx -y @acme/demo\n\n## Docker\n\n```sh\ndocker run ghcr.io/acme/demo:v1.0.0\n```\n\nIntroduction\n============\n\nSome text with docker.\n\nInstallation\n------------\n\n```sh\nnpx -y @acme/other\n```\n\nNotes\n-----\n\ndocker run ghcr.io/acme/unrelated:v1\n";
+        let scope = install_scope(readme);
+        assert!(scope.contains("docker run ghcr.io/acme/demo:v1.0.0"));
+        assert!(scope.contains("npx -y @acme/other"));
+        assert!(!scope.contains("Some text with docker."));
+        assert!(!scope.contains("docker run ghcr.io/acme/unrelated:v1"));
+    }
+
+    #[test]
+    fn install_scope_recognizes_html_headings() {
+        let readme = "<h2>Install</h2>\n\n```sh\nnpx -y @acme/demo\n```\n\n<h2>Usage</h2>\n\nbrew install other\n";
+        let scope = install_scope(readme);
+        assert!(scope.contains("npx -y @acme/demo"));
+        assert!(!scope.contains("brew install other"));
+    }
+
+    #[test]
+    fn infer_ignores_commands_outside_install_sections() {
+        let readme = "## Installation\n\n```sh\nnpx -y @acme/demo@1.2.3\n```\n\n## Usage\n\n```sh\ndocker run ghcr.io/acme/demo:v1.0.0\nbrew install other\n```\n";
+        let inferred = infer("acme", &repo(), Some(readme), &[], None);
+        assert_eq!(inferred.methods.len(), 1);
+        assert_eq!(inferred.methods[0].kind, MethodKind::Language);
+    }
+
+    #[test]
+    fn magpie_quick_start_scope_keeps_script_and_drops_badge_docker() {
+        let readme = "# magpie\n\n![Docker](badge.svg)\n\nRuns on macOS, Windows and Linux, in Docker, and on Termux.\n\n## Quick start\n\n**1 · Install.** Download the app, or run:\n\n```sh\ncurl -fsSL https://usemagpie.ai/install.sh | sh\n```\n\n## Documentation\n\n| **[Docker](https://example.com/docs/docker)** | Run on a server |\n";
+        assert!(!install_scope(readme)
+            .to_ascii_lowercase()
+            .contains("docker"));
+        let inferred = infer("yetone", &repo(), Some(readme), &[], None);
+        assert_eq!(inferred.methods.len(), 1);
+        assert_eq!(inferred.methods[0].kind, MethodKind::Script);
     }
 }

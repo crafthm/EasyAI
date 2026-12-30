@@ -17,6 +17,7 @@ import {
   removeApp,
   reportUiError,
   runUsageCheck,
+  saveStartCommand,
   uninstallApp,
   uninstallPreview,
   type AppDetail as AppDetailData,
@@ -65,6 +66,34 @@ function cliUsageId(item: { id: string | null; label: string }): string {
   return item.id ?? `cli-${slug(item.label)}`
 }
 
+/** Keeps argument boundaries when the user enters a command with quoted paths. */
+function splitCommand(value: string): string[] {
+  const parts: string[] = []
+  let current = ''
+  let quote: string | null = null
+  for (const char of value.trim()) {
+    if (quote) {
+      if (char === quote) quote = null
+      else current += char
+    } else if (char === '"' || char === "'") {
+      quote = char
+    } else if (/\s/.test(char)) {
+      if (current) parts.push(current)
+      current = ''
+    } else {
+      current += char
+    }
+  }
+  if (current) parts.push(current)
+  return parts
+}
+
+function formatCommand(command: string[] | null): string {
+  return (command ?? [])
+    .map((part) => (/\s/.test(part) ? `"${part}"` : part))
+    .join(' ')
+}
+
 type Props = {
   appId: string
   onClose: () => void
@@ -95,6 +124,8 @@ export function AppDetail({
   const [verifying, setVerifying] = useState(false)
   const [reanalyzing, setReanalyzing] = useState(false)
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
+  const [configuring, setConfiguring] = useState(false)
+  const [startCommandInput, setStartCommandInput] = useState('')
 
   useEffect(() => {
     let disposed = false
@@ -309,6 +340,28 @@ export function AppDetail({
     }
   }
 
+  function toggleConfiguration() {
+    setConfiguring((current) => !current)
+    setStartCommandInput(formatCommand(detail?.startCommand ?? null))
+    setError(null)
+  }
+
+  async function handleSaveStartCommand() {
+    const command = splitCommand(startCommandInput)
+    setBusy(true)
+    setError(null)
+    try {
+      await saveStartCommand(appId, command)
+      setDetail(await getAppDetail(appId))
+      setConfiguring(false)
+      onCatalogChanged()
+    } catch (err) {
+      setError(String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function handleRemoveApp() {
     if (!detail) return
     const confirmed = window.confirm(
@@ -488,8 +541,13 @@ export function AppDetail({
               <button
                 type="button"
                 className="popover-button"
-                disabled
-                title="Configuration is not available in this version."
+                disabled={busy || detail.state === 'not_installed'}
+                title={
+                  detail.state === 'not_installed'
+                    ? 'Install the app before configuring a start command.'
+                    : 'Configure the command Start runs'
+                }
+                onClick={toggleConfiguration}
               >
                 Configure
               </button>
@@ -529,6 +587,59 @@ export function AppDetail({
                 </button>
               )}
             </div>
+
+            {detail.state !== 'not_installed' &&
+              !detail.startable &&
+              detail.startReason && (
+                <p className="usage-note">{detail.startReason}</p>
+              )}
+
+            {configuring && (
+              <div className="plan-section">
+                <h3 className="detail-section-title">Start command</h3>
+                <label className="detail-row">
+                  <span>Command</span>
+                  <input
+                    className="popover-input"
+                    aria-label="Start command"
+                    placeholder="e.g. magpie serve --port 8080"
+                    value={startCommandInput}
+                    disabled={busy}
+                    onChange={(event) => setStartCommandInput(event.target.value)}
+                  />
+                </label>
+                <p className="usage-note">
+                  The command Start runs as a long-running process managed by
+                  EasyAI. Quote arguments containing spaces; leave empty to use
+                  the app&apos;s own start behavior.
+                </p>
+                {detail.methodKind === 'script' && (
+                  <p className="usage-note">
+                    This app was installed by a script and may already start
+                    itself through a desktop entry or system service. Prefer the
+                    app&apos;s own launcher in that case.
+                  </p>
+                )}
+                <div className="popover-actions">
+                  <button
+                    type="button"
+                    className="popover-button"
+                    disabled={busy}
+                    onClick={() => setConfiguring(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="popover-button popover-button--primary"
+                    disabled={busy}
+                    onClick={() => void handleSaveStartCommand()}
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         )}
 

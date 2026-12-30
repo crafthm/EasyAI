@@ -2059,6 +2059,10 @@ pub(crate) fn method_dedupe_key(method: &Method) -> Option<String> {
                     .map(|image| format!("container:image:{}", image.image))
             }
         }
+        MethodKind::Script => method
+            .script
+            .as_ref()
+            .map(|script| format!("script:{}", script.url)),
         _ => None,
     }
 }
@@ -2162,7 +2166,14 @@ fn candidate_recipe_for_repo(
             None
         }
     };
-    let lower_readme = readme.as_deref().unwrap_or("").to_ascii_lowercase();
+    // Scope keyword checks to install sections: badges, feature descriptions
+    // and documentation tables also mention docker/podman without shipping a
+    // single runnable container command.
+    let scope = readme
+        .as_deref()
+        .map(crate::readme_infer::install_scope)
+        .unwrap_or_default();
+    let lower_readme = scope.to_ascii_lowercase();
     let paths = if lower_readme.contains("docker") || lower_readme.contains("podman") {
         crate::github::repo_tree_paths(owner, &repo.name, &repo.default_branch)
     } else {
@@ -2209,11 +2220,13 @@ fn candidate_recipe_with_readme(
     let mut installer_only = false;
     if let Some(release) = release {
         for asset in &release.assets {
+            // Platform evidence is independent of whether we can install the
+            // asset: an extensionless binary still shows what the project ships.
+            let platforms = platforms_for_asset(&asset.name);
+            detected.extend(platforms.iter().cloned());
             let Some((rank, packaging)) = asset_rank(&asset.name) else {
                 continue;
             };
-            let platforms = platforms_for_asset(&asset.name);
-            detected.extend(platforms.iter().cloned());
             let installer_format = match packaging {
                 Packaging::Archive => None,
                 Packaging::Installer => installer_format(&asset.name),
@@ -3388,6 +3401,81 @@ mod tests {
         );
         assert!(analysis.installer_only);
         assert!(recipe.validate().is_ok());
+    }
+
+    #[test]
+    fn extensionless_binaries_still_report_their_platform() {
+        let repo = crate::github::RepoSummary {
+            name: "magpie".to_string(),
+            html_url: "https://github.com/yetone/magpie".to_string(),
+            description: None,
+            homepage: None,
+            logo: None,
+            default_branch: "main".to_string(),
+        };
+        let asset = |name: &str| crate::github::ReleaseAsset {
+            name: name.to_string(),
+            size: 0,
+        };
+        let release = crate::github::ReleaseInfo {
+            tag_name: "v0.1.7942".to_string(),
+            assets: vec![
+                asset("magpie-linux-amd64"),
+                asset("magpie-darwin-amd64.zip"),
+                asset("magpie-windows-amd64.exe"),
+            ],
+        };
+
+        let (recipe, _, analysis) =
+            super::candidate_recipe("yetone", &repo, Some(&release), None);
+        assert_eq!(
+            analysis.detected_platforms,
+            vec!["linux-x86_64", "macos-x86_64", "windows-x86_64"]
+        );
+        // Only the archive can be installed by the release executor.
+        assert_eq!(recipe.methods.len(), 1);
+        assert!(recipe.validate().is_ok());
+    }
+
+    #[test]
+    fn readme_install_script_supports_linux() {
+        let repo = crate::github::RepoSummary {
+            name: "magpie".to_string(),
+            html_url: "https://github.com/yetone/magpie".to_string(),
+            description: None,
+            homepage: None,
+            logo: None,
+            default_branch: "main".to_string(),
+        };
+        let release = crate::github::ReleaseInfo {
+            tag_name: "v0.1.7942".to_string(),
+            assets: vec![crate::github::ReleaseAsset {
+                name: "magpie-linux-amd64".to_string(),
+                size: 0,
+            }],
+        };
+        let readme = "```sh\ncurl -fsSL https://usemagpie.ai/install.sh | sh\n```\n";
+
+        let (recipe, _, analysis) = super::candidate_recipe_with_readme(
+            "yetone",
+            &repo,
+            Some(&release),
+            None,
+            Some(readme),
+            &[],
+            None,
+        );
+        assert!(recipe.supports_platform("linux", "x86_64"));
+        assert_eq!(recipe.methods.len(), 1);
+        assert_eq!(recipe.methods[0].kind, MethodKind::Script);
+        if let Err(error) = recipe.validate() {
+            panic!("recipe should validate: {error}");
+        }
+        let availability =
+            super::Availability::describe(&recipe, "linux-x86_64", &analysis).unwrap();
+        assert!(availability.supported);
+        assert!(!availability.unusable);
+        assert!(availability.hint.is_none());
     }
 
     #[test]

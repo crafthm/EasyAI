@@ -272,10 +272,21 @@ pub fn resolve(
             .then_with(|| left.0.id.cmp(&right.0.id))
     });
     let Some((method, score, rationale)) = candidates.first() else {
-        return Err(format!(
+        let mut message = format!(
             "No installation method is usable on this machine for '{}'.",
             recipe.id
-        ));
+        );
+        if !rejected.is_empty() {
+            message.push(' ');
+            message.push_str(
+                &rejected
+                    .iter()
+                    .map(|item| format!("{}: {}", item.method_id, item.reason))
+                    .collect::<Vec<_>>()
+                    .join("; "),
+            );
+        }
+        return Err(message);
     };
     for (other, other_score, _) in candidates.iter().skip(1) {
         rejected.push(Rejection {
@@ -878,6 +889,7 @@ mod tests {
         }]));
         let err = resolve(&recipe, &profile(), &Preferences::default(), &[]).unwrap_err();
         assert!(err.contains("No installation method"), "{err}");
+        assert!(err.contains("Advanced method is not enabled."), "{err}");
         let plan = resolve(
             &recipe,
             &profile(),
