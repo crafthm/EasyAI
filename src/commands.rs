@@ -960,9 +960,12 @@ pub async fn reinfer_usage(
 ) -> Result<(), String> {
     authorize("reinfer_usage", origin, confirmed)?;
     let app_data = state.app_data_dir.clone();
-    tauri::async_runtime::spawn_blocking(move || reinfer_usage_blocking(&app_data, &app_id))
-        .await
-        .map_err(|err| format!("Failed to re-analyze usage: {err}"))?
+    let db_path = state.db_path.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        reinfer_usage_blocking(&db_path, &app_data, &app_id)
+    })
+    .await
+    .map_err(|err| format!("Failed to re-analyze usage: {err}"))?
 }
 
 #[tauri::command]
@@ -1002,13 +1005,18 @@ pub async fn get_update_status(
         .map_err(|err| format!("Failed to load the update status: {err}"))?
 }
 
-fn reinfer_usage_blocking(app_data: &Path, app_id: &str) -> Result<(), String> {
+fn reinfer_usage_blocking(db_path: &Path, app_data: &Path, app_id: &str) -> Result<(), String> {
     let entry = catalog::find(app_data, app_id)?;
     let source = entry
         .source
         .as_ref()
         .ok_or_else(|| "Only imported recipes can be re-analyzed.".to_string())?;
     let mut recipe = entry.recipe.clone();
+    // The user's Re-analyze click authorizes running the installed command's
+    // --help. Static archive inference stays the preferred source.
+    let detected_cli = installed_context(db_path, app_data, app_id)
+        .map(|(installed, method, record)| usage::detect_cli_usage(&installed, &method, &record))
+        .unwrap_or_default();
     let (owner, repo_name) = infer_repo_parts(&recipe, &source.url).ok_or_else(|| {
         "Could not determine the GitHub repository for this recipe.".to_string()
     })?;
@@ -1024,9 +1032,11 @@ fn reinfer_usage_blocking(app_data: &Path, app_id: &str) -> Result<(), String> {
         &platform,
         None,
     );
-    if inference.category.is_none() && inference.launch.is_none() && inference.cli.is_empty() {
+    let archive_has_usage =
+        inference.category.is_some() || inference.launch.is_some() || !inference.cli.is_empty();
+    if !archive_has_usage && detected_cli.is_empty() {
         return Err(if inference.warnings.is_empty() {
-            "No usage could be inferred from the release archive.".to_string()
+            "No usage could be inferred from the release archive or the installed command's --help output.".to_string()
         } else {
             inference.warnings.join(" ")
         });
@@ -1043,10 +1053,20 @@ fn reinfer_usage_blocking(app_data: &Path, app_id: &str) -> Result<(), String> {
     }
     if !inference.cli.is_empty() {
         usage.cli = inference.cli;
+    } else if !detected_cli.is_empty() {
+        usage.cli = detected_cli;
     }
     usage.inferred = true;
-    usage.source = Some(inference.source);
-    usage.confidence = Some(inference.confidence);
+    usage.source = Some(if archive_has_usage {
+        inference.source.clone()
+    } else {
+        "installed-help".to_string()
+    });
+    usage.confidence = Some(if archive_has_usage {
+        inference.confidence.clone()
+    } else {
+        "medium".to_string()
+    });
     catalog::update_imported_recipe(app_data, &recipe)?;
     Ok(())
 }
@@ -1063,7 +1083,7 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
-        let err = reinfer_usage_blocking(&directory, "ollama").unwrap_err();
+        let err = reinfer_usage_blocking(&directory, &directory, "ollama").unwrap_err();
         assert!(err.contains("Only imported"), "{err}");
         std::fs::remove_dir_all(&directory).unwrap();
     }

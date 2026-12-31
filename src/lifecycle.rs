@@ -74,9 +74,9 @@ pub fn start_status(
     recipe: &Recipe,
     record: Option<&InstalledApp>,
 ) -> (bool, Option<String>) {
-    let reason = "No verified long-running start command. Detect one from the installed executable or enter one in the Start command field.";
+    let reason = "No verified long-running start command. This may be a command-line tool; Re-analyze to detect its usage and see the commands in Use.";
     let Some(record) = record else {
-        return (false, Some("Install the app before configuring a start command.".to_string()));
+        return (false, Some("Install the app before inspecting its usage.".to_string()));
     };
     let Some(method) = method_for(recipe, record) else {
         return (false, Some("No install method is available for this app.".to_string()));

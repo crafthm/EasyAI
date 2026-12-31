@@ -111,7 +111,7 @@ fn help_foreground_flag(help: &str) -> Option<&'static str> {
 }
 
 /// Probes `<binary> --help` in its own process group with a hard timeout.
-fn capture_help(binary: &Path, args: &[String]) -> Option<String> {
+pub(crate) fn capture_help(binary: &Path, args: &[String]) -> Option<String> {
     let mut cmd = Command::new(binary);
     cmd.args(args)
         .arg("--help")

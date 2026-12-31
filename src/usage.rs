@@ -8,7 +8,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::catalog::{Method, Recipe, Usage, UsageItem};
+use crate::catalog::{CliUsage, Method, Recipe, Usage, UsageItem};
 use crate::db::{self, InstalledApp, UsageCheckRecord};
 use crate::methods;
 use crate::probe;
@@ -438,6 +438,170 @@ fn probe_cli(
     }
 }
 
+/// User-triggered detection of copyable CLI usage from an installed command's
+/// own `--help` output. Never run automatically: `reinfer_usage` calls this
+/// only after the user asks for a re-analysis.
+pub fn detect_cli_usage(recipe: &Recipe, method: &Method, record: &InstalledApp) -> Vec<CliUsage> {
+    let Some((binary, name)) = installed_cli_binary(recipe, method, record) else {
+        return Vec::new();
+    };
+    let Some(help) = crate::start_detect::capture_help(&binary, &[]) else {
+        return Vec::new();
+    };
+    parse_cli_usage(&help, &name)
+}
+
+fn installed_cli_binary(
+    recipe: &Recipe,
+    method: &Method,
+    record: &InstalledApp,
+) -> Option<(PathBuf, String)> {
+    let declared = method
+        .launch_command()
+        .or_else(|| method.start_command())
+        .and_then(|argv| argv.first().cloned())
+        .or_else(|| method.package_executable().cloned());
+    if let Some(first) = declared {
+        let path = PathBuf::from(first.replace("{install_dir}", &record.install_dir));
+        if path.is_file() {
+            let name = path.file_name()?.to_string_lossy().to_string();
+            if is_program_word(&name) {
+                return Some((path, name));
+            }
+        }
+    }
+    let name = recipe.name.trim().to_string();
+    if !is_program_word(&name) {
+        return None;
+    }
+    probe::find_in_path(&name).map(|path| (path, name))
+}
+
+fn is_program_word(word: &str) -> bool {
+    !word.is_empty()
+        && word.len() <= 32
+        && word.chars().next().is_some_and(|ch| ch.is_ascii_alphabetic())
+        && word
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+}
+
+fn push_cli(items: &mut Vec<CliUsage>, label: &str, command: String) {
+    let item = CliUsage {
+        id: None,
+        label: label.to_string(),
+        command,
+    };
+    if item.command.is_empty()
+        || items.iter().any(|existing| {
+            existing.command == item.command || existing.resolved_id() == item.resolved_id()
+        })
+    {
+        return;
+    }
+    items.push(item);
+}
+
+/// Extracts the usage line and the `Commands:` section of a help text into
+/// copyable entries. Deliberately generic: no application-specific vocabulary.
+fn parse_cli_usage(help: &str, name: &str) -> Vec<CliUsage> {
+    const MAX_ITEMS: usize = 8;
+    let mut usage_line: Option<String> = None;
+    let mut commands: Vec<CliUsage> = Vec::new();
+    let mut table_commands: Vec<CliUsage> = Vec::new();
+    let mut in_commands = false;
+
+    for line in help.lines().take(400) {
+        let trimmed = line.trim();
+        let lower = trimmed.to_ascii_lowercase();
+        if let Some((_, rest)) = trimmed.split_once(':') {
+            if lower.starts_with("usage:") && usage_line.is_none() {
+                let value = rest.trim().trim_matches('`').trim();
+                if value.starts_with(name) {
+                    usage_line = Some(value.to_string());
+                }
+                in_commands = false;
+                continue;
+            }
+        }
+        if lower.starts_with("commands:")
+            || lower.starts_with("available commands:")
+            || lower.starts_with("subcommands:")
+        {
+            in_commands = true;
+            continue;
+        }
+        if trimmed.is_empty() {
+            continue;
+        }
+        if in_commands {
+            let indented = line.starts_with(' ') || line.starts_with('\t');
+            if !indented {
+                in_commands = false;
+                continue;
+            }
+            let word = trimmed
+                .split_whitespace()
+                .next()
+                .unwrap_or("")
+                .trim_matches(|ch: char| !ch.is_ascii_alphanumeric() && ch != '-' && ch != '_');
+            if is_program_word(word) {
+                push_cli(&mut commands, word, format!("{name} {word}"));
+                if commands.len() >= MAX_ITEMS {
+                    break;
+                }
+            }
+        } else if line.starts_with(' ') || line.starts_with('\t') {
+            // Hand-written help often uses an indented, column-aligned table
+            // instead of a `Commands:` section.
+            if let Some(command) = table_command(trimmed, name) {
+                let label = command.strip_prefix(name).unwrap_or("").trim();
+                let label = if label.is_empty() {
+                    "Run".to_string()
+                } else {
+                    label.to_string()
+                };
+                push_cli(&mut table_commands, &label, command);
+            }
+        }
+    }
+
+    let mut items = Vec::new();
+    if let Some(line) = usage_line {
+        push_cli(&mut items, "Usage", line);
+    }
+    for command in commands.iter().chain(table_commands.iter()) {
+        // Reserve the last slot for the `--help` fallback below.
+        if items.len() >= MAX_ITEMS - 1 {
+            break;
+        }
+        push_cli(&mut items, &command.label, command.command.clone());
+    }
+    push_cli(&mut items, "Command help", format!("{name} --help"));
+    items
+}
+
+/// Reads one line of an indented command table (`  tool sub   description`).
+/// Only plain, directly runnable arguments are kept: placeholders such as
+/// `<file>` or `[--flag]` would not be copyable usage and must never reach the
+/// verification step, which executes the command's `--help`.
+fn table_command(line: &str, name: &str) -> Option<String> {
+    let command = line.split("  ").next()?.trim();
+    let tokens: Vec<&str> = command.split_whitespace().collect();
+    if tokens.first().copied() != Some(name)
+        || tokens.len() > 6
+        || command.len() > 96
+        || !tokens.iter().all(|token| {
+            token
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.'))
+        })
+    {
+        return None;
+    }
+    Some(command.to_string())
+}
+
 pub fn discover(
     app_data: &Path,
     recipe: &Recipe,
@@ -591,7 +755,9 @@ mod tests {
     use std::net::TcpListener;
     use std::thread;
 
-    use super::{classify, extract_title, parse_listening_ports, probe_cli, static_error};
+    use super::{
+        classify, extract_title, parse_cli_usage, parse_listening_ports, probe_cli, static_error,
+    };
     use crate::catalog::UsageItem;
     use crate::db::UsageCheckRecord;
 
@@ -611,6 +777,66 @@ mod tests {
         assert!(static_error(&item("demo; rm -rf /", "cli", false)).is_some());
         assert!(static_error(&item("demo --help", "cli", false)).is_none());
         assert!(static_error(&item("http://127.0.0.1:1", "api", true)).is_none());
+    }
+
+    #[test]
+    fn detects_cli_usage_from_help_output() {
+        let help = "\
+magpie 1.2.0
+
+Usage: magpie [OPTIONS] <COMMAND>
+
+Commands:
+  serve  Start the server
+  init   Create a config file
+  help   Print this message
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+";
+        let items = parse_cli_usage(help, "magpie");
+        assert_eq!(
+            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            vec![
+                "magpie [OPTIONS] <COMMAND>",
+                "magpie serve",
+                "magpie init",
+                "magpie help",
+                "magpie --help",
+            ]
+        );
+        assert_eq!(items[0].label, "Usage");
+        assert_eq!(items[0].resolved_id(), "cli-usage");
+        assert_eq!(items.last().unwrap().resolved_id(), "cli-command-help");
+    }
+
+    #[test]
+    fn detects_cli_usage_without_a_commands_section() {
+        let items = parse_cli_usage("Usage: magpie --port 8080\n\nOptions:\n  --port\n", "magpie");
+        assert_eq!(
+            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            vec!["magpie --port 8080", "magpie --help"]
+        );
+    }
+
+    #[test]
+    fn ignores_unrelated_usage_lines_and_option_names() {
+        let help = "\
+Usage: othertool [OPTIONS]
+
+Commands:
+  run  Do a thing
+
+Options:
+  --verbose  Be verbose
+  extra      Not a command
+";
+        let items = parse_cli_usage(help, "magpie");
+        assert_eq!(
+            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            vec!["magpie run", "magpie --help"]
+        );
     }
 
     #[test]
@@ -720,6 +946,270 @@ mod tests {
         assert_eq!(status, "failed");
 
         fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn detects_cli_usage_from_an_installed_command() {
+        let directory = std::env::temp_dir().join(format!(
+            "easyai-usage-detect-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        let script = directory.join("magpie");
+        std::fs::write(
+            &script,
+            "#!/bin/sh\ncat <<'EOF'\nUsage: magpie [OPTIONS] <COMMAND>\n\nCommands:\n  serve  Start the server\n\nOptions:\n  -h, --help\nEOF\n",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut permissions = std::fs::metadata(&script).unwrap().permissions();
+            permissions.set_mode(0o755);
+            std::fs::set_permissions(&script, permissions).unwrap();
+        }
+        let recipe: crate::catalog::Recipe =
+            serde_json::from_value(serde_json::json!({ "id": "yetone-magpie", "name": "magpie" }))
+                .unwrap();
+        let method: crate::catalog::Method = serde_json::from_value(serde_json::json!({
+            "id": "script-install",
+            "kind": "script",
+            "launch": ["{install_dir}/magpie"]
+        }))
+        .unwrap();
+        let record = crate::db::InstalledApp {
+            app_id: "yetone-magpie".to_string(),
+            version: "1.0".to_string(),
+            install_dir: directory.to_string_lossy().to_string(),
+            method: "script-install".to_string(),
+            state: "stopped".to_string(),
+            managed: false,
+            method_id: None,
+            method_kind: None,
+            provenance_json: None,
+            bom_path: None,
+        };
+        let items = super::detect_cli_usage(&recipe, &method, &record);
+        assert_eq!(
+            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            vec!["magpie [OPTIONS] <COMMAND>", "magpie serve", "magpie --help"]
+        );
+        std::fs::remove_dir_all(&directory).unwrap();
+    }
+
+    /// Creates an executable stand-in CLI that prints `help` for `--help`,
+    /// plus the install record pointing at its directory.
+    fn cli_fixture(
+        tag: &str,
+        binary: &str,
+        help: &str,
+    ) -> (std::path::PathBuf, crate::db::InstalledApp) {
+        let directory = std::env::temp_dir().join(format!(
+            "easyai-usage-detect-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&directory);
+        fs::create_dir_all(&directory).unwrap();
+        let script = directory.join(binary);
+        fs::write(&script, format!("#!/bin/sh\ncat <<'EOF'\n{help}\nEOF\n")).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut permissions = fs::metadata(&script).unwrap().permissions();
+            permissions.set_mode(0o755);
+            fs::set_permissions(&script, permissions).unwrap();
+        }
+        let record = crate::db::InstalledApp {
+            app_id: "yetone-magpie".to_string(),
+            version: "1.0".to_string(),
+            install_dir: directory.to_string_lossy().to_string(),
+            method: "script-install".to_string(),
+            state: "stopped".to_string(),
+            managed: false,
+            method_id: None,
+            method_kind: None,
+            provenance_json: None,
+            bom_path: None,
+        };
+        (directory, record)
+    }
+
+    fn cli_recipe(name: &str) -> crate::catalog::Recipe {
+        serde_json::from_value(serde_json::json!({ "id": "yetone-magpie", "name": name })).unwrap()
+    }
+
+    fn cli_method(value: serde_json::Value) -> crate::catalog::Method {
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn detect_cli_usage_returns_empty_when_the_recipe_name_is_not_a_command() {
+        let (directory, record) = cli_fixture("no-name", "magpie", "Usage: magpie [OPTIONS]");
+        let recipe = cli_recipe("Magpie Desktop");
+        let method = cli_method(serde_json::json!({
+            "id": "script-install",
+            "kind": "script"
+        }));
+        assert!(super::detect_cli_usage(&recipe, &method, &record).is_empty());
+        fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn detect_cli_usage_returns_empty_for_a_missing_declared_binary() {
+        let (directory, record) =
+            cli_fixture("missing-declared", "magpie", "Usage: magpie [OPTIONS]");
+        let recipe = cli_recipe("definitely-no-easyai-cli");
+        let method = cli_method(serde_json::json!({
+            "id": "script-install",
+            "kind": "script",
+            "launch": ["{install_dir}/missing"]
+        }));
+        assert!(super::detect_cli_usage(&recipe, &method, &record).is_empty());
+        fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn detect_cli_usage_rejects_a_non_program_binary_name() {
+        let help = "Usage: 1tool [OPTIONS]\n\nCommands:\n  serve  Start\n";
+        let (directory, record) = cli_fixture("bad-name", "1tool", help);
+        let recipe = cli_recipe("definitely-no-easyai-cli");
+        let method = cli_method(serde_json::json!({
+            "id": "script-install",
+            "kind": "script",
+            "launch": ["{install_dir}/1tool"]
+        }));
+        assert!(super::detect_cli_usage(&recipe, &method, &record).is_empty());
+        fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn detect_cli_usage_uses_the_package_executable_without_a_launch_command() {
+        let help = "Usage: magpie <COMMAND>\n\nCommands:\n  serve  Start the server\n";
+        let (directory, record) = cli_fixture("package", "magpie", help);
+        let recipe = cli_recipe("definitely-no-easyai-cli");
+        let method = cli_method(serde_json::json!({
+            "id": "brew",
+            "kind": "package-manager",
+            "package": {
+                "manager": "brew",
+                "package": "magpie",
+                "executable": "{install_dir}/magpie"
+            }
+        }));
+        let items = super::detect_cli_usage(&recipe, &method, &record);
+        assert_eq!(
+            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            vec!["magpie <COMMAND>", "magpie serve", "magpie --help"]
+        );
+        fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn detect_cli_usage_falls_back_to_command_help_for_unstructured_output() {
+        let (directory, record) =
+            cli_fixture("unstructured", "magpie", "magpie 1.0\nsome free-form text");
+        let recipe = cli_recipe("magpie");
+        let method = cli_method(serde_json::json!({
+            "id": "script-install",
+            "kind": "script",
+            "launch": ["{install_dir}/magpie"]
+        }));
+        let items = super::detect_cli_usage(&recipe, &method, &record);
+        assert_eq!(
+            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            vec!["magpie --help"]
+        );
+        assert_eq!(items[0].label, "Command help");
+        fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn parses_an_aligned_help_table_but_skips_placeholders() {
+        let help = "\
+magpie — one place to pick every agent's model
+
+  magpie                          open the app
+  magpie tray                     start in the menu bar only
+  magpie panel                    open the quick panel
+  magpie autostart [on|off]       open magpie when you log in
+  magpie web [--addr host:port]   the app in a browser
+                                  more description text
+  magpie ls                       list detected agents
+  magpie <agent> <model>          set an agent's model
+  magpie save <name>; echo bad    snapshot settings
+";
+        let items = parse_cli_usage(help, "magpie");
+        assert_eq!(
+            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            vec![
+                "magpie",
+                "magpie tray",
+                "magpie panel",
+                "magpie ls",
+                "magpie --help"
+            ]
+        );
+        assert_eq!(items[0].label, "Run");
+        assert_eq!(items[0].resolved_id(), "cli-run");
+        assert_eq!(items.last().unwrap().label, "Command help");
+    }
+
+    #[test]
+    fn detect_cli_usage_reads_an_installed_commands_table() {
+        let help = "\
+Usage-free hand-written help
+
+  magpie           open the app
+  magpie tray      start in the menu bar only
+  magpie web       the app in a browser
+  magpie licenses  third-party notices
+";
+        let (directory, record) = cli_fixture("table", "magpie", help);
+        let recipe = cli_recipe("magpie");
+        let method = cli_method(serde_json::json!({
+            "id": "script-install",
+            "kind": "script",
+            "launch": ["{install_dir}/magpie"]
+        }));
+        let items = super::detect_cli_usage(&recipe, &method, &record);
+        assert_eq!(
+            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            vec![
+                "magpie",
+                "magpie tray",
+                "magpie web",
+                "magpie licenses",
+                "magpie --help"
+            ]
+        );
+        fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn detected_cli_usage_is_deduplicated_and_capped() {
+        let help = "\
+Usage: magpie [OPTIONS]
+
+Commands:
+  serve  Start the server
+  serve  Duplicate
+  init
+  login
+  logout
+  status
+  config
+  update
+  uninstall
+  doctor
+";
+        let items = parse_cli_usage(help, "magpie");
+        assert_eq!(items.len(), 8);
+        assert_eq!(items.last().unwrap().command, "magpie --help");
+        let mut seen = HashSet::new();
+        for item in &items {
+            assert!(seen.insert(item.command.clone()), "duplicate {}", item.command);
+        }
     }
 
     #[test]

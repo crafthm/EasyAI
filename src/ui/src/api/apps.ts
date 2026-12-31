@@ -27,7 +27,7 @@ export type AppSummary = {
   methodKind: string | null
   /** Whether a verified long-running start command is available. */
   startable: boolean
-  /** Why Start is unavailable, shown next to the start-command editor. */
+  /** Why Start is unavailable, shown on the detail page. */
   startReason: string | null
   /** Newest published version when it is newer than the installed one. */
   updateAvailable: string | null
@@ -408,18 +408,6 @@ export function importRecipe(
 export function removeApp(appId: string): Promise<void> {
   return invoke('remove_app', {
     appId,
-    origin: 'ui',
-    confirmed: true,
-  })
-}
-
-export function saveStartCommand(
-  appId: string,
-  command: string[],
-): Promise<void> {
-  return invoke('save_start_command', {
-    appId,
-    command,
     origin: 'ui',
     confirmed: true,
   })

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AppDetail } from './AppDetail'
-import { getAppDetail, saveStartCommand } from '../api/apps'
-import type { AppDetail as AppDetailData } from '../api/apps'
+import { getAppDetail, reinferUsage } from '../api/apps'
+import type { AppDetail as AppDetailData, Usage } from '../api/apps'
 
 vi.mock('../api/apps', () => ({
   discoverUsage: vi.fn(async () => []),
@@ -21,13 +21,29 @@ vi.mock('../api/apps', () => ({
   removeApp: vi.fn(async () => {}),
   reportUiError: vi.fn(),
   runUsageCheck: vi.fn(async () => null),
-  saveStartCommand: vi.fn(async () => {}),
   uninstallApp: vi.fn(async () => {}),
   uninstallPreview: vi.fn(async () => ({})),
 }))
 
 const startReason =
-  'No verified long-running start command. Detect one from the installed executable or enter one in the Start command field.'
+  'No verified long-running start command. This may be a command-line tool; Re-analyze to detect its usage and see the commands in Use.'
+
+const usage: Usage = {
+  ui_url: null,
+  website: null,
+  api: null,
+  docs_url: null,
+  cli: [
+    { id: 'cli-usage', label: 'Usage', command: 'magpie [OPTIONS] <COMMAND>' },
+    { id: 'cli-serve', label: 'serve', command: 'magpie serve' },
+    { id: 'cli-command-help', label: 'Command help', command: 'magpie --help' },
+  ],
+  launch: null,
+  inferred: true,
+  source: 'installed-help',
+  confidence: 'medium',
+  notes: null,
+}
 
 const detail: AppDetailData = {
   id: 'yetone-magpie',
@@ -81,86 +97,55 @@ beforeEach(() => {
 
 afterEach(cleanup)
 
-describe('unstartable apps', () => {
-  it('shows the reason and offers a working start-command editor', async () => {
+describe('CLI usage guidance', () => {
+  it('shows the start reason and a Re-analyze action instead of a start-command editor', async () => {
     renderDetail()
 
     expect(await screen.findByText(startReason)).toBeTruthy()
     expect(disabled('Start')).toBe(true)
-    expect(disabled('Configure')).toBe(false)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Configure' }))
-    expect(screen.getByRole('textbox', { name: 'Start command' })).toBeTruthy()
-    // The script was installed by a script; do not imply EasyAI must launch it.
-    expect(screen.getByText(/Prefer the app's own launcher/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Configure' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Start command' })).toBeNull()
+    expect(screen.getByText(/No usage detected yet/)).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Re-analyze' }).getAttribute('title'),
+    ).toContain('--help')
   })
 
-  it('saves a manually entered command and enables Start', async () => {
-    const configured: AppDetailData = {
-      ...detail,
-      startable: true,
-      startReason: null,
-      startCommand: ['/opt/my app/magpie', 'serve', '--port', '8080'],
-    }
+  it('fills the USE section with detected commands after Re-analyze', async () => {
     vi.mocked(getAppDetail)
       .mockResolvedValueOnce(detail)
-      .mockResolvedValueOnce(configured)
-    const onCatalogChanged = renderDetail()
-
-    await screen.findByText(startReason)
-    fireEvent.click(screen.getByRole('button', { name: 'Configure' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Start command' }), {
-      target: { value: '"/opt/my app/magpie" serve --port 8080' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-
-    await waitFor(() =>
-      expect(saveStartCommand).toHaveBeenCalledWith(detail.id, [
-        '/opt/my app/magpie',
-        'serve',
-        '--port',
-        '8080',
-      ]),
-    )
-    await waitFor(() => expect(onCatalogChanged).toHaveBeenCalled())
-    expect(disabled('Start')).toBe(false)
-    expect(screen.queryByText(startReason)).toBeNull()
-    expect(screen.queryByRole('textbox', { name: 'Start command' })).toBeNull()
-  })
-
-  it('prefills a saved command and lets an empty value clear the override', async () => {
-    vi.mocked(getAppDetail).mockResolvedValue({
-      ...detail,
-      startable: true,
-      startReason: null,
-      startCommand: ['/opt/my app/magpie', 'serve'],
-    })
+      .mockResolvedValueOnce({ ...detail, usage })
     renderDetail()
 
-    await screen.findByRole('button', { name: 'Start' })
-    fireEvent.click(screen.getByRole('button', { name: 'Configure' }))
-    const input = screen.getByRole('textbox', {
-      name: 'Start command',
-    }) as HTMLInputElement
-    expect(input.value).toBe('"/opt/my app/magpie" serve')
+    await screen.findByText(/No usage detected yet/)
+    fireEvent.click(screen.getByRole('button', { name: 'Re-analyze' }))
 
-    fireEvent.change(input, { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(saveStartCommand).toHaveBeenCalledWith(detail.id, []),
-    )
+    await waitFor(() => expect(reinferUsage).toHaveBeenCalledWith(detail.id))
+    expect(await screen.findByText('magpie --help')).toBeTruthy()
+    expect(screen.getByText('magpie [OPTIONS] <COMMAND>')).toBeTruthy()
+    expect(screen.getByText('Command help')).toBeTruthy()
+    expect(screen.getByText('Inferred')).toBeTruthy()
+    expect(screen.queryByText(/No usage detected yet/)).toBeNull()
   })
 
-  it('keeps Configure disabled until the app is installed', async () => {
+  it('renders copyable CLI rows from the catalog', async () => {
+    vi.mocked(getAppDetail).mockResolvedValue({ ...detail, usage })
+    renderDetail()
+
+    expect(await screen.findByText('magpie serve')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(3)
+  })
+
+  it('keeps USE hidden until the app is installed', async () => {
     vi.mocked(getAppDetail).mockResolvedValue({
       ...detail,
       state: 'not_installed',
-      startReason: 'Install the app before configuring a start command.',
+      startReason: 'Install the app before inspecting its usage.',
     })
     renderDetail()
 
     await screen.findByRole('button', { name: 'Install' })
-    expect(disabled('Configure')).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Re-analyze' })).toBeNull()
     expect(screen.queryByText(startReason)).toBeNull()
   })
 })

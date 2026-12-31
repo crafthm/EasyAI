@@ -17,7 +17,6 @@ import {
   removeApp,
   reportUiError,
   runUsageCheck,
-  saveStartCommand,
   uninstallApp,
   uninstallPreview,
   type AppDetail as AppDetailData,
@@ -66,34 +65,6 @@ function cliUsageId(item: { id: string | null; label: string }): string {
   return item.id ?? `cli-${slug(item.label)}`
 }
 
-/** Keeps argument boundaries when the user enters a command with quoted paths. */
-function splitCommand(value: string): string[] {
-  const parts: string[] = []
-  let current = ''
-  let quote: string | null = null
-  for (const char of value.trim()) {
-    if (quote) {
-      if (char === quote) quote = null
-      else current += char
-    } else if (char === '"' || char === "'") {
-      quote = char
-    } else if (/\s/.test(char)) {
-      if (current) parts.push(current)
-      current = ''
-    } else {
-      current += char
-    }
-  }
-  if (current) parts.push(current)
-  return parts
-}
-
-function formatCommand(command: string[] | null): string {
-  return (command ?? [])
-    .map((part) => (/\s/.test(part) ? `"${part}"` : part))
-    .join(' ')
-}
-
 type Props = {
   appId: string
   onClose: () => void
@@ -124,8 +95,6 @@ export function AppDetail({
   const [verifying, setVerifying] = useState(false)
   const [reanalyzing, setReanalyzing] = useState(false)
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
-  const [configuring, setConfiguring] = useState(false)
-  const [startCommandInput, setStartCommandInput] = useState('')
 
   useEffect(() => {
     let disposed = false
@@ -340,28 +309,6 @@ export function AppDetail({
     }
   }
 
-  function toggleConfiguration() {
-    setConfiguring((current) => !current)
-    setStartCommandInput(formatCommand(detail?.startCommand ?? null))
-    setError(null)
-  }
-
-  async function handleSaveStartCommand() {
-    const command = splitCommand(startCommandInput)
-    setBusy(true)
-    setError(null)
-    try {
-      await saveStartCommand(appId, command)
-      setDetail(await getAppDetail(appId))
-      setConfiguring(false)
-      onCatalogChanged()
-    } catch (err) {
-      setError(String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function handleRemoveApp() {
     if (!detail) return
     const confirmed = window.confirm(
@@ -423,6 +370,7 @@ export function AppDetail({
         ? liveLog || log || ''
         : log ?? ''
   const usage = detail?.usage ?? null
+  const canReanalyze = !!detail?.sourceUrl && !detail?.appimage
   const action = detail ? primaryAction(detail) : null
   const usageStates = new Map(
     usageReport?.items.map((item) => [item.id, item.state]) ?? [],
@@ -538,19 +486,6 @@ export function AppDetail({
                   {action.label}
                 </button>
               )}
-              <button
-                type="button"
-                className="popover-button"
-                disabled={busy || detail.state === 'not_installed'}
-                title={
-                  detail.state === 'not_installed'
-                    ? 'Install the app before configuring a start command.'
-                    : 'Configure the command Start runs'
-                }
-                onClick={toggleConfiguration}
-              >
-                Configure
-              </button>
               {detail.state !== 'not_installed' && (
                 <button
                   type="button"
@@ -594,61 +529,15 @@ export function AppDetail({
                 <p className="usage-note">{detail.startReason}</p>
               )}
 
-            {configuring && (
-              <div className="plan-section">
-                <h3 className="detail-section-title">Start command</h3>
-                <label className="detail-row">
-                  <span>Command</span>
-                  <input
-                    className="popover-input"
-                    aria-label="Start command"
-                    placeholder="e.g. magpie serve --port 8080"
-                    value={startCommandInput}
-                    disabled={busy}
-                    onChange={(event) => setStartCommandInput(event.target.value)}
-                  />
-                </label>
-                <p className="usage-note">
-                  The command Start runs as a long-running process managed by
-                  EasyAI. Quote arguments containing spaces; leave empty to use
-                  the app&apos;s own start behavior.
-                </p>
-                {detail.methodKind === 'script' && (
-                  <p className="usage-note">
-                    This app was installed by a script and may already start
-                    itself through a desktop entry or system service. Prefer the
-                    app&apos;s own launcher in that case.
-                  </p>
-                )}
-                <div className="popover-actions">
-                  <button
-                    type="button"
-                    className="popover-button"
-                    disabled={busy}
-                    onClick={() => setConfiguring(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="popover-button popover-button--primary"
-                    disabled={busy}
-                    onClick={() => void handleSaveStartCommand()}
-                  >
-                    Save
-                  </button>
-                </div>
-              </div>
-            )}
           </>
         )}
 
-        {detail && detail.state !== 'not_installed' && usage && (
+        {detail && detail.state !== 'not_installed' && (usage || canReanalyze) && (
           <div className="usage-section">
             <div className="usage-heading">
               <h3 className="detail-section-title">
                 Use{' '}
-                {usage.inferred && (
+                {usage?.inferred && (
                   <span className="usage-badge usage-badge--inferred">
                     Inferred
                   </span>
@@ -661,11 +550,12 @@ export function AppDetail({
                     {new Date(Number(usageReport.checkedAt) * 1000).toLocaleString()}
                   </span>
                 )}
-                {detail.sourceUrl && !detail.appimage && (
+                {canReanalyze && (
                   <button
                     type="button"
                     className="popover-button usage-action"
                     disabled={reanalyzing}
+                    title="Re-analyze usage from the release archive and the installed command's --help output"
                     onClick={() => void handleReinferUsage()}
                   >
                     {reanalyzing ? 'Analyzing…' : 'Re-analyze'}
@@ -683,7 +573,13 @@ export function AppDetail({
                 )}
               </div>
             </div>
-            {usage.website && (
+            {!usage && (
+              <p className="usage-note">
+                No usage detected yet. Re-analyze to inspect the installed
+                command.
+              </p>
+            )}
+            {usage?.website && (
               <div className="usage-row">
                 <span className="usage-label">
                   Website <UsageBadge state={usageStates.get('website')} />
@@ -692,13 +588,13 @@ export function AppDetail({
                 <button
                   type="button"
                   className="popover-button usage-action"
-                  onClick={() => void handleOpen(usage.website!)}
+                  onClick={() => void handleOpen(usage!.website!)}
                 >
                   Open
                 </button>
               </div>
             )}
-            {usage.ui_url && (
+            {usage?.ui_url && (
               <div className="usage-row">
                 <span className="usage-label">
                   Web UI <UsageBadge state={usageStates.get('ui')} />
@@ -708,13 +604,13 @@ export function AppDetail({
                   type="button"
                   className="popover-button usage-action"
                   disabled={detail.state !== 'running'}
-                  onClick={() => void handleOpen(usage.ui_url!)}
+                  onClick={() => void handleOpen(usage!.ui_url!)}
                 >
                   Open
                 </button>
               </div>
             )}
-            {usage.api?.base_url && (
+            {usage?.api?.base_url && (
               <div className="usage-row">
                 <span className="usage-label">
                   API base <UsageBadge state={usageStates.get('api-base')} />
@@ -723,13 +619,13 @@ export function AppDetail({
                 <button
                   type="button"
                   className="popover-button usage-action"
-                  onClick={() => void copyText(usage.api!.base_url!, 'api')}
+                  onClick={() => void copyText(usage!.api!.base_url!, 'api')}
                 >
                   {copiedKey === 'api' ? 'Copied' : 'Copy'}
                 </button>
               </div>
             )}
-            {usage.api?.openai_base_url && (
+            {usage?.api?.openai_base_url && (
               <div className="usage-row">
                 <span className="usage-label">
                   OpenAI-compatible{' '}
@@ -739,56 +635,56 @@ export function AppDetail({
                 <button
                   type="button"
                   className="popover-button usage-action"
-                  onClick={() => void copyText(usage.api!.openai_base_url!, 'openai')}
+                  onClick={() => void copyText(usage!.api!.openai_base_url!, 'openai')}
                 >
                   {copiedKey === 'openai' ? 'Copied' : 'Copy'}
                 </button>
               </div>
             )}
-            {(usage.api?.docs_url || usage.docs_url) && (
+            {(usage?.api?.docs_url || usage?.docs_url) && (
               <div className="usage-row">
                 <span className="usage-label">
                   Documentation{' '}
                   <UsageBadge
                     state={usageStates.get(
-                      usage.api?.docs_url ? 'api-docs' : 'docs',
+                      usage?.api?.docs_url ? 'api-docs' : 'docs',
                     )}
                   />
                 </span>
                 <code className="usage-value">
-                  {usage.api?.docs_url ?? usage.docs_url}
+                  {usage?.api?.docs_url ?? usage?.docs_url}
                 </code>
                 <button
                   type="button"
                   className="popover-button usage-action"
                   onClick={() =>
-                    void handleOpen((usage.api?.docs_url ?? usage.docs_url)!)
+                    void handleOpen((usage?.api?.docs_url ?? usage?.docs_url)!)
                   }
                 >
                   Open
                 </button>
               </div>
             )}
-            {usage.launch && (
+            {usage?.launch && (
               <div className="usage-row">
                 <span className="usage-label">
                   Launch <UsageBadge state={usageStates.get('launch')} />
                 </span>
                 <code className="usage-value">
-                  {expandCommand(usage.launch.command)}
+                  {expandCommand(usage?.launch.command)}
                 </code>
                 <button
                   type="button"
                   className="popover-button usage-action"
                   onClick={() =>
-                    void copyText(expandCommand(usage.launch!.command), 'launch')
+                    void copyText(expandCommand(usage?.launch!.command), 'launch')
                   }
                 >
                   {copiedKey === 'launch' ? 'Copied' : 'Copy'}
                 </button>
               </div>
             )}
-            {usage.cli.map((item) => (
+            {usage?.cli.map((item) => (
               <div className="usage-row" key={item.command}>
                 <span className="usage-label">
                   {item.label}{' '}
@@ -808,7 +704,7 @@ export function AppDetail({
                 </button>
               </div>
             ))}
-            {usage.notes && <p className="usage-note">{usage.notes}</p>}
+            {usage?.notes && <p className="usage-note">{usage?.notes}</p>}
           </div>
         )}
 
