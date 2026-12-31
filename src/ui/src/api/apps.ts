@@ -43,6 +43,8 @@ export type UsageCli = {
   id: string | null
   label: string
   command: string
+  /** Short explanation from `--help`, shown under the command in USE. */
+  description: string | null
 }
 
 export type UsageLaunch = {

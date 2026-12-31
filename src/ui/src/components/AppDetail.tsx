@@ -555,10 +555,10 @@ export function AppDetail({
                     type="button"
                     className="popover-button usage-action"
                     disabled={reanalyzing}
-                    title="Re-analyze usage from the release archive and the installed command's --help output"
+                    title="Analyze usage from the release archive and the installed command's --help output"
                     onClick={() => void handleReinferUsage()}
                   >
-                    {reanalyzing ? 'Analyzing…' : 'Re-analyze'}
+                    {reanalyzing ? 'Analyzing…' : 'Analyze'}
                   </button>
                 )}
                 {!detail.appimage && (
@@ -575,7 +575,7 @@ export function AppDetail({
             </div>
             {!usage && (
               <p className="usage-note">
-                No usage detected yet. Re-analyze to inspect the installed
+                No usage detected yet. Analyze to inspect the installed
                 command.
               </p>
             )}
@@ -740,13 +740,6 @@ export function AppDetail({
                 </span>
               </div>
             ))}
-          </div>
-        )}
-
-        {detail?.provenanceJson && (
-          <div className="plan-section">
-            <h3 className="detail-section-title">Provenance</h3>
-            <pre className="job-log">{detail.provenanceJson}</pre>
           </div>
         )}
 

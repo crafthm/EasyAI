@@ -226,6 +226,9 @@ pub struct CliUsage {
     pub id: Option<String>,
     pub label: String,
     pub command: String,
+    /// Short explanation of what the command does, extracted from `--help`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -3932,6 +3935,7 @@ mod tests {
                 id: Some("cli-help".to_string()),
                 label: "CLI help".to_string(),
                 command: "{install_dir}/BeefTV-linux/cli/beeftv --help".to_string(),
+                description: None,
             }],
             warnings: Vec::new(),
             source: "artifact".to_string(),

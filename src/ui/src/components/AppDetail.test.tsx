@@ -107,7 +107,7 @@ describe('CLI usage guidance', () => {
     expect(screen.queryByRole('textbox', { name: 'Start command' })).toBeNull()
     expect(screen.getByText(/No usage detected yet/)).toBeTruthy()
     expect(
-      screen.getByRole('button', { name: 'Re-analyze' }).getAttribute('title'),
+      screen.getByRole('button', { name: 'Analyze' }).getAttribute('title'),
     ).toContain('--help')
   })
 
@@ -118,7 +118,7 @@ describe('CLI usage guidance', () => {
     renderDetail()
 
     await screen.findByText(/No usage detected yet/)
-    fireEvent.click(screen.getByRole('button', { name: 'Re-analyze' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
 
     await waitFor(() => expect(reinferUsage).toHaveBeenCalledWith(detail.id))
     expect(await screen.findByText('magpie --help')).toBeTruthy()
@@ -145,7 +145,7 @@ describe('CLI usage guidance', () => {
     renderDetail()
 
     await screen.findByRole('button', { name: 'Install' })
-    expect(screen.queryByRole('button', { name: 'Re-analyze' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Analyze' })).toBeNull()
     expect(screen.queryByText(startReason)).toBeNull()
   })
 })

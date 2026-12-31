@@ -486,11 +486,17 @@ fn is_program_word(word: &str) -> bool {
             .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
 }
 
-fn push_cli(items: &mut Vec<CliUsage>, label: &str, command: String) {
+fn push_cli(
+    items: &mut Vec<CliUsage>,
+    label: &str,
+    command: String,
+    description: Option<String>,
+) {
     let item = CliUsage {
         id: None,
         label: label.to_string(),
         command,
+        description,
     };
     if item.command.is_empty()
         || items.iter().any(|existing| {
@@ -546,7 +552,13 @@ fn parse_cli_usage(help: &str, name: &str) -> Vec<CliUsage> {
                 .unwrap_or("")
                 .trim_matches(|ch: char| !ch.is_ascii_alphanumeric() && ch != '-' && ch != '_');
             if is_program_word(word) {
-                push_cli(&mut commands, word, format!("{name} {word}"));
+                let description = split_description(trimmed);
+                push_cli(
+                    &mut commands,
+                    word,
+                    format!("{name} {word}"),
+                    clean_description(description),
+                );
                 if commands.len() >= MAX_ITEMS {
                     break;
                 }
@@ -554,39 +566,70 @@ fn parse_cli_usage(help: &str, name: &str) -> Vec<CliUsage> {
         } else if line.starts_with(' ') || line.starts_with('\t') {
             // Hand-written help often uses an indented, column-aligned table
             // instead of a `Commands:` section.
-            if let Some(command) = table_command(trimmed, name) {
+            if let Some((command, description)) = table_row(trimmed, name) {
                 let label = command.strip_prefix(name).unwrap_or("").trim();
                 let label = if label.is_empty() {
                     "Run".to_string()
                 } else {
                     label.to_string()
                 };
-                push_cli(&mut table_commands, &label, command);
+                push_cli(
+                    &mut table_commands,
+                    &label,
+                    command,
+                    clean_description(description),
+                );
             }
         }
     }
 
     let mut items = Vec::new();
     if let Some(line) = usage_line {
-        push_cli(&mut items, "Usage", line);
+        push_cli(&mut items, "Usage", line, None);
     }
     for command in commands.iter().chain(table_commands.iter()) {
         // Reserve the last slot for the `--help` fallback below.
         if items.len() >= MAX_ITEMS - 1 {
             break;
         }
-        push_cli(&mut items, &command.label, command.command.clone());
+        push_cli(
+            &mut items,
+            &command.label,
+            command.command.clone(),
+            command.description.clone(),
+        );
     }
-    push_cli(&mut items, "Command help", format!("{name} --help"));
+    push_cli(&mut items, "Command help", format!("{name} --help"), None);
     items
+}
+
+/// Descriptions sit in the second column of a help table, separated from the
+/// command by two or more spaces.
+fn split_description(line: &str) -> &str {
+    line.split_once("  ").map(|(_, rest)| rest).unwrap_or("")
+}
+
+const MAX_DESCRIPTION_CHARS: usize = 120;
+
+fn clean_description(text: &str) -> Option<String> {
+    let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if collapsed.is_empty() {
+        return None;
+    }
+    if collapsed.chars().count() <= MAX_DESCRIPTION_CHARS {
+        return Some(collapsed);
+    }
+    let truncated: String = collapsed.chars().take(MAX_DESCRIPTION_CHARS).collect();
+    Some(format!("{truncated}…"))
 }
 
 /// Reads one line of an indented command table (`  tool sub   description`).
 /// Only plain, directly runnable arguments are kept: placeholders such as
 /// `<file>` or `[--flag]` would not be copyable usage and must never reach the
 /// verification step, which executes the command's `--help`.
-fn table_command(line: &str, name: &str) -> Option<String> {
-    let command = line.split("  ").next()?.trim();
+fn table_row<'a>(line: &'a str, name: &str) -> Option<(String, &'a str)> {
+    let (command, description) = line.split_once("  ").unwrap_or((line, ""));
+    let command = command.trim();
     let tokens: Vec<&str> = command.split_whitespace().collect();
     if tokens.first().copied() != Some(name)
         || tokens.len() > 6
@@ -599,7 +642,7 @@ fn table_command(line: &str, name: &str) -> Option<String> {
     {
         return None;
     }
-    Some(command.to_string())
+    Some((command.to_string(), description))
 }
 
 pub fn discover(
@@ -808,7 +851,10 @@ Options:
         );
         assert_eq!(items[0].label, "Usage");
         assert_eq!(items[0].resolved_id(), "cli-usage");
+        assert!(items[0].description.is_none());
+        assert_eq!(items[1].description.as_deref(), Some("Start the server"));
         assert_eq!(items.last().unwrap().resolved_id(), "cli-command-help");
+        assert!(items.last().unwrap().description.is_none());
     }
 
     #[test]
@@ -1152,7 +1198,13 @@ magpie — one place to pick every agent's model
         );
         assert_eq!(items[0].label, "Run");
         assert_eq!(items[0].resolved_id(), "cli-run");
+        assert_eq!(items[0].description.as_deref(), Some("open the app"));
+        assert_eq!(
+            items[1].description.as_deref(),
+            Some("start in the menu bar only")
+        );
         assert_eq!(items.last().unwrap().label, "Command help");
+        assert!(items.last().unwrap().description.is_none());
     }
 
     #[test]
@@ -1183,6 +1235,11 @@ Usage-free hand-written help
                 "magpie --help"
             ]
         );
+        assert_eq!(
+            items[2].description.as_deref(),
+            Some("the app in a browser")
+        );
+        assert!(items.last().unwrap().description.is_none());
         fs::remove_dir_all(&directory).unwrap();
     }
 
@@ -1210,6 +1267,19 @@ Commands:
         for item in &items {
             assert!(seen.insert(item.command.clone()), "duplicate {}", item.command);
         }
+    }
+
+    #[test]
+    fn cleans_and_truncates_long_descriptions() {
+        assert_eq!(super::clean_description(""), None);
+        assert_eq!(
+            super::clean_description("  start    in   the  menu bar  "),
+            Some("start in the menu bar".to_string())
+        );
+        let long = "word ".repeat(40);
+        let cleaned = super::clean_description(&long).unwrap();
+        assert_eq!(cleaned.chars().count(), super::MAX_DESCRIPTION_CHARS + 1);
+        assert!(cleaned.ends_with('…'));
     }
 
     #[test]

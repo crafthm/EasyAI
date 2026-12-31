@@ -88,6 +88,7 @@ pub fn infer_inventory(
                 id: Some("cli-help".to_string()),
                 label: "CLI help".to_string(),
                 command: format!("{{install_dir}}/{path} --help"),
+                description: None,
             }]
         })
         .unwrap_or_default();
