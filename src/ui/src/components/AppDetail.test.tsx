@@ -34,9 +34,9 @@ const usage: Usage = {
   api: null,
   docs_url: null,
   cli: [
-    { id: 'cli-usage', label: 'Usage', command: 'magpie [OPTIONS] <COMMAND>' },
-    { id: 'cli-serve', label: 'serve', command: 'magpie serve' },
-    { id: 'cli-command-help', label: 'Command help', command: 'magpie --help' },
+    { id: 'cli-usage', label: 'Usage', command: 'magpie [OPTIONS] <COMMAND>', description: null },
+    { id: 'cli-serve', label: 'serve', command: 'magpie serve', description: null },
+    { id: 'cli-command-help', label: 'Command help', command: 'magpie --help', description: null },
   ],
   launch: null,
   inferred: true,
@@ -60,6 +60,8 @@ const detail: AppDetailData = {
   methodKind: 'script',
   startable: false,
   startReason,
+  verificationScopes: ['linux-x86_64 / ubuntu:24.04 / release'],
+  verificationStale: null,
   installDir: '/home/user/.local/share/easyai/apps/yetone-magpie',
   method: 'script',
   appimage: false,
@@ -147,5 +149,26 @@ describe('CLI usage guidance', () => {
     await screen.findByRole('button', { name: 'Install' })
     expect(screen.queryByRole('button', { name: 'Analyze' })).toBeNull()
     expect(screen.queryByText(startReason)).toBeNull()
+  })
+})
+
+describe('Smoke verification badge', () => {
+  it('shows verified scopes from recipe metadata', async () => {
+    renderDetail()
+    expect(
+      await screen.findByText('linux-x86_64 / ubuntu:24.04 / release'),
+    ).toBeTruthy()
+  })
+
+  it('warns when nightly drift marked the recipe stale', async () => {
+    vi.mocked(getAppDetail).mockResolvedValue({
+      ...detail,
+      verificationStale: 'Smoke verification stale since 2026-12-31: nightly live smoke failed',
+    })
+    renderDetail()
+    expect(await screen.findByText('Stale')).toBeTruthy()
+    expect(
+      screen.getByText(/nightly live smoke failed/),
+    ).toBeTruthy()
   })
 })

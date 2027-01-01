@@ -1,12 +1,11 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File};
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use tauri::AppHandle;
-
 use crate::catalog::{Category, CliUsage, LaunchUsage};
+use crate::events::EventSink;
 use crate::github::{ReleaseAsset, ReleaseInfo};
 
 const MAX_INSPECT_BYTES: u64 = 200 * 1024 * 1024;
@@ -43,7 +42,7 @@ pub fn infer_release(
     description: Option<&str>,
     release: &ReleaseInfo,
     platform: &str,
-    app: Option<&AppHandle>,
+    app: Option<&dyn EventSink>,
 ) -> Inference {
     let Some(asset) = select_asset(release, platform) else {
         return empty_inference("No inspectable release archive was found for this machine.");
@@ -95,9 +94,7 @@ pub fn infer_inventory(
     let category = infer_category(description, inventory, launch.is_some());
     let mut warnings = Vec::new();
     if launch.is_none() {
-        warnings.push(
-            "No launch executable was found in the release archive.".to_string(),
-        );
+        warnings.push("No launch executable was found in the release archive.".to_string());
     }
     if category.is_none() {
         warnings.push("The application category could not be inferred.".to_string());
@@ -184,10 +181,7 @@ fn infer_category(
     None
 }
 
-fn pick_launch_candidate(
-    inventory: &Inventory,
-    app_name: &str,
-) -> Option<(String, &'static str)> {
+fn pick_launch_candidate(inventory: &Inventory, app_name: &str) -> Option<(String, &'static str)> {
     let wanted = app_name.trim().to_ascii_lowercase();
     let mut best: Option<(u32, u64, String, &'static str)> = None;
 
@@ -214,14 +208,15 @@ fn pick_launch_candidate(
         };
         let score = name_score * 1000
             + entry.path.matches('/').count() as u32 * 10
-            + if is_executable_entry(entry, &lower) { 0 } else { 5 };
+            + if is_executable_entry(entry, &lower) {
+                0
+            } else {
+                5
+            };
         let candidate = (score, entry.size, entry.path.clone(), confidence);
-        if best
-            .as_ref()
-            .is_none_or(|(best_score, best_size, _, _)| {
-                score < *best_score || (score == *best_score && entry.size > *best_size)
-            })
-        {
+        if best.as_ref().is_none_or(|(best_score, best_size, _, _)| {
+            score < *best_score || (score == *best_score && entry.size > *best_size)
+        }) {
             best = Some(candidate);
         }
     }
@@ -254,8 +249,7 @@ fn pick_cli_candidate(inventory: &Inventory, app_name: &str) -> Option<String> {
         if !matched && !is_executable_entry(entry, &lower) {
             continue;
         }
-        let score = if matched { 0 } else { 100 }
-            + entry.path.matches('/').count() as u32;
+        let score = if matched { 0 } else { 100 } + entry.path.matches('/').count() as u32;
         if best
             .as_ref()
             .is_none_or(|(best_score, _)| score < *best_score)
@@ -293,8 +287,24 @@ fn is_excluded(path: &str) -> bool {
 
 fn is_library(path: &str) -> bool {
     const LIBRARY_EXTENSIONS: [&str; 18] = [
-        ".so", ".dylib", ".dll", ".a", ".lib", ".o", ".py", ".pyc", ".js", ".mjs",
-        ".ts", ".json", ".md", ".txt", ".yml", ".yaml", ".gguf", ".safetensors",
+        ".so",
+        ".dylib",
+        ".dll",
+        ".a",
+        ".lib",
+        ".o",
+        ".py",
+        ".pyc",
+        ".js",
+        ".mjs",
+        ".ts",
+        ".json",
+        ".md",
+        ".txt",
+        ".yml",
+        ".yaml",
+        ".gguf",
+        ".safetensors",
     ];
     LIBRARY_EXTENSIONS
         .iter()
@@ -374,41 +384,12 @@ fn temp_path(owner: &str, tag: &str, asset: &str) -> PathBuf {
     ))
 }
 
-fn download(url: &str, destination: &Path, app: Option<&AppHandle>) -> Result<(), String> {
-    let client = reqwest::blocking::Client::builder()
-        .user_agent("EasyAI/0.1")
-        .timeout(Duration::from_secs(120))
-        .build()
-        .map_err(|err| format!("HTTP client: {err}"))?;
-    let mut response = client
-        .get(url)
-        .send()
-        .map_err(|err| format!("download failed: {err}"))?;
-    if !response.status().is_success() {
-        return Err(format!("release server returned {}", response.status()));
-    }
-    let total = response.content_length();
-    if total.is_some_and(|length| length > MAX_INSPECT_BYTES) {
-        return Err("archive is too large to inspect".to_string());
-    }
-    let mut file = File::create(destination)
-        .map_err(|err| format!("create temporary file: {err}"))?;
-    let mut written = 0u64;
-    let mut buffer = [0u8; 64 * 1024];
+fn download(url: &str, destination: &Path, app: Option<&dyn EventSink>) -> Result<(), String> {
     let mut last_emit = Instant::now();
-    loop {
-        let read = response
-            .read(&mut buffer)
-            .map_err(|err| format!("read archive: {err}"))?;
-        if read == 0 {
-            break;
-        }
-        written += read as u64;
-        if written > MAX_INSPECT_BYTES {
+    crate::artifact::download(url, destination, &mut |written, total| {
+        if total.is_some_and(|length| length > MAX_INSPECT_BYTES) || written > MAX_INSPECT_BYTES {
             return Err("archive is too large to inspect".to_string());
         }
-        file.write_all(&buffer[..read])
-            .map_err(|err| format!("write archive: {err}"))?;
         if total.is_some() && last_emit.elapsed() >= Duration::from_millis(250) {
             crate::jobs::emit_fetch_progress(
                 app,
@@ -416,7 +397,8 @@ fn download(url: &str, destination: &Path, app: Option<&AppHandle>) -> Result<()
             );
             last_emit = Instant::now();
         }
-    }
+        Ok(())
+    })?;
     // Back to indeterminate while the archive is being inspected.
     crate::jobs::emit_fetch_progress(app, None);
     Ok(())
@@ -445,8 +427,8 @@ fn read_inventory(path: &Path, asset_name: &str) -> Result<Inventory, String> {
 
 fn read_zip(path: &Path) -> Result<Inventory, String> {
     let file = File::open(path).map_err(|err| format!("open archive: {err}"))?;
-    let mut archive = zip::ZipArchive::new(file)
-        .map_err(|err| format!("read zip archive: {err}"))?;
+    let mut archive =
+        zip::ZipArchive::new(file).map_err(|err| format!("read zip archive: {err}"))?;
     let mut inventory = Inventory::default();
     for index in 0..archive.len() {
         let entry = archive
@@ -549,8 +531,7 @@ mod tests {
             ],
             texts: Default::default(),
         };
-        let inference =
-            infer_inventory("BeefTV", Some("AI Native Video workspace"), &inventory);
+        let inference = infer_inventory("BeefTV", Some("AI Native Video workspace"), &inventory);
         assert_eq!(inference.category, Some(Category::DesktopApp));
         let launch = inference.launch.unwrap();
         assert_eq!(launch.command, "{install_dir}/BeefTV-linux/BeefTV");
@@ -620,8 +601,7 @@ mod tests {
                 size: super::MAX_INSPECT_BYTES + 1,
             }],
         };
-        let inference =
-            super::infer_release("owner", "demo", None, &release, "linux-x86_64", None);
+        let inference = super::infer_release("owner", "demo", None, &release, "linux-x86_64", None);
         assert!(inference.launch.is_none());
         assert!(inference
             .warnings
@@ -693,8 +673,7 @@ mod tests {
                 size: 10,
             }],
         };
-        let inference =
-            super::infer_release("owner", "demo", None, &release, "linux-x86_64", None);
+        let inference = super::infer_release("owner", "demo", None, &release, "linux-x86_64", None);
         assert!(inference.launch.is_none());
         assert!(inference
             .warnings
@@ -704,17 +683,14 @@ mod tests {
 
     #[test]
     fn reads_a_tar_inventory() {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-infer-tar-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-infer-tar-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let path = directory.join("demo.tar.gz");
         {
             let file = std::fs::File::create(&path).unwrap();
-            let encoder =
-                flate2::write::GzEncoder::new(file, flate2::Compression::default());
+            let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
             let mut builder = tar::Builder::new(encoder);
             let mut header = tar::Header::new_gnu();
             header.set_path("demo/bin/demo").unwrap();
@@ -727,18 +703,17 @@ mod tests {
             builder.finish().unwrap();
         }
         let inventory = super::read_inventory(&path, "demo.tar.gz").unwrap();
-        assert!(inventory.entries.iter().any(|entry| {
-            entry.path == "demo/bin/demo" && entry.mode.is_some()
-        }));
+        assert!(inventory
+            .entries
+            .iter()
+            .any(|entry| { entry.path == "demo/bin/demo" && entry.mode.is_some() }));
         std::fs::remove_dir_all(&directory).unwrap();
     }
 
     #[test]
     fn reads_a_zip_inventory() {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-infer-zip-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-infer-zip-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let path = directory.join("demo.zip");
@@ -753,7 +728,10 @@ mod tests {
             writer.finish().unwrap();
         }
         let inventory = super::read_zip(&path).unwrap();
-        assert!(inventory.entries.iter().any(|entry| entry.path == "demo/bin/demo"));
+        assert!(inventory
+            .entries
+            .iter()
+            .any(|entry| entry.path == "demo/bin/demo"));
         assert!(inventory.texts.contains_key("README.md"));
         std::fs::remove_dir_all(&directory).unwrap();
     }

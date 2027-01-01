@@ -4,10 +4,10 @@ use std::fs;
 use std::path::Path;
 
 use serde::Serialize;
-use tauri::AppHandle;
 
 use crate::catalog::{Method, MethodKind, Recipe};
 use crate::db::{self, InstalledApp};
+use crate::events::EventSink;
 use crate::jobs::{self, JobLogger, JobManager};
 use crate::methods::{self, MethodContext};
 use crate::probe;
@@ -35,6 +35,10 @@ pub struct AppSummary {
     /// Newest published version when it is newer than the installed one, taken
     /// from the cached update status so listing stays offline.
     pub update_available: Option<String>,
+    /// Smoke-verified environment scopes from the recipe metadata.
+    pub verification_scopes: Vec<String>,
+    /// Nightly drift warning when the recipe is marked stale.
+    pub verification_stale: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -65,6 +69,10 @@ pub struct AppDetail {
     pub usage: Option<crate::catalog::Usage>,
     /// A user-configured start command that overrides the recipe's default.
     pub start_command: Option<Vec<String>>,
+    /// Smoke-verified environment scopes from the recipe metadata.
+    pub verification_scopes: Vec<String>,
+    /// Nightly drift warning when the recipe is marked stale.
+    pub verification_stale: Option<String>,
 }
 
 /// Start is offered when a service/launch contract, a language executable, or
@@ -76,10 +84,16 @@ pub fn start_status(
 ) -> (bool, Option<String>) {
     let reason = "No verified long-running start command. This may be a command-line tool; Re-analyze to detect its usage and see the commands in Use.";
     let Some(record) = record else {
-        return (false, Some("Install the app before inspecting its usage.".to_string()));
+        return (
+            false,
+            Some("Install the app before inspecting its usage.".to_string()),
+        );
     };
     let Some(method) = method_for(recipe, record) else {
-        return (false, Some("No install method is available for this app.".to_string()));
+        return (
+            false,
+            Some("No install method is available for this app.".to_string()),
+        );
     };
     if method.kind == MethodKind::Container || method.is_appimage() {
         return (true, None);
@@ -114,8 +128,8 @@ pub fn list_apps(
         let Some(method) = method_for(recipe, record) else {
             return (false, None);
         };
-        let health = methods::has_health(method)
-            .then(|| methods::health_for(method, record, app_data));
+        let health =
+            methods::has_health(method).then(|| methods::health_for(method, record, app_data));
         (methods::is_running(method, record, app_data), health)
     })
 }
@@ -152,40 +166,37 @@ fn list_apps_with(
             let source_url = entry.source.map(|source| source.url);
             let record = installed.get(&recipe.id);
             let (startable, start_reason) = start_status(db_path, &recipe, record);
-            let (state, version, managed, method_id, method_kind) =
-                match jobs.phase(&recipe.id) {
-                    Some(phase) => (
-                        phase.state().to_string(),
-                        record.map(|app| app.version.clone()),
-                        record.map(|app| app.managed).unwrap_or(true),
-                        record.and_then(|app| app.method_id.clone()),
-                        record.and_then(|app| app.method_kind.clone()),
-                    ),
-                    None => match record {
-                        Some(app) => {
-                            let (running, healthy) = probe_fn(&recipe, app);
-                            let (state, managed) = reconcile(Some(app), running, healthy);
-                            if state != app.state || managed != app.managed {
-                                let _ = db::update_installed_state(
-                                    db_path,
-                                    &recipe.id,
-                                    &state,
-                                    managed,
-                                );
-                            }
-                            (
-                                state,
-                                Some(app.version.clone()),
-                                managed,
-                                app.method_id.clone(),
-                                app.method_kind.clone(),
-                            )
+            let (state, version, managed, method_id, method_kind) = match jobs.phase(&recipe.id) {
+                Some(phase) => (
+                    phase.state().to_string(),
+                    record.map(|app| app.version.clone()),
+                    record.map(|app| app.managed).unwrap_or(true),
+                    record.and_then(|app| app.method_id.clone()),
+                    record.and_then(|app| app.method_kind.clone()),
+                ),
+                None => match record {
+                    Some(app) => {
+                        let (running, healthy) = probe_fn(&recipe, app);
+                        let (state, managed) = reconcile(Some(app), running, healthy);
+                        if state != app.state || managed != app.managed {
+                            let _ =
+                                db::update_installed_state(db_path, &recipe.id, &state, managed);
                         }
-                        None => ("not_installed".to_string(), None, true, None, None),
-                    },
-                };
+                        (
+                            state,
+                            Some(app.version.clone()),
+                            managed,
+                            app.method_id.clone(),
+                            app.method_kind.clone(),
+                        )
+                    }
+                    None => ("not_installed".to_string(), None, true, None, None),
+                },
+            };
             let icon_url = recipe.icon_url(source_url.as_deref());
             let draft = recipe.draft;
+            let verification_scopes = recipe.verification_scopes();
+            let verification_stale = recipe.verification_stale();
             // Compared against the installed version rather than the cached
             // `available` flag, so the badge disappears as soon as the upgrade
             // lands and the recorded version catches up.
@@ -214,6 +225,8 @@ fn list_apps_with(
                 startable,
                 start_reason,
                 update_available,
+                verification_scopes,
+                verification_stale,
             }
         })
         .collect())
@@ -279,6 +292,8 @@ pub fn get_app_detail(
         .and_then(|app| app.method_kind.clone())
         .or_else(|| selected_method.map(|method| method.kind.as_str().to_string()));
     let appimage = selected_method.is_some_and(Method::is_appimage);
+    let verification_scopes = recipe.verification_scopes();
+    let verification_stale = recipe.verification_stale();
 
     Ok(AppDetail {
         id: recipe.id,
@@ -304,6 +319,8 @@ pub fn get_app_detail(
         bom_path: record.as_ref().and_then(|app| app.bom_path.clone()),
         usage,
         start_command: db::start_command(db_path, app_id),
+        verification_scopes,
+        verification_stale,
     })
 }
 
@@ -324,7 +341,7 @@ pub fn reconcile(
 }
 
 pub fn refresh_states(
-    app: &AppHandle,
+    sink: &dyn EventSink,
     db_path: &Path,
     app_data: &Path,
     jobs: &JobManager,
@@ -337,14 +354,17 @@ pub fn refresh_states(
         if jobs.is_active(&record.app_id) {
             continue;
         }
-        let Some(recipe) = entries.iter().find(|entry| entry.recipe.id == record.app_id) else {
+        let Some(recipe) = entries
+            .iter()
+            .find(|entry| entry.recipe.id == record.app_id)
+        else {
             continue;
         };
         let Some(method) = method_for(&recipe.recipe, &record) else {
             continue;
         };
-        let health = methods::has_health(method)
-            .then(|| methods::health_for(method, &record, app_data));
+        let health =
+            methods::has_health(method).then(|| methods::health_for(method, &record, app_data));
         let (state, managed) = reconcile(
             Some(&record),
             methods::is_running(method, &record, app_data),
@@ -353,7 +373,7 @@ pub fn refresh_states(
         if state != record.state || managed != record.managed {
             db::update_installed_state(db_path, &record.app_id, &state, managed)
                 .map_err(|err| format!("Failed to update application state: {err}"))?;
-            jobs::emit_state(app, &record.app_id, &state, Some(&record.version), managed);
+            jobs::emit_state(sink, &record.app_id, &state, Some(&record.version), managed);
         }
     }
 
@@ -361,7 +381,7 @@ pub fn refresh_states(
 }
 
 pub fn install(
-    app: &AppHandle,
+    sink: &dyn EventSink,
     db_path: &Path,
     app_data: &Path,
     install_root: Option<&Path>,
@@ -381,7 +401,7 @@ pub fn install(
         Ok(record) => {
             db::upsert_installed(db_path, &record)
                 .map_err(|err| format!("Failed to record the installation: {err}"))?;
-            jobs::emit_state(app, &recipe.id, "stopped", Some(&record.version), true);
+            jobs::emit_state(sink, &recipe.id, "stopped", Some(&record.version), true);
             log.log(format!("Installed {} {}.", recipe.name, record.version));
             Ok(())
         }
@@ -393,7 +413,7 @@ pub fn install(
 }
 
 pub fn start(
-    app: &AppHandle,
+    sink: &dyn EventSink,
     db_path: &Path,
     app_data: &Path,
     install_root: Option<&Path>,
@@ -406,7 +426,7 @@ pub fn start(
         .ok_or_else(|| format!("{} is not installed.", recipe.name))?;
     db::update_installed_state(db_path, &recipe.id, "starting", true)
         .map_err(|err| format!("Failed to update application state: {err}"))?;
-    jobs::emit_state(app, &recipe.id, "starting", Some(&record.version), true);
+    jobs::emit_state(sink, &recipe.id, "starting", Some(&record.version), true);
 
     let platform = probe::current_platform_id()?;
     let context = MethodContext {
@@ -421,19 +441,19 @@ pub fn start(
         Ok(()) => {
             db::update_installed_state(db_path, &recipe.id, "running", true)
                 .map_err(|err| format!("Failed to update application state: {err}"))?;
-            jobs::emit_state(app, &recipe.id, "running", Some(&record.version), true);
+            jobs::emit_state(sink, &recipe.id, "running", Some(&record.version), true);
             Ok(())
         }
         Err(err) => {
             let _ = db::update_installed_state(db_path, &recipe.id, "failed", true);
-            jobs::emit_state(app, &recipe.id, "failed", Some(&record.version), true);
+            jobs::emit_state(sink, &recipe.id, "failed", Some(&record.version), true);
             Err(err)
         }
     }
 }
 
 pub fn stop(
-    app: &AppHandle,
+    sink: &dyn EventSink,
     db_path: &Path,
     app_data: &Path,
     install_root: Option<&Path>,
@@ -446,7 +466,7 @@ pub fn stop(
         .ok_or_else(|| format!("{} is not installed.", recipe.name))?;
     db::update_installed_state(db_path, &recipe.id, "stopping", true)
         .map_err(|err| format!("Failed to update application state: {err}"))?;
-    jobs::emit_state(app, &recipe.id, "stopping", Some(&record.version), true);
+    jobs::emit_state(sink, &recipe.id, "stopping", Some(&record.version), true);
 
     let platform = probe::current_platform_id()?;
     let context = MethodContext {
@@ -460,19 +480,19 @@ pub fn stop(
         Ok(()) => {
             db::update_installed_state(db_path, &recipe.id, "stopped", true)
                 .map_err(|err| format!("Failed to update application state: {err}"))?;
-            jobs::emit_state(app, &recipe.id, "stopped", Some(&record.version), true);
+            jobs::emit_state(sink, &recipe.id, "stopped", Some(&record.version), true);
             Ok(())
         }
         Err(err) => {
             let _ = db::update_installed_state(db_path, &recipe.id, "failed", true);
-            jobs::emit_state(app, &recipe.id, "failed", Some(&record.version), true);
+            jobs::emit_state(sink, &recipe.id, "failed", Some(&record.version), true);
             Err(err)
         }
     }
 }
 
 pub fn uninstall(
-    app: &AppHandle,
+    sink: &dyn EventSink,
     db_path: &Path,
     app_data: &Path,
     install_root: Option<&Path>,
@@ -485,7 +505,13 @@ pub fn uninstall(
         .ok_or_else(|| format!("{} is not installed.", recipe.name))?;
     db::update_installed_state(db_path, &recipe.id, "uninstalling", true)
         .map_err(|err| format!("Failed to update application state: {err}"))?;
-    jobs::emit_state(app, &recipe.id, "uninstalling", Some(&record.version), true);
+    jobs::emit_state(
+        sink,
+        &recipe.id,
+        "uninstalling",
+        Some(&record.version),
+        true,
+    );
 
     let platform = probe::current_platform_id()?;
     let context = MethodContext {
@@ -499,13 +525,13 @@ pub fn uninstall(
         Ok(()) => {
             db::delete_installed(db_path, &recipe.id)
                 .map_err(|err| format!("Failed to remove the installed record: {err}"))?;
-            jobs::emit_state(app, &recipe.id, "not_installed", None, true);
+            jobs::emit_state(sink, &recipe.id, "not_installed", None, true);
             log.log(format!("Uninstalled {}.", recipe.name));
             Ok(())
         }
         Err(err) => {
             let _ = db::update_installed_state(db_path, &recipe.id, "failed", true);
-            jobs::emit_state(app, &recipe.id, "failed", Some(&record.version), true);
+            jobs::emit_state(sink, &recipe.id, "failed", Some(&record.version), true);
             Err(err)
         }
     }
@@ -542,10 +568,7 @@ mod tests {
 
     #[test]
     fn start_status_requires_a_verified_contract() {
-        let dir = std::env::temp_dir().join(format!(
-            "easyai-start-status-{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("easyai-start-status-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let db_path = dir.join("state.db");
@@ -573,12 +596,8 @@ mod tests {
         assert!(!startable);
         assert!(reason.unwrap().contains("long-running"));
 
-        db::set_start_command(
-            &db_path,
-            "demo",
-            &["demo".to_string(), "serve".to_string()],
-        )
-        .unwrap();
+        db::set_start_command(&db_path, "demo", &["demo".to_string(), "serve".to_string()])
+            .unwrap();
         assert!(start_status(&db_path, &recipe, Some(&app)).0);
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -900,10 +919,8 @@ mod tests {
         ));
         let _ = std::fs::remove_file(&path);
         db::init(&path).unwrap();
-        let data_dir = std::env::temp_dir().join(format!(
-            "easyai-lifecycle-data-test-{}",
-            std::process::id()
-        ));
+        let data_dir =
+            std::env::temp_dir().join(format!("easyai-lifecycle-data-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&data_dir);
         std::fs::create_dir_all(&data_dir).unwrap();
         let jobs = JobManager::new();

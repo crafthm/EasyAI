@@ -6,8 +6,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tauri::AppHandle;
 
+use crate::events::EventSink;
 use crate::resolve::MethodOption;
 
 const BUNDLED_RECIPES: &[&str] = &[include_str!("../catalog/ollama.json")];
@@ -46,6 +46,11 @@ pub struct Recipe {
     pub legacy_service: Option<serde_json::Value>,
     #[serde(default, rename = "uninstall", skip_serializing_if = "Option::is_none")]
     pub legacy_uninstall: Option<serde_json::Value>,
+    /// Smoke-harness verification metadata: which scopes passed and whether
+    /// nightly drift marked the recipe stale. Distinct from
+    /// `Provenance.verified` (start-contract level).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification: Option<RecipeVerification>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -173,19 +178,26 @@ impl MethodWhen {
 
     pub fn matches_gpu(&self, gpus: &[String]) -> bool {
         self.gpu.is_empty()
-            || self.gpu.iter().any(|required| {
-                gpus.iter().any(|available| available == required)
-            })
+            || self
+                .gpu
+                .iter()
+                .any(|required| gpus.iter().any(|available| available == required))
     }
 
     pub fn matches_runtimes(&self, runtimes: &HashSet<String>) -> bool {
         self.runtime.is_empty()
-            || self.runtime.iter().any(|required| runtimes.contains(required))
+            || self
+                .runtime
+                .iter()
+                .any(|required| runtimes.contains(required))
     }
 
     pub fn matches_managers(&self, managers: &HashSet<String>) -> bool {
         self.manager.is_empty()
-            || self.manager.iter().any(|required| managers.contains(required))
+            || self
+                .manager
+                .iter()
+                .any(|required| managers.contains(required))
     }
 
     pub fn matches_toolchains(&self, toolchains: &HashSet<String>) -> bool {
@@ -394,7 +406,10 @@ impl Usage {
             (None, Some(overrides)) => Some(overrides.clone()),
             (Some(defaults), Some(overrides)) => Some(Usage {
                 ui_url: overrides.ui_url.clone().or_else(|| defaults.ui_url.clone()),
-                website: overrides.website.clone().or_else(|| defaults.website.clone()),
+                website: overrides
+                    .website
+                    .clone()
+                    .or_else(|| defaults.website.clone()),
                 api: merge_api(defaults.api.as_ref(), overrides.api.as_ref()),
                 docs_url: overrides
                     .docs_url
@@ -403,10 +418,7 @@ impl Usage {
                 cli: overrides.cli.clone(),
                 launch: overrides.launch.clone().or_else(|| defaults.launch.clone()),
                 inferred: overrides.inferred || defaults.inferred,
-                source: overrides
-                    .source
-                    .clone()
-                    .or_else(|| defaults.source.clone()),
+                source: overrides.source.clone().or_else(|| defaults.source.clone()),
                 confidence: overrides
                     .confidence
                     .clone()
@@ -471,13 +483,22 @@ pub struct VersionSource {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum HealthCheck {
-    Http { url: String },
-    Exec { command: Vec<String> },
+    Http {
+        url: String,
+    },
+    Exec {
+        command: Vec<String>,
+    },
     /// Runs a status command and requires its output to contain a marker.
     /// Some CLIs (for example `multica daemon status`) exit 0 even when the
     /// service is stopped, so the exit code alone is not a health signal.
-    ExecOutput { command: Vec<String>, contains: String },
-    Port { port: u16 },
+    ExecOutput {
+        command: Vec<String>,
+        contains: String,
+    },
+    Port {
+        port: u16,
+    },
     Process,
     None,
 }
@@ -507,7 +528,9 @@ impl HealthCheck {
 
     pub fn validate(&self, recipe_id: &str, method_id: &str) -> Result<(), String> {
         let invalid = |reason: &str| {
-            format!("Recipe '{recipe_id}' method '{method_id}' has an invalid {reason} health check.")
+            format!(
+                "Recipe '{recipe_id}' method '{method_id}' has an invalid {reason} health check."
+            )
         };
         match self {
             HealthCheck::Http { url }
@@ -559,6 +582,83 @@ pub struct Provenance {
     pub confidence: String,
     #[serde(default)]
     pub verified: bool,
+}
+
+/// Authoring-time smoke verification metadata carried on a recipe.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+pub struct RecipeVerification {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scopes: Vec<VerifiedScope>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stale: Option<StaleInfo>,
+}
+
+/// One environment scope where the smoke harness passed the lifecycle.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct VerifiedScope {
+    #[serde(default)]
+    pub platform: String,
+    #[serde(default)]
+    pub image: String,
+    #[serde(default)]
+    pub method_id: String,
+    #[serde(default)]
+    pub method_kind: String,
+    #[serde(default)]
+    pub mode: String,
+    #[serde(default)]
+    pub verified_at: String,
+}
+
+impl VerifiedScope {
+    pub fn label(&self) -> String {
+        format!("{} / {} / {}", self.platform, self.image, self.method_kind)
+    }
+}
+
+/// Nightly drift isolation marker: the recipe is kept in the catalog but
+/// flagged stale so the UI can warn users until a later run passes again.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+pub struct StaleInfo {
+    #[serde(default)]
+    pub since: String,
+    #[serde(default)]
+    pub reason: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue_url: Option<String>,
+}
+
+impl Recipe {
+    /// Smoke-verification labels shown in the app detail badge.
+    pub fn verification_scopes(&self) -> Vec<String> {
+        self.verification
+            .as_ref()
+            .map(|verification| {
+                verification
+                    .scopes
+                    .iter()
+                    .map(VerifiedScope::label)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Human-readable stale warning, if nightly drift isolated this recipe.
+    pub fn verification_stale(&self) -> Option<String> {
+        self.verification
+            .as_ref()
+            .and_then(|verification| verification.stale.as_ref())
+            .map(|stale| {
+                if stale.since.is_empty() {
+                    format!("Smoke verification stale: {}", stale.reason)
+                } else {
+                    format!(
+                        "Smoke verification stale since {}: {}",
+                        stale.since, stale.reason
+                    )
+                }
+            })
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -777,11 +877,7 @@ struct Availability {
 }
 
 impl Availability {
-    fn describe(
-        recipe: &Recipe,
-        platform: &str,
-        analysis: &DraftAnalysis,
-    ) -> Result<Self, String> {
+    fn describe(recipe: &Recipe, platform: &str, analysis: &DraftAnalysis) -> Result<Self, String> {
         let (os, arch) = split_platform(platform)?;
         let supported = !recipe.methods.is_empty() && recipe.supports_platform(os, arch);
         let detected = if analysis.detected_platforms.is_empty() {
@@ -855,7 +951,11 @@ fn summarize_platforms(platforms: &[String]) -> String {
 fn category_satisfied(category: Category, usage: &Usage) -> bool {
     match category {
         Category::LlmRuntime => {
-            usage.api.as_ref().and_then(|api| api.base_url.as_ref()).is_some()
+            usage
+                .api
+                .as_ref()
+                .and_then(|api| api.base_url.as_ref())
+                .is_some()
                 || !usage.cli.is_empty()
         }
         Category::WebUi => usage.ui_url.is_some(),
@@ -945,7 +1045,10 @@ impl Recipe {
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
         {
-            return Err(format!("Recipe id '{}' contains unsupported characters.", self.id));
+            return Err(format!(
+                "Recipe id '{}' contains unsupported characters.",
+                self.id
+            ));
         }
         if self.name.trim().is_empty() {
             return Err(format!("Recipe '{}' is missing a name.", self.id));
@@ -957,7 +1060,10 @@ impl Recipe {
             ));
         }
         if !self.draft && self.methods.is_empty() {
-            return Err(format!("Recipe '{}' declares no installation methods.", self.id));
+            return Err(format!(
+                "Recipe '{}' declares no installation methods.",
+                self.id
+            ));
         }
 
         if !self.icon.trim().is_empty() && !self.icon.trim().starts_with("https://") {
@@ -996,9 +1102,7 @@ impl Recipe {
     }
 
     pub fn default_method(&self) -> Option<&Method> {
-        self.methods
-            .iter()
-            .max_by_key(|method| method.prefer)
+        self.methods.iter().max_by_key(|method| method.prefer)
     }
 
     /// The tile background: the recipe's own icon when declared, otherwise the
@@ -1008,23 +1112,21 @@ impl Recipe {
         if !icon.is_empty() {
             return Some(icon.to_string());
         }
-        let owner = source_url
-            .and_then(github_url_owner)
-            .or_else(|| {
-                self.methods.iter().find_map(|method| {
-                    method
-                        .source
-                        .as_ref()
-                        .and_then(|source| source.repo.as_deref())
-                        .or_else(|| {
-                            method
-                                .version
-                                .as_ref()
-                                .and_then(|version| version.repo.as_deref())
-                        })
-                        .and_then(repo_slug_owner)
-                })
-            })?;
+        let owner = source_url.and_then(github_url_owner).or_else(|| {
+            self.methods.iter().find_map(|method| {
+                method
+                    .source
+                    .as_ref()
+                    .and_then(|source| source.repo.as_deref())
+                    .or_else(|| {
+                        method
+                            .version
+                            .as_ref()
+                            .and_then(|version| version.repo.as_deref())
+                    })
+                    .and_then(repo_slug_owner)
+            })
+        })?;
         Some(format!("https://github.com/{owner}.png?size=200"))
     }
 
@@ -1261,9 +1363,7 @@ impl Method {
         match self.kind {
             MethodKind::Release => {
                 let source = self.kind_source(recipe_id)?;
-                if source.repo.as_deref().unwrap_or("").is_empty()
-                    || source.asset.is_empty()
-                {
+                if source.repo.as_deref().unwrap_or("").is_empty() || source.asset.is_empty() {
                     return Err(format!(
                         "Recipe '{}' method '{}' needs a repo and asset map.",
                         recipe_id, self.id
@@ -1272,9 +1372,7 @@ impl Method {
             }
             MethodKind::Portable => {
                 let source = self.kind_source(recipe_id)?;
-                if source.url.is_none()
-                    && (source.repo.is_none() || source.asset.is_empty())
-                {
+                if source.url.is_none() && (source.repo.is_none() || source.asset.is_empty()) {
                     return Err(format!(
                         "Recipe '{}' method '{}' needs a portable URL or repo asset.",
                         recipe_id, self.id
@@ -1405,10 +1503,7 @@ impl Method {
                         recipe_id, self.id
                     )
                 })?;
-                if source.git.is_none()
-                    || source.git_ref.is_none()
-                    || build.commands.is_empty()
-                {
+                if source.git.is_none() || source.git_ref.is_none() || build.commands.is_empty() {
                     return Err(format!(
                         "Recipe '{}' method '{}' needs git, a pinned ref, and build commands.",
                         recipe_id, self.id
@@ -1602,7 +1697,7 @@ pub fn find(app_data: &Path, app_id: &str) -> Result<CatalogEntry, String> {
 pub fn preview_recipe(
     app_data: &Path,
     input: &str,
-    app: Option<&AppHandle>,
+    app: Option<&dyn EventSink>,
 ) -> Result<RecipePreview, String> {
     let platform = crate::probe::current_platform_id()?;
     preview_draft(app_data, input, &platform, app)
@@ -1649,9 +1744,11 @@ fn inference_archive_inspectable(release: &crate::github::ReleaseInfo, platform:
         }
         // The inference only treats an archive as architecture-specific when
         // its name carries an arch token; otherwise it can match any platform.
-        let has_arch_token = ["x86_64", "amd64", "x64", "aarch64", "arm64", "armhf", "armv7", "i386", "i686", "x86"]
-            .iter()
-            .any(|token| name.contains(token));
+        let has_arch_token = [
+            "x86_64", "amd64", "x64", "aarch64", "arm64", "armhf", "armv7", "i386", "i686", "x86",
+        ]
+        .iter()
+        .any(|token| name.contains(token));
         if has_arch_token && !arch_tokens.iter().any(|token| name.contains(token)) {
             continue;
         }
@@ -1673,7 +1770,7 @@ fn preview_draft(
     app_data: &Path,
     input: &str,
     platform: &str,
-    app: Option<&AppHandle>,
+    app: Option<&dyn EventSink>,
 ) -> Result<RecipePreview, String> {
     let (owner, repo_name) = github_repo_from_input(input)?;
     let repo = crate::github::repo_summary(&owner, &repo_name)?;
@@ -1690,15 +1787,15 @@ fn preview_draft(
         .as_ref()
         .filter(|release| !web_only && inference_archive_inspectable(release, platform))
         .map(|release| {
-        crate::usage_infer::infer_release(
-            &owner,
-            &repo.name,
-            repo.description.as_deref(),
-            release,
-            platform,
-            app,
-        )
-    });
+            crate::usage_infer::infer_release(
+                &owner,
+                &repo.name,
+                repo.description.as_deref(),
+                release,
+                platform,
+                app,
+            )
+        });
     let (recipe, mut warnings, analysis) =
         candidate_recipe_for_repo(&owner, &repo, release.as_ref(), inference.as_ref());
     if web_only {
@@ -1747,7 +1844,7 @@ fn import_draft(
     input: &str,
     expected_sha256: &str,
     method_id: Option<String>,
-    app: Option<&AppHandle>,
+    app: Option<&dyn EventSink>,
 ) -> Result<CatalogEntry, String> {
     let (owner, repo_name) = github_repo_from_input(input)?;
     let repo = crate::github::repo_summary(&owner, &repo_name)?;
@@ -1778,9 +1875,7 @@ fn import_draft(
     recipe.validate()?;
     let sha256 = sha256_hex(&draft_bytes(&recipe)?);
     if sha256 != expected_sha256 {
-        return Err(
-            "The repository changed since it was previewed. Preview it again.".to_string(),
-        );
+        return Err("The repository changed since it was previewed. Preview it again.".to_string());
     }
     if entries(app_data)?
         .iter()
@@ -1821,7 +1916,7 @@ pub fn import_recipe(
     input: &str,
     expected_sha256: &str,
     method_id: Option<String>,
-    app: Option<&AppHandle>,
+    app: Option<&dyn EventSink>,
 ) -> Result<CatalogEntry, String> {
     if expected_sha256.trim().is_empty() {
         return Err("The recipe preview is missing its checksum. Preview it again.".to_string());
@@ -1829,10 +1924,7 @@ pub fn import_recipe(
     import_draft(app_data, input, expected_sha256, method_id, app)
 }
 
-pub fn update_imported_recipe(
-    app_data: &Path,
-    recipe: &Recipe,
-) -> Result<CatalogEntry, String> {
+pub fn update_imported_recipe(app_data: &Path, recipe: &Recipe) -> Result<CatalogEntry, String> {
     recipe.validate()?;
     let path = imported_path(app_data, &recipe.id);
     let raw = fs::read_to_string(&path)
@@ -1870,8 +1962,7 @@ pub fn remove_recipe(app_data: &Path, app_id: &str) -> Result<(), String> {
             "'{app_id}' is not an imported application and cannot be removed."
         ));
     }
-    fs::remove_file(&path)
-        .map_err(|err| format!("Failed to remove the imported recipe: {err}"))
+    fs::remove_file(&path).map_err(|err| format!("Failed to remove the imported recipe: {err}"))
 }
 
 pub(crate) fn store_imported(
@@ -2120,9 +2211,10 @@ fn npm_method(package: &NpmPackage) -> Method {
             index: None,
             extra_index: None,
             manager: Some("npm".to_string()),
-            executable: Some(
-                format!("{{install_dir}}/node_modules/.bin/{}", package.executable),
-            ),
+            executable: Some(format!(
+                "{{install_dir}}/node_modules/.bin/{}",
+                package.executable
+            )),
         }),
         script: None,
         universal: None,
@@ -2268,11 +2360,7 @@ fn candidate_recipe_with_readme(
                 Some(format) => (MethodKind::Universal, format.to_string()),
                 None => (method_kind(&choice.label), archive_suffix(&choice.asset)),
             };
-            let base = format!(
-                "{}-{}-{suffix}",
-                kind.as_str(),
-                choice.platform
-            );
+            let base = format!("{}-{}-{suffix}", kind.as_str(), choice.platform);
             let count = seen_ids.entry(base.clone()).or_insert(0);
             *count += 1;
             let id = if *count == 1 {
@@ -2307,9 +2395,8 @@ fn candidate_recipe_with_readme(
                 }
             }
             if method.when.os.is_empty() {
-                readme_platforms.extend(
-                    NPM_PLATFORMS.iter().map(|platform| (*platform).to_string()),
-                );
+                readme_platforms
+                    .extend(NPM_PLATFORMS.iter().map(|platform| (*platform).to_string()));
             } else {
                 readme_platforms.extend(method.when.os.iter().cloned());
             }
@@ -2369,10 +2456,7 @@ fn candidate_recipe_with_readme(
         ..Default::default()
     });
     if let Some(inference) = inference {
-        if inference.launch.is_some()
-            || !inference.cli.is_empty()
-            || inference.category.is_some()
-        {
+        if inference.launch.is_some() || !inference.cli.is_empty() || inference.category.is_some() {
             let usage = usage.get_or_insert_with(Usage::default);
             if let Some(launch) = &inference.launch {
                 usage.launch = Some(launch.clone());
@@ -2426,6 +2510,7 @@ fn candidate_recipe_with_readme(
         legacy_install: None,
         legacy_service: None,
         legacy_uninstall: None,
+        verification: None,
     };
     let analysis = DraftAnalysis {
         detected_platforms: detected.into_iter().collect(),
@@ -2478,10 +2563,10 @@ fn archive_suffix(asset_name: &str) -> String {
         (".7z", "7z"),
         (".tar", "tar"),
     ]
-        .into_iter()
-        .find(|(extension, _)| lower.ends_with(extension))
-        .map(|(_, label)| label.to_string())
-        .unwrap_or_else(|| "archive".to_string())
+    .into_iter()
+    .find(|(extension, _)| lower.ends_with(extension))
+    .map(|(_, label)| label.to_string())
+    .unwrap_or_else(|| "archive".to_string())
 }
 
 fn installer_format(asset_name: &str) -> Option<&'static str> {
@@ -2583,16 +2668,10 @@ pub(crate) fn snap_name_from_asset(asset: &str) -> Option<String> {
 pub(crate) fn flatpak_app_id_from_asset(asset: &str) -> Option<String> {
     let stem = asset.strip_suffix(".flatpak")?;
     let candidate = stem.split_once('_').map(|(name, _)| name).unwrap_or(stem);
-    (candidate.matches('.').count() >= 2 && !candidate.contains('-'))
-        .then(|| candidate.to_string())
+    (candidate.matches('.').count() >= 2 && !candidate.contains('-')).then(|| candidate.to_string())
 }
 
-fn universal_method(
-    repo: &str,
-    choice: &ReleaseAssetChoice,
-    format: &str,
-    id: String,
-) -> Method {
+fn universal_method(repo: &str, choice: &ReleaseAssetChoice, format: &str, id: String) -> Method {
     let platform = choice.platform.as_str();
     let asset = choice.asset.as_str();
     let (os, arch) = platform.split_once('-').unwrap_or((platform, ""));
@@ -2715,7 +2794,15 @@ fn asset_rank(name: &str) -> Option<(u8, Packaging)> {
         return Some((rank, Packaging::Archive));
     }
     const INSTALLERS: [&str; 9] = [
-        ".deb", ".rpm", ".appimage", ".snap", ".flatpak", ".exe", ".msi", ".dmg", ".pkg",
+        ".deb",
+        ".rpm",
+        ".appimage",
+        ".snap",
+        ".flatpak",
+        ".exe",
+        ".msi",
+        ".dmg",
+        ".pkg",
     ];
     INSTALLERS
         .iter()
@@ -2740,10 +2827,7 @@ fn asset_os(lower: &str) -> Option<&'static str> {
         (".pkg", "macos"),
         (".app", "macos"),
     ];
-    if let Some((_, os)) = FORMATS
-        .iter()
-        .find(|(suffix, _)| lower.ends_with(suffix))
-    {
+    if let Some((_, os)) = FORMATS.iter().find(|(suffix, _)| lower.ends_with(suffix)) {
         return Some(os);
     }
     // Order matters: check macOS before Windows so "darwin" cannot be read as
@@ -2754,7 +2838,10 @@ fn asset_os(lower: &str) -> Option<&'static str> {
     if has_token(lower, &["linux", "gnu", "musl"]) {
         return Some("linux");
     }
-    if has_token(lower, &["windows", "win32", "win64", "mingw", "msvc", "win"]) {
+    if has_token(
+        lower,
+        &["windows", "win32", "win64", "mingw", "msvc", "win"],
+    ) {
         return Some("windows");
     }
     None
@@ -2768,7 +2855,10 @@ fn asset_archs(lower: &str) -> Vec<&'static str> {
     if has_token(lower, &["aarch64", "arm64"]) {
         return vec!["aarch64"];
     }
-    if has_token(lower, &["x86_64", "x86-64", "amd64", "x64", "i386", "i686", "x86"]) {
+    if has_token(
+        lower,
+        &["x86_64", "x86-64", "amd64", "x64", "i386", "i686", "x86"],
+    ) {
         return vec!["x86_64"];
     }
     // Any other known architecture token means the asset does not target this
@@ -2776,11 +2866,43 @@ fn asset_archs(lower: &str) -> Vec<&'static str> {
     if has_token(
         lower,
         &[
-            "riscv64", "riscv32", "riscv", "rv64", "rv32", "loongarch64", "loongarch32",
-            "loongarch", "loong64", "ppc64le", "ppc64", "ppc32", "powerpc", "ppc", "s390x",
-            "s390", "mips64el", "mips64", "mipsel", "mips", "armv8l", "armv7", "armv6",
-            "armv5", "armhf", "armel", "aarch32", "arm", "wasm32", "wasm", "sparc64", "sparc",
-            "ia64", "m68k", "sh4", "alpha", "386",
+            "riscv64",
+            "riscv32",
+            "riscv",
+            "rv64",
+            "rv32",
+            "loongarch64",
+            "loongarch32",
+            "loongarch",
+            "loong64",
+            "ppc64le",
+            "ppc64",
+            "ppc32",
+            "powerpc",
+            "ppc",
+            "s390x",
+            "s390",
+            "mips64el",
+            "mips64",
+            "mipsel",
+            "mips",
+            "armv8l",
+            "armv7",
+            "armv6",
+            "armv5",
+            "armhf",
+            "armel",
+            "aarch32",
+            "arm",
+            "wasm32",
+            "wasm",
+            "sparc64",
+            "sparc",
+            "ia64",
+            "m68k",
+            "sh4",
+            "alpha",
+            "386",
         ],
     ) {
         return Vec::new();
@@ -2844,8 +2966,7 @@ fn draft_id(owner: &str, name: &str) -> String {
 fn github_repo_from_input(input: &str) -> Result<(String, String), String> {
     let url = reqwest::Url::parse(input.trim())
         .map_err(|_| "Enter a valid GitHub repository URL.".to_string())?;
-    github_repo_parts(&url)
-        .ok_or_else(|| "Enter a valid GitHub repository URL.".to_string())
+    github_repo_parts(&url).ok_or_else(|| "Enter a valid GitHub repository URL.".to_string())
 }
 
 fn draft_bytes(recipe: &Recipe) -> Result<Vec<u8>, String> {
@@ -2922,7 +3043,10 @@ mod tests {
 
     #[test]
     fn derives_launch_commands_from_bundle_names() {
-        assert_eq!(snap_name_from_asset("demo_1.0_amd64.snap").as_deref(), Some("demo"));
+        assert_eq!(
+            snap_name_from_asset("demo_1.0_amd64.snap").as_deref(),
+            Some("demo")
+        );
         assert!(snap_name_from_asset("demo-1.0-linux-x86_64.snap").is_none());
         assert_eq!(
             flatpak_app_id_from_asset("org.example.App.flatpak").as_deref(),
@@ -2968,8 +3092,14 @@ mod tests {
         let recipes = super::bundled().unwrap();
         assert_eq!(recipes.len(), 1);
         assert_eq!(recipes[0].id, "ollama");
-        assert!(recipes[0].methods.iter().any(|m| m.kind == MethodKind::Release));
-        assert!(recipes[0].methods.iter().any(|m| m.kind == MethodKind::Container));
+        assert!(recipes[0]
+            .methods
+            .iter()
+            .any(|m| m.kind == MethodKind::Release));
+        assert!(recipes[0]
+            .methods
+            .iter()
+            .any(|m| m.kind == MethodKind::Container));
         assert_eq!(
             recipes[0].icon_url(None).as_deref(),
             Some("https://github.com/ollama.png?size=200")
@@ -3106,13 +3236,8 @@ mod tests {
     #[test]
     fn asset_rank_skips_deltas_and_sources() {
         assert!(super::asset_rank("BeefTV-v2.1.2-linux-amd64.zip").is_some());
-        assert!(
-            super::asset_rank("BeefTV-v2.1.2-linux-amd64-from-v2.1.1.delta.zip").is_none()
-        );
-        assert!(super::asset_rank(
-            "BeefTV-v2.1.2-ffprobe-darwin-amd64-sources.tar.gz"
-        )
-        .is_none());
+        assert!(super::asset_rank("BeefTV-v2.1.2-linux-amd64-from-v2.1.1.delta.zip").is_none());
+        assert!(super::asset_rank("BeefTV-v2.1.2-ffprobe-darwin-amd64-sources.tar.gz").is_none());
         assert!(super::asset_rank("app-linux-amd64.sha256").is_none());
     }
 
@@ -3203,10 +3328,7 @@ mod tests {
         assert!(!availability.supported);
         assert!(availability.unusable);
         assert!(
-            availability
-                .hint
-                .unwrap()
-                .contains("macos"),
+            availability.hint.unwrap().contains("macos"),
             "the hint should name the platforms the release publishes for"
         );
     }
@@ -3330,9 +3452,12 @@ mod tests {
     #[test]
     fn supported_recipe_is_usable() {
         let recipe = parse(base_recipe());
-        let availability =
-            super::Availability::describe(&recipe, "linux-x86_64", &super::DraftAnalysis::default())
-                .unwrap();
+        let availability = super::Availability::describe(
+            &recipe,
+            "linux-x86_64",
+            &super::DraftAnalysis::default(),
+        )
+        .unwrap();
         assert!(availability.supported);
         assert!(!availability.unusable);
         assert!(availability.hint.is_none());
@@ -3341,9 +3466,12 @@ mod tests {
     #[test]
     fn other_platform_recipe_reports_a_hint() {
         let recipe = parse(base_recipe());
-        let availability =
-            super::Availability::describe(&recipe, "macos-aarch64", &super::DraftAnalysis::default())
-                .unwrap();
+        let availability = super::Availability::describe(
+            &recipe,
+            "macos-aarch64",
+            &super::DraftAnalysis::default(),
+        )
+        .unwrap();
         assert!(!availability.supported);
         assert!(availability.unusable);
         assert!(availability.hint.unwrap().contains("linux"));
@@ -3400,7 +3528,12 @@ mod tests {
         // but does not produce an install method this version can execute.
         assert_eq!(
             analysis.detected_platforms,
-            vec!["linux-aarch64", "linux-x86_64", "macos-aarch64", "macos-x86_64"]
+            vec![
+                "linux-aarch64",
+                "linux-x86_64",
+                "macos-aarch64",
+                "macos-x86_64"
+            ]
         );
         assert!(analysis.installer_only);
         assert!(recipe.validate().is_ok());
@@ -3429,8 +3562,7 @@ mod tests {
             ],
         };
 
-        let (recipe, _, analysis) =
-            super::candidate_recipe("yetone", &repo, Some(&release), None);
+        let (recipe, _, analysis) = super::candidate_recipe("yetone", &repo, Some(&release), None);
         assert_eq!(
             analysis.detected_platforms,
             vec!["linux-x86_64", "macos-x86_64", "windows-x86_64"]
@@ -3506,8 +3638,7 @@ mod tests {
             ],
         };
 
-        let (recipe, _, _) =
-            super::candidate_recipe("storytold", &repo, Some(&release), None);
+        let (recipe, _, _) = super::candidate_recipe("storytold", &repo, Some(&release), None);
         assert_eq!(recipe.methods.len(), 4);
         if let Err(error) = recipe.validate() {
             panic!("recipe should validate: {error}");
@@ -3522,9 +3653,9 @@ mod tests {
             .iter()
             .filter(|method| method.kind == MethodKind::Release)
             .all(|method| method
-            .label
-            .as_deref()
-            .is_some_and(|label| !label.contains("{version}"))));
+                .label
+                .as_deref()
+                .is_some_and(|label| !label.contains("{version}"))));
         let appimage = linux
             .iter()
             .find(|method| method.kind == MethodKind::Universal)
@@ -3571,8 +3702,7 @@ mod tests {
             ],
         };
 
-        let (recipe, _, analysis) =
-            super::candidate_recipe("owner", &repo, Some(&release), None);
+        let (recipe, _, analysis) = super::candidate_recipe("owner", &repo, Some(&release), None);
         assert_eq!(recipe.methods.len(), 5);
         if let Err(error) = recipe.validate() {
             panic!("recipe should validate: {error}");
@@ -3941,12 +4071,8 @@ mod tests {
             source: "artifact".to_string(),
             confidence: "high".to_string(),
         };
-        let (recipe, _, _) = super::candidate_recipe(
-            "glanderness",
-            &repo,
-            Some(&release),
-            Some(&inference),
-        );
+        let (recipe, _, _) =
+            super::candidate_recipe("glanderness", &repo, Some(&release), Some(&inference));
         assert_eq!(recipe.category, Some(super::Category::DesktopApp));
         let usage = recipe.usage.as_ref().unwrap();
         assert!(usage.inferred);
@@ -3990,12 +4116,8 @@ mod tests {
             source: "artifact".to_string(),
             confidence: "high".to_string(),
         };
-        let (recipe, _, _) = super::candidate_recipe(
-            "multica-ai",
-            &repo,
-            Some(&release),
-            Some(&inference),
-        );
+        let (recipe, _, _) =
+            super::candidate_recipe("multica-ai", &repo, Some(&release), Some(&inference));
         assert_eq!(recipe.category, None);
         recipe.validate().unwrap();
     }
@@ -4123,11 +4245,7 @@ mod tests {
                 true,
             ),
             ("llm-runtime", json!({}), false),
-            (
-                "web-ui",
-                json!({ "ui_url": "http://127.0.0.1:3000" }),
-                true,
-            ),
+            ("web-ui", json!({ "ui_url": "http://127.0.0.1:3000" }), true),
             ("web-ui", json!({}), false),
             (
                 "image-generation",
@@ -4183,7 +4301,11 @@ mod tests {
         assert_eq!(urls.len(), 4);
         assert!(urls.contains(&"http://127.0.0.1:3000".to_string()));
         assert!(urls.contains(&"https://docs.example.com".to_string()));
-        assert!(recipe.usage.as_ref().unwrap().declares("http://127.0.0.1:11434"));
+        assert!(recipe
+            .usage
+            .as_ref()
+            .unwrap()
+            .declares("http://127.0.0.1:11434"));
         assert!(!recipe
             .usage
             .as_ref()
@@ -4236,10 +4358,8 @@ mod tests {
     }
 
     fn temp_catalog_dir(label: &str) -> std::path::PathBuf {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-catalog-{label}-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-catalog-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         directory
@@ -4262,8 +4382,7 @@ mod tests {
                 size: 0,
             }],
         };
-        let readme =
-            "## Installation\n\n```bash\nnpx demo@1.0.0\ndocker compose up -d\n```\n";
+        let readme = "## Installation\n\n```bash\nnpx demo@1.0.0\ndocker compose up -d\n```\n";
         let paths = vec!["compose.yaml".to_string()];
         let (recipe, warnings, _) = super::candidate_recipe_with_readme(
             "acme",
@@ -4285,10 +4404,7 @@ mod tests {
                 .as_ref()
                 .is_some_and(|language| language.package == "demo")
         }));
-        assert!(recipe
-            .methods
-            .iter()
-            .any(|method| method.compose.is_some()));
+        assert!(recipe.methods.iter().any(|method| method.compose.is_some()));
         assert!(warnings.iter().any(|warning| warning.contains("README")));
         if let Err(error) = recipe.validate() {
             panic!("README-derived recipe should validate: {error}");
@@ -4315,7 +4431,6 @@ mod tests {
         assert!(find(&directory, "demo").is_err());
         std::fs::remove_dir_all(&directory).unwrap();
     }
-
 
     #[test]
     fn t3code_release_assets_yield_linux_methods_on_their_own() {
@@ -4376,11 +4491,17 @@ mod tests {
             tag_name: "v1.0.0".to_string(),
             assets: vec![asset("app-1.0.0-linux-x64.tar.gz", 250_000_000)],
         };
-        assert!(!super::inference_archive_inspectable(&too_big, "linux-x86_64"));
+        assert!(!super::inference_archive_inspectable(
+            &too_big,
+            "linux-x86_64"
+        ));
         let web_only = crate::github::ReleaseInfo {
             tag_name: "v0.1.18".to_string(),
             assets: vec![asset("t3-0.1.18-linux-x64.tar.gz", 0)],
         };
-        assert!(!super::inference_archive_inspectable(&web_only, "linux-x86_64"));
+        assert!(!super::inference_archive_inspectable(
+            &web_only,
+            "linux-x86_64"
+        ));
     }
 }

@@ -31,6 +31,10 @@ export type AppSummary = {
   startReason: string | null
   /** Newest published version when it is newer than the installed one. */
   updateAvailable: string | null
+  /** Smoke-verified environment scopes from recipe metadata. */
+  verificationScopes: string[]
+  /** Nightly drift warning when the recipe is marked stale. */
+  verificationStale: string | null
 }
 
 export type UsageApi = {

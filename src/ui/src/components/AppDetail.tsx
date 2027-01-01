@@ -462,6 +462,33 @@ export function AppDetail({
                   : 'Not monitored'}
               </span>
             </div>
+            <div className="detail-row">
+              <span>Smoke verification</span>
+              <span>
+                {detail.verificationStale ? (
+                  <span
+                    className="usage-badge usage-badge--stale"
+                    title={detail.verificationStale}
+                  >
+                    Stale
+                  </span>
+                ) : detail.verificationScopes.length > 0 ? (
+                  detail.verificationScopes.map((scope) => (
+                    <span
+                      key={scope}
+                      className="usage-badge usage-badge--verified"
+                    >
+                      {scope}
+                    </span>
+                  ))
+                ) : (
+                  'Not smoke-verified'
+                )}
+              </span>
+            </div>
+            {detail.verificationStale && (
+              <p className="usage-note">{detail.verificationStale}</p>
+            )}
             {detail.sourceUrl && (
               <div className="detail-row">
                 <span>Recipe source</span>

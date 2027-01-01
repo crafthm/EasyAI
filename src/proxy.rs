@@ -36,7 +36,7 @@ pub fn init() {
 /// including the Vite HMR WebSocket, when a GNOME system proxy is configured,
 /// so the webview gets its own proxy-free network stack. The Rust HTTP client
 /// keeps using the desktop proxy through the environment set by [`init`].
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "desktop"))]
 pub fn disable_webview_proxy(window: &tauri::WebviewWindow) {
     let _ = window.with_webview(|webview| {
         use webkit2gtk::{WebContextExt, WebViewExt, WebsiteDataManagerExt};
@@ -84,9 +84,7 @@ fn has_env_proxy() -> bool {
         "all_proxy",
     ]
     .iter()
-    .any(|key| {
-        std::env::var_os(key).is_some_and(|value| !value.is_empty())
-    })
+    .any(|key| std::env::var_os(key).is_some_and(|value| !value.is_empty()))
 }
 
 #[cfg(target_os = "linux")]
@@ -96,7 +94,8 @@ fn desktop_proxy() -> Option<String> {
     if gsettings("org.gnome.system.proxy", "mode").as_deref() != Some("manual") {
         return None;
     }
-    let same_proxy = gsettings("org.gnome.system.proxy", "use-same-proxy").as_deref() == Some("true");
+    let same_proxy =
+        gsettings("org.gnome.system.proxy", "use-same-proxy").as_deref() == Some("true");
     let mut host = gsettings("org.gnome.system.proxy.https", "host");
     let mut port = gsettings("org.gnome.system.proxy.https", "port");
     if same_proxy || matches!(host.as_deref(), None | Some("")) {

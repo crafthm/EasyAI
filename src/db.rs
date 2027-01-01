@@ -164,7 +164,6 @@ fn has_column(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<
     Ok(false)
 }
 
-
 pub struct RepoInfo {
     pub id: i64,
     pub full_name: String,
@@ -263,7 +262,11 @@ fn normalize_stored_version(value: String) -> String {
                 return None;
             }
             let rest: Vec<&str> = parts.collect();
-            if rest.is_empty() || !rest.iter().all(|part| part.chars().all(|ch| ch.is_ascii_digit())) {
+            if rest.is_empty()
+                || !rest
+                    .iter()
+                    .all(|part| part.chars().all(|ch| ch.is_ascii_digit()))
+            {
                 return None;
             }
             Some(candidate.to_string())
@@ -375,7 +378,10 @@ pub fn update_installed_state(
 
 pub fn delete_installed(path: &Path, app_id: &str) -> rusqlite::Result<()> {
     let conn = Connection::open(path)?;
-    conn.execute("DELETE FROM installed_apps WHERE app_id = ?1", params![app_id])?;
+    conn.execute(
+        "DELETE FROM installed_apps WHERE app_id = ?1",
+        params![app_id],
+    )?;
     Ok(())
 }
 
@@ -394,9 +400,8 @@ pub fn get_setting(path: &Path, key: &str) -> rusqlite::Result<Option<String>> {
 /// query instead of one connection per key.
 pub fn settings_with_prefix(path: &Path, prefix: &str) -> rusqlite::Result<Vec<(String, String)>> {
     let conn = Connection::open(path)?;
-    let mut statement = conn.prepare(
-        "SELECT key, value FROM settings WHERE substr(key, 1, ?1) = ?2 ORDER BY key",
-    )?;
+    let mut statement =
+        conn.prepare("SELECT key, value FROM settings WHERE substr(key, 1, ?1) = ?2 ORDER BY key")?;
     let mut rows = statement.query(params![prefix.len() as i64, prefix])?;
     let mut found = Vec::new();
     while let Some(row) = rows.next()? {
@@ -515,11 +520,7 @@ pub fn start_command(path: &Path, app_id: &str) -> Option<Vec<String>> {
         .filter(|command| !command.is_empty())
 }
 
-pub fn set_start_command(
-    path: &Path,
-    app_id: &str,
-    command: &[String],
-) -> rusqlite::Result<()> {
+pub fn set_start_command(path: &Path, app_id: &str, command: &[String]) -> rusqlite::Result<()> {
     let key = format!("{START_COMMAND_PREFIX}{app_id}");
     if command.is_empty() {
         // An empty value means "use the recipe's own start behavior".
@@ -721,10 +722,8 @@ mod tests {
 
     #[test]
     fn a_reader_is_not_blocked_by_an_open_write_transaction() {
-        let path = std::env::temp_dir().join(format!(
-            "easyai-db-reader-test-{}.db",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("easyai-db-reader-test-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         init(&path).unwrap();
 
@@ -913,8 +912,16 @@ mod tests {
         assert_eq!(job.state, "succeeded");
         assert!(job.finished_at.is_some());
 
-        let stale_id =
-            create_job(&path, "ollama", "start", "ui", "", Some("release-linux"), None).unwrap();
+        let stale_id = create_job(
+            &path,
+            "ollama",
+            "start",
+            "ui",
+            "",
+            Some("release-linux"),
+            None,
+        )
+        .unwrap();
         let changed = mark_running_jobs_failed(&path, "Interrupted by application exit.").unwrap();
         assert_eq!(changed, 1);
         let stale = get_job(&path, stale_id).unwrap().unwrap();
@@ -927,10 +934,8 @@ mod tests {
 
     #[test]
     fn prune_jobs_keeps_newest_and_returns_log_paths() {
-        let path = std::env::temp_dir().join(format!(
-            "easyai-db-prune-test-{}.db",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("easyai-db-prune-test-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         init(&path).unwrap();
 
@@ -959,10 +964,8 @@ mod tests {
 
     #[test]
     fn removed_apps_accumulate_without_duplicates() {
-        let path = std::env::temp_dir().join(format!(
-            "easyai-db-removed-test-{}.db",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("easyai-db-removed-test-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         init(&path).unwrap();
         assert!(removed_apps(&path).is_empty());
@@ -999,10 +1002,8 @@ mod tests {
 
     #[test]
     fn settings_roundtrip() {
-        let path = std::env::temp_dir().join(format!(
-            "easyai-db-settings-test-{}.db",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("easyai-db-settings-test-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         init(&path).unwrap();
         assert!(get_setting(&path, "method_tiers").unwrap().is_none());
@@ -1016,10 +1017,8 @@ mod tests {
 
     #[test]
     fn usage_checks_roundtrip() {
-        let path = std::env::temp_dir().join(format!(
-            "easyai-db-usage-test-{}.db",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("easyai-db-usage-test-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         init(&path).unwrap();
         upsert_usage_check(

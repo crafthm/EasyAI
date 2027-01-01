@@ -1,13 +1,13 @@
 use std::cmp::Ordering;
 use std::path::Path;
 use std::process::Command;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter};
 
 use crate::catalog::{self, Method};
 use crate::db;
+use crate::events::EventSink;
 use crate::github;
 
 /// How long to wait between automatic background checks. GitHub's
@@ -118,10 +118,7 @@ fn flush(tokens: &mut Vec<Token>, current: &mut String, numeric: bool) {
 
 /// Drops the `v` prefix GitHub tags usually carry.
 fn normalize_tag(tag: &str) -> String {
-    tag.trim()
-        .trim_start_matches(['v', 'V'])
-        .trim()
-        .to_string()
+    tag.trim().trim_start_matches(['v', 'V']).trim().to_string()
 }
 
 struct Latest {
@@ -183,20 +180,13 @@ fn latest_npm(method: &Method) -> Result<Latest, String> {
                 .map(|language| language.package.clone())
         })
         .ok_or_else(|| "The npm update source has no package name.".to_string())?;
-    crate::proxy::init();
-    let client = reqwest::blocking::Client::builder()
-        .user_agent("EasyAI/0.1")
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|err| format!("Failed to create HTTP client: {err}"))?;
-    let response = client
-        .get(format!("https://registry.npmjs.org/{package}/latest"))
-        .send()
-        .map_err(|err| format!("Could not reach the npm registry: {err}"))?;
-    if !response.status().is_success() {
+    let response =
+        crate::artifact::fetch(&format!("https://registry.npmjs.org/{package}/latest"), &[])
+            .map_err(|err| format!("Could not reach the npm registry: {err}"))?;
+    if !response.is_success() {
         return Err(format!(
             "npm registry returned {} for {package}.",
-            response.status()
+            response.status
         ));
     }
     let json: serde_json::Value = response
@@ -333,7 +323,7 @@ pub fn cached(db_path: &Path, app_id: &str) -> Option<UpdateStatus> {
 /// Checks every installed application, emitting an event for each one that has
 /// a newer version. Failures are skipped: one unreachable repository must not
 /// stop the sweep.
-pub fn check_all(app: &AppHandle, db_path: &Path, app_data: &Path) -> Vec<UpdateStatus> {
+pub fn check_all(sink: &dyn EventSink, db_path: &Path, app_data: &Path) -> Vec<UpdateStatus> {
     let records = db::list_installed(db_path).unwrap_or_default();
     let mut statuses = Vec::new();
     for record in records.into_iter().take(MAX_CHECKS_PER_RUN) {
@@ -345,7 +335,7 @@ pub fn check_all(app: &AppHandle, db_path: &Path, app_data: &Path) -> Vec<Update
             }
         };
         if status.available {
-            emit(app, &status);
+            emit(sink, &status);
         }
         statuses.push(status);
     }
@@ -377,23 +367,20 @@ fn store(db_path: &Path, status: &UpdateStatus) {
             return;
         }
     };
-    if let Err(err) = db::set_setting(
-        db_path,
-        &format!("{CACHE_PREFIX}{}", status.app_id),
-        &json,
-    ) {
+    if let Err(err) = db::set_setting(db_path, &format!("{CACHE_PREFIX}{}", status.app_id), &json) {
         log::warn!("Failed to cache the update status: {err}");
     }
 }
 
-fn emit(app: &AppHandle, status: &UpdateStatus) {
-    let _ = app.emit(
+fn emit(sink: &dyn EventSink, status: &UpdateStatus) {
+    sink.emit(
         "app-update-available",
-        UpdateEvent {
+        serde_json::to_value(UpdateEvent {
             app_id: status.app_id.clone(),
             installed_version: status.installed_version.clone(),
             latest_version: status.latest_version.clone(),
-        },
+        })
+        .unwrap_or(serde_json::Value::Null),
     );
 }
 
@@ -465,7 +452,10 @@ mod tests {
     fn sorts_prereleases_before_the_release() {
         assert_eq!(compare_versions("1.0.0-beta", "1.0.0"), Ordering::Less);
         assert_eq!(compare_versions("1.0.0", "1.0.0-beta"), Ordering::Greater);
-        assert_eq!(compare_versions("1.0.0-beta", "1.0.0-alpha"), Ordering::Greater);
+        assert_eq!(
+            compare_versions("1.0.0-beta", "1.0.0-alpha"),
+            Ordering::Greater
+        );
     }
 
     #[test]

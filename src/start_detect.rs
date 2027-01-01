@@ -15,9 +15,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 
 use crate::catalog::{DetachMode, HealthCheck};
-use crate::methods::{
-    self, classify_early_exit, launch_executables, log_excerpt, EarlyExitKind,
-};
+use crate::methods::{self, classify_early_exit, launch_executables, log_excerpt, EarlyExitKind};
 
 const HELP_TIMEOUT: Duration = Duration::from_secs(2);
 const PROBE_DURATION: Duration = Duration::from_millis(1500);
@@ -29,7 +27,14 @@ const LONG_RUNNING: &[&str] = &[
     "serve", "server", "start", "run", "up", "daemon", "listen", "watch", "agent",
 ];
 const SECONDARY: &[&str] = &[
-    "start", "stop", "run", "status", "restart", "up", "serve", "foreground",
+    "start",
+    "stop",
+    "run",
+    "status",
+    "restart",
+    "up",
+    "serve",
+    "foreground",
 ];
 const FOREGROUND_FLAGS: &[&str] = &[
     "--foreground",
@@ -67,7 +72,10 @@ fn is_command_word(word: &str) -> bool {
         && word
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
-        && word.chars().next().is_some_and(|ch| ch.is_ascii_alphabetic())
+        && word
+            .chars()
+            .next()
+            .is_some_and(|ch| ch.is_ascii_alphabetic())
 }
 
 fn push_unique(chains: &mut Vec<Vec<String>>, chain: Vec<String>) {
@@ -206,14 +214,15 @@ pub fn detect_candidates(install_dir: &Path, app_name: &str) -> Vec<StartCandida
             // A status command is only meaningful for a group/action pair such
             // as `daemon start`. Its exit code is often 0 even when stopped, so
             // require the word "running" in the output as well.
-            let status_health = (chain.len() == 2 && chain[1] == "start" && has_status).then(|| {
-                let mut status = vec![placeholder.clone(), chain[0].clone()];
-                status.push("status".to_string());
-                HealthCheck::ExecOutput {
-                    command: status,
-                    contains: "running".to_string(),
-                }
-            });
+            let status_health =
+                (chain.len() == 2 && chain[1] == "start" && has_status).then(|| {
+                    let mut status = vec![placeholder.clone(), chain[0].clone()];
+                    status.push("status".to_string());
+                    HealthCheck::ExecOutput {
+                        command: status,
+                        contains: "running".to_string(),
+                    }
+                });
 
             // A foreground variant keeps the process attached to EasyAI's
             // process group, so it is always preferred over a daemonizing one.
@@ -244,9 +253,8 @@ pub fn detect_candidates(install_dir: &Path, app_name: &str) -> Vec<StartCandida
             } else {
                 HealthCheck::Process
             };
-            let stop_command = daemonizing.then(|| {
-                vec![placeholder.clone(), chain[0].clone(), "stop".to_string()]
-            });
+            let stop_command = daemonizing
+                .then(|| vec![placeholder.clone(), chain[0].clone(), "stop".to_string()]);
             result.push(StartCandidate {
                 command,
                 health,
@@ -302,7 +310,10 @@ fn probe_log_path() -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .map(|value| value.as_nanos())
         .unwrap_or_default();
-    std::env::temp_dir().join(format!("easyai-start-probe-{}-{stamp}.log", std::process::id()))
+    std::env::temp_dir().join(format!(
+        "easyai-start-probe-{}-{stamp}.log",
+        std::process::id()
+    ))
 }
 
 fn read_probe_output(path: &Path) -> String {
@@ -428,10 +439,7 @@ FLAGS
     fn detection_finds_foreground_flags_in_subcommand_help() {
         use std::os::unix::fs::PermissionsExt;
 
-        let dir = std::env::temp_dir().join(format!(
-            "easyai-start-detect-{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("easyai-start-detect-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let binary = dir.join("tool");
@@ -548,21 +556,22 @@ esac\n",
 
     #[test]
     fn verification_rejects_a_one_shot_help_cli() {
-        let dir = std::env::temp_dir().join(format!(
-            "easyai-probe-cli-{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("easyai-probe-cli-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let binary = dir.join("tool");
-        fs::write(&binary, "#!/bin/sh\necho USAGE\necho '  tool <command> --help'\n").unwrap();
+        fs::write(
+            &binary,
+            "#!/bin/sh\necho USAGE\necho '  tool <command> --help'\n",
+        )
+        .unwrap();
         use std::os::unix::fs::PermissionsExt;
         let mut permissions = fs::metadata(&binary).unwrap().permissions();
         permissions.set_mode(0o755);
         fs::set_permissions(&binary, permissions).unwrap();
 
-        let result = verify_command(&vec![binary.to_string_lossy().to_string()], "/tmp", &dir)
-            .unwrap();
+        let result =
+            verify_command(&vec![binary.to_string_lossy().to_string()], "/tmp", &dir).unwrap();
         assert!(!result.ok);
         assert!(result.reason.contains("one-shot"));
 

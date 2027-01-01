@@ -224,13 +224,11 @@ fn analyze<'a>(
             entry: BundleEntry {
                 id: recipe.id.clone(),
                 name: recipe.name.clone(),
-                version: record
-                    .map(|record| record.version.clone())
-                    .or_else(|| {
-                        app.installed
-                            .as_ref()
-                            .map(|installed| installed.version.clone())
-                    }),
+                version: record.map(|record| record.version.clone()).or_else(|| {
+                    app.installed
+                        .as_ref()
+                        .map(|installed| installed.version.clone())
+                }),
                 method_id,
                 status: status.to_string(),
                 message,
@@ -263,10 +261,8 @@ mod tests {
     }"#;
 
     fn temp_root(name: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!(
-            "easyai-bundle-{name}-{}",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("easyai-bundle-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
         path

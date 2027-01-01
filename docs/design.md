@@ -84,6 +84,49 @@ guided, reversible operation, and extends the same operations to other machines 
 The engine is a Rust library (`src/lib.rs`) used by both the desktop binary and a headless
 `easyai-agent` binary, so probe/resolve/install/service logic is identical locally and remotely.
 
+### 3.1 Authoring-time vs runtime boundary
+
+The system splits into two separated worlds:
+
+- **Runtime** (user machine): React UI → Tauri commands → deterministic engine. No LLM and no
+  test/generation logic ever runs here. It consumes only recipes that passed the authoring gates,
+  and keeps its own machine-level checks (health check, `usage_check`, uninstall preview).
+- **Authoring time** (repo / CI / contributor machines): recipe production — rule inference,
+  package-metadata conversion, LLM generation, community PRs — followed by verification gates
+  (schema lint → smoke harness → human review) before a recipe enters the signed catalog. This
+  pipeline keeps running after the app ships, because recipes are data distributed independently.
+
+```
+        authoring time                                runtime (user machine)
+
+  recipe sources: inference / conversion /
+  LLM generation / community PRs                      React UI
+        │ schema lint                                   │ invoke
+        ▼                                               ▼
+  CI gates: L1 unit/lint · L2 smoke (pinned) ·    commands.rs (Tauri adapter)
+  L3 nightly drift sweep (live)                         │
+        │                                               │
+        ▼                                               │
+  smoke harness ── drives the same engine ─────────────►│
+  (disposable containers)                               ▼
+        │ pass                                    engine: resolve / methods /
+        ▼                                       lifecycle / jobs / update
+  signed catalog ── verified recipes ─────────►       │
+                                                      ▼
+                                                OS / package managers / docker
+                                                + runtime checks (health /
+                                                  usage_check / uninstall preview)
+```
+
+The smoke harness is a **second client of the same engine**, parallel to `commands.rs`: it
+replaces the caller (UI + human → automated driver) and the environment (user machine →
+disposable container), and never duplicates engine logic. Invariants: all non-determinism
+(LLM, inference improvements) stays at authoring time and reaches runtime only as gated data;
+a smoke pass declares its verified scope (image × method), not an all-platform guarantee.
+Full design: [smoke-harness.md](smoke-harness.md). Note the term "harness" in
+[harness-options.md](harness-options.md) refers to the runtime execution/diagnosis harness
+(Options A–C); the smoke harness drives Option A's tool contract at authoring time.
+
 ## 4. Core concepts
 
 ### 4.1 Recipe
@@ -470,6 +513,7 @@ docs/                     # design, recipe schema, catalog policy
 - **Resolver:** table-driven tests over fixture hardware profiles; no system calls.
 - **Recipes:** schema validation + lint in CI; each recipe has a smoke test that runs install →
   health check → uninstall in a container for Linux, plus macOS/Windows runners where cheap.
+  Harness and CI design: [smoke-harness.md](smoke-harness.md).
 - **Step generation:** snapshot tests for generated commands/units.
 - **Job engine:** failure-injection tests (network drop, non-zero exit, cancel mid-download,
   health check timeout) asserting rollback leaves a clean state.

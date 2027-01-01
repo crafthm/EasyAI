@@ -1,11 +1,12 @@
 use std::fs;
 use std::path::Path;
-use std::time::Duration;
 
 use serde::Deserialize;
+#[cfg(feature = "desktop")]
 use tauri::State;
 
 use crate::db::{self, RepoInfo};
+#[cfg(feature = "desktop")]
 use crate::AppState;
 
 #[derive(Deserialize)]
@@ -43,6 +44,7 @@ struct GithubLicense {
     spdx_id: Option<String>,
 }
 
+#[cfg(feature = "desktop")]
 #[tauri::command]
 pub async fn add_repo(state: State<'_, AppState>, url: String) -> Result<String, String> {
     let db_path = state.db_path.clone();
@@ -103,9 +105,8 @@ fn add_repo_blocking(db_path: &Path, url: &str) -> Result<String, String> {
 /// Accepts `https://github.com/{owner}/{repo}` with an optional `.git` suffix
 /// or trailing slash, and returns `(owner, repo)`.
 fn parse_repo_url(input: &str) -> Result<(String, String), String> {
-    let invalid = || {
-        "Enter a valid GitHub repository URL, e.g. https://github.com/owner/repo.".to_string()
-    };
+    let invalid =
+        || "Enter a valid GitHub repository URL, e.g. https://github.com/owner/repo.".to_string();
 
     let url = reqwest::Url::parse(input.trim()).map_err(|_| invalid())?;
     if url.scheme() != "https" || url.host_str() != Some("github.com") {
@@ -149,14 +150,6 @@ fn download_dir() -> Result<std::path::PathBuf, String> {
     exe.parent()
         .map(Path::to_path_buf)
         .ok_or_else(|| "Failed to locate the application directory.".to_string())
-}
-
-fn http_client() -> Result<reqwest::blocking::Client, String> {
-    reqwest::blocking::Client::builder()
-        .user_agent("EasyAI/0.1")
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|err| format!("Failed to create HTTP client: {err}"))
 }
 
 /// Metadata used to create a draft catalog entry when a repository does not
@@ -220,19 +213,18 @@ pub fn latest_release(owner: &str, name: &str) -> Result<Option<ReleaseInfo>, St
 }
 
 fn latest_release_api(owner: &str, name: &str) -> Result<Option<ReleaseInfo>, String> {
-    let response = http_client()?
-        .get(format!(
-            "https://api.github.com/repos/{owner}/{name}/releases/latest"
-        ))
-        .send()
-        .map_err(|err| format!("Could not reach GitHub: {err}"))?;
+    let response = crate::artifact::fetch(
+        &format!("https://api.github.com/repos/{owner}/{name}/releases/latest"),
+        &[],
+    )
+    .map_err(|err| format!("Could not reach GitHub: {err}"))?;
 
-    let status = response.status();
-    if status.as_u16() == 404 {
+    let status = response.status;
+    if status == 404 {
         return Ok(None);
     }
-    if !status.is_success() {
-        return Err(match status.as_u16() {
+    if !response.is_success() {
+        return Err(match status {
             403 => "GitHub API rate limit exceeded. Try again later.".to_string(),
             _ => format!("GitHub API returned {status}."),
         });
@@ -247,29 +239,36 @@ fn latest_release_api(owner: &str, name: &str) -> Result<Option<ReleaseInfo>, St
 /// Resolves the latest release from the public web pages. A redirect that
 /// does not land on a tag means the repository has no published release.
 fn latest_release_web(owner: &str, name: &str) -> Result<Option<ReleaseInfo>, String> {
-    let client = http_client()?;
-    let response = client
-        .get(format!("https://github.com/{owner}/{name}/releases/latest"))
-        .send()
-        .map_err(|err| format!("Could not reach GitHub: {err}"))?;
-    let status = response.status();
-    if status.as_u16() == 404 {
+    let response = crate::artifact::fetch(
+        &format!("https://github.com/{owner}/{name}/releases/latest"),
+        &[],
+    )
+    .map_err(|err| format!("Could not reach GitHub: {err}"))?;
+    if response.status == 404 {
         return Ok(None);
     }
-    if !status.is_success() {
-        return Err(format!("GitHub returned {status} for the release page."));
+    if !response.is_success() {
+        return Err(format!(
+            "GitHub returned {} for the release page.",
+            response.status
+        ));
     }
-    let Some(tag) = release_tag_from_url(response.url()) else {
+    let final_url = response
+        .final_url
+        .as_deref()
+        .and_then(|url| reqwest::Url::parse(url).ok());
+    let Some(tag) = final_url.as_ref().and_then(release_tag_from_url) else {
         return Ok(None);
     };
-    let html = client
-        .get(format!(
-            "https://github.com/{owner}/{name}/releases/expanded_assets/{tag}"
-        ))
-        .send()
-        .map_err(|err| format!("Could not reach GitHub: {err}"))?
-        .error_for_status()
-        .map_err(|err| format!("GitHub asset list failed: {err}"))?
+    let html = crate::artifact::fetch(
+        &format!("https://github.com/{owner}/{name}/releases/expanded_assets/{tag}"),
+        &[],
+    )
+    .map_err(|err| format!("Could not reach GitHub: {err}"))?;
+    if !html.is_success() {
+        return Err(format!("GitHub asset list failed: {}", html.status));
+    }
+    let html = html
         .text()
         .map_err(|err| format!("Could not read the release asset list: {err}"))?;
     Ok(Some(ReleaseInfo {
@@ -304,10 +303,7 @@ fn release_assets_from_html(html: &str, owner: &str, name: &str, tag: &str) -> V
         let file = &rest[..end];
         // GitHub appends query strings to download links (`?download=1`).
         let file = file.split(['?', '#']).next().unwrap_or("");
-        if file.is_empty()
-            || file.contains('/')
-            || assets.iter().any(|asset| asset.name == file)
-        {
+        if file.is_empty() || file.contains('/') || assets.iter().any(|asset| asset.name == file) {
             continue;
         }
         assets.push(ReleaseAsset {
@@ -418,14 +414,12 @@ fn find_logo(owner: &str, name: &str, branch: &str) -> Result<Option<String>, St
 }
 
 fn fetch_tree(owner: &str, name: &str, branch: &str) -> Option<Vec<GithubTreeEntry>> {
-    let response = http_client()
-        .ok()?
-        .get(format!(
-            "https://api.github.com/repos/{owner}/{name}/git/trees/{branch}?recursive=1"
-        ))
-        .send()
-        .ok()?;
-    if !response.status().is_success() {
+    let response = crate::artifact::fetch(
+        &format!("https://api.github.com/repos/{owner}/{name}/git/trees/{branch}?recursive=1"),
+        &[],
+    )
+    .ok()?;
+    if !response.is_success() {
         return None;
     }
     let tree = response.json::<GithubTree>().ok()?;
@@ -434,12 +428,7 @@ fn fetch_tree(owner: &str, name: &str, branch: &str) -> Option<Vec<GithubTreeEnt
 
 /// Icons a project declares in its own build manifest. Those are the icon the
 /// application actually ships with, so they beat any name-based guess.
-fn declared_icons(
-    owner: &str,
-    name: &str,
-    branch: &str,
-    tree: &[GithubTreeEntry],
-) -> Vec<String> {
+fn declared_icons(owner: &str, name: &str, branch: &str, tree: &[GithubTreeEntry]) -> Vec<String> {
     const MANIFESTS: [&str; 6] = [
         "tauri.conf.json",
         "electron-builder.json",
@@ -469,14 +458,20 @@ fn declared_icons(
             let Some(value) = line.split(':').nth(1) else {
                 continue;
             };
-            let value = value.trim().trim_matches(|ch| matches!(ch, '"' | '\'' | ','));
+            let value = value
+                .trim()
+                .trim_matches(|ch| matches!(ch, '"' | '\'' | ','));
             if value.is_empty() || value.contains('*') || !is_image_path(value) {
                 continue;
             }
             let base = entry.path.rsplit_once('/').map(|(dir, _)| dir);
             let path = match base {
                 Some(dir) if !value.starts_with('/') => {
-                    format!("{}/{}", dir.trim_end_matches('/'), value.trim_start_matches("./"))
+                    format!(
+                        "{}/{}",
+                        dir.trim_end_matches('/'),
+                        value.trim_start_matches("./")
+                    )
                 }
                 _ => value.trim_start_matches("./").to_string(),
             };
@@ -489,13 +484,12 @@ fn declared_icons(
 }
 
 fn read_repo_file(owner: &str, name: &str, branch: &str, path: &str) -> Result<String, String> {
-    let response = http_client()?
-        .get(format!(
-            "https://raw.githubusercontent.com/{owner}/{name}/{branch}/{path}"
-        ))
-        .send()
-        .map_err(|err| format!("Could not reach GitHub: {err}"))?;
-    if !response.status().is_success() {
+    let response = crate::artifact::fetch(
+        &format!("https://raw.githubusercontent.com/{owner}/{name}/{branch}/{path}"),
+        &[],
+    )
+    .map_err(|err| format!("Could not reach GitHub: {err}"))?;
+    if !response.is_success() {
         return Err(format!("Could not read {path} from GitHub."));
     }
     let text = response
@@ -569,7 +563,9 @@ fn parse_svg_dimensions(text: &str) -> Option<(f64, f64)> {
         return Some((width, height));
     }
     let view_box = raw("viewBox")?;
-    let mut parts = view_box.split_whitespace().filter_map(|part| part.parse::<f64>().ok());
+    let mut parts = view_box
+        .split_whitespace()
+        .filter_map(|part| part.parse::<f64>().ok());
     let _x = parts.next()?;
     let _y = parts.next()?;
     Some((parts.next()?, parts.next()?))
@@ -578,17 +574,12 @@ fn parse_svg_dimensions(text: &str) -> Option<(f64, f64)> {
 /// Width and height from the PNG/JPEG/WebP/GIF header. Only the header bytes
 /// are downloaded, so this stays cheap even for large artwork.
 fn raster_dimensions(url: &str) -> Option<(f64, f64)> {
-    let response = http_client()
-        .ok()?
-        .get(url)
-        .header("Range", "bytes=0-65535")
-        .send()
-        .ok()?;
-    if !response.status().is_success() {
+    let response = crate::artifact::fetch(url, &[("Range", "bytes=0-65535")]).ok()?;
+    if !response.is_success() {
         return None;
     }
-    let bytes = response.bytes().ok()?;
-    let bytes = bytes.as_ref();
+    let bytes = response.body;
+    let bytes = bytes.as_slice();
     let dimensions = png_dimensions(bytes)
         .or_else(|| gif_dimensions(bytes))
         .or_else(|| webp_dimensions(bytes))
@@ -621,8 +612,14 @@ fn webp_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     }
     match &bytes[12..16] {
         b"VP8X" => {
-            let width = 1 + u32::from(bytes[24]) + (u32::from(bytes[25]) << 8) + (u32::from(bytes[26]) << 16);
-            let height = 1 + u32::from(bytes[27]) + (u32::from(bytes[28]) << 8) + (u32::from(bytes[29]) << 16);
+            let width = 1
+                + u32::from(bytes[24])
+                + (u32::from(bytes[25]) << 8)
+                + (u32::from(bytes[26]) << 16);
+            let height = 1
+                + u32::from(bytes[27])
+                + (u32::from(bytes[28]) << 8)
+                + (u32::from(bytes[29]) << 16);
             Some((width, height))
         }
         b"VP8 " => {
@@ -671,10 +668,37 @@ fn logo_score(path: &str) -> Option<u32> {
     // Assets that never represent the application itself: tooling metadata,
     // test fixtures, docs, screenshots, and wide marketing artwork.
     if [
-        "readme/", "screenshot", "testdata", "tests/", "test/", "fixture", "example", "sample",
-        "vendor/", "node_modules/", "docs/", "doc/", "donation", "qr", "button", "partner",
-        "social", "banner", "preview", "coverage/", ".github/", ".vscode/", ".idea/",
-        "wordmark", "logotype", "header", "hero", "cover", "og-image", "opengraph", "favicon-",
+        "readme/",
+        "screenshot",
+        "testdata",
+        "tests/",
+        "test/",
+        "fixture",
+        "example",
+        "sample",
+        "vendor/",
+        "node_modules/",
+        "docs/",
+        "doc/",
+        "donation",
+        "qr",
+        "button",
+        "partner",
+        "social",
+        "banner",
+        "preview",
+        "coverage/",
+        ".github/",
+        ".vscode/",
+        ".idea/",
+        "wordmark",
+        "logotype",
+        "header",
+        "hero",
+        "cover",
+        "og-image",
+        "opengraph",
+        "favicon-",
     ]
     .iter()
     .any(|part| lower.contains(part))
@@ -700,7 +724,14 @@ fn logo_score(path: &str) -> Option<u32> {
 
     let name = if matches!(
         stem,
-        "app-icon" | "appicon" | "app-logo" | "applogo" | "logo" | "icon" | "icon-512" | "icon-1024"
+        "app-icon"
+            | "appicon"
+            | "app-logo"
+            | "applogo"
+            | "logo"
+            | "icon"
+            | "icon-512"
+            | "icon-1024"
     ) {
         0
     } else if stem.contains("app-icon") || stem.contains("applogo") {
@@ -741,14 +772,13 @@ fn logo_score(path: &str) -> Option<u32> {
 }
 
 fn fetch_repo(owner: &str, name: &str) -> Result<GithubRepo, String> {
-    let response = http_client()?
-        .get(format!("https://api.github.com/repos/{owner}/{name}"))
-        .send()
-        .map_err(|err| format!("Could not reach GitHub: {err}"))?;
+    let response =
+        crate::artifact::fetch(&format!("https://api.github.com/repos/{owner}/{name}"), &[])
+            .map_err(|err| format!("Could not reach GitHub: {err}"))?;
 
-    let status = response.status();
-    if !status.is_success() {
-        return Err(match status.as_u16() {
+    let status = response.status;
+    if !response.is_success() {
+        return Err(match status {
             404 => "GitHub repository not found (or it is private).".to_string(),
             403 => "GitHub API rate limit exceeded. Try again later.".to_string(),
             _ => format!("GitHub API returned {status}."),
@@ -763,29 +793,23 @@ fn fetch_repo(owner: &str, name: &str) -> Result<GithubRepo, String> {
 /// Downloads the root README through GitHub's readme endpoint, which resolves
 /// the file name's casing and extension (`README.md`, `readme.rst`, ...).
 fn fetch_readme_bytes(owner: &str, name: &str) -> Result<Option<Vec<u8>>, String> {
-    let response = http_client()?
-        .get(format!(
-            "https://api.github.com/repos/{owner}/{name}/readme"
-        ))
-        .header("Accept", "application/vnd.github.raw")
-        .send()
-        .map_err(|err| format!("Could not reach GitHub: {err}"))?;
+    let response = crate::artifact::fetch(
+        &format!("https://api.github.com/repos/{owner}/{name}/readme"),
+        &[("Accept", "application/vnd.github.raw")],
+    )
+    .map_err(|err| format!("Could not reach GitHub: {err}"))?;
 
-    let status = response.status();
-    if status.as_u16() == 404 {
+    if response.status == 404 {
         return Ok(None);
     }
-    if !status.is_success() {
-        return Err(match status.as_u16() {
+    if !response.is_success() {
+        return Err(match response.status {
             403 => "GitHub API rate limit exceeded. Try again later.".to_string(),
-            _ => format!("GitHub API returned {status}."),
+            _ => format!("GitHub API returned {}.", response.status),
         });
     }
 
-    response
-        .bytes()
-        .map(|bytes| Some(bytes.to_vec()))
-        .map_err(|err| format!("Failed to read README from GitHub: {err}"))
+    Ok(Some(response.body))
 }
 
 fn fetch_readme(owner: &str, name: &str) -> Result<Vec<u8>, String> {
@@ -828,14 +852,12 @@ pub fn repo_commit_sha(owner: &str, name: &str, branch: &str) -> Option<String> 
     if branch.is_empty() {
         return None;
     }
-    let response = http_client()
-        .ok()?
-        .get(format!(
-            "https://api.github.com/repos/{owner}/{name}/commits/{branch}"
-        ))
-        .send()
-        .ok()?;
-    if !response.status().is_success() {
+    let response = crate::artifact::fetch(
+        &format!("https://api.github.com/repos/{owner}/{name}/commits/{branch}"),
+        &[],
+    )
+    .ok()?;
+    if !response.is_success() {
         return None;
     }
     let value = response.json::<serde_json::Value>().ok()?;
@@ -850,8 +872,8 @@ pub fn repo_commit_sha(owner: &str, name: &str, branch: &str) -> Option<String> 
 mod tests {
     use super::{
         gif_dimensions, icon_shape_ok, jpeg_dimensions, logo_score, parse_repo_url,
-        parse_svg_dimensions, png_dimensions, release_assets_from_html,
-        release_tag_from_url, webp_dimensions,
+        parse_svg_dimensions, png_dimensions, release_assets_from_html, release_tag_from_url,
+        webp_dimensions,
     };
 
     #[test]
@@ -897,8 +919,7 @@ mod tests {
     #[test]
     fn logo_score_prefers_framework_icon_directories() {
         assert!(
-            logo_score("src-tauri/icons/icon.png").unwrap()
-                < logo_score("misc/icon.png").unwrap()
+            logo_score("src-tauri/icons/icon.png").unwrap() < logo_score("misc/icon.png").unwrap()
         );
         assert!(logo_score("assets/app-icon.png").unwrap() < logo_score("logo.png").unwrap());
     }
@@ -983,10 +1004,8 @@ mod tests {
 
     #[test]
     fn reads_the_release_tag_from_the_latest_redirect() {
-        let url = reqwest::Url::parse(
-            "https://github.com/pingdotgg/t3code/releases/tag/v0.1.18",
-        )
-        .unwrap();
+        let url = reqwest::Url::parse("https://github.com/pingdotgg/t3code/releases/tag/v0.1.18")
+            .unwrap();
         assert_eq!(release_tag_from_url(&url).as_deref(), Some("v0.1.18"));
         let repo_page =
             reqwest::Url::parse("https://github.com/pingdotgg/t3code/releases").unwrap();
@@ -1013,6 +1032,4 @@ mod tests {
             ]
         );
     }
-
-
 }

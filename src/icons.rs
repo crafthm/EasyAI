@@ -12,8 +12,10 @@ use std::time::Duration;
 
 use serde::Serialize;
 use sha2::Digest;
+#[cfg(feature = "desktop")]
 use tauri::State;
 
+#[cfg(feature = "desktop")]
 use crate::AppState;
 
 const ICON_DIR: &str = "icons";
@@ -45,7 +47,10 @@ fn key_paths(data_dir: &Path, app_id: &str) -> (PathBuf, PathBuf) {
     // App ids come from recipes; hash anyway so a crafted id cannot escape the
     // cache directory.
     let key = format!("{:x}", sha2::Sha256::digest(app_id.as_bytes()));
-    (dir.join(format!("{key}.img")), dir.join(format!("{key}.json")))
+    (
+        dir.join(format!("{key}.img")),
+        dir.join(format!("{key}.json")),
+    )
 }
 
 fn read_meta(meta_path: &Path) -> Option<IconMeta> {
@@ -77,8 +82,7 @@ fn sniff_content_type(bytes: &[u8]) -> Option<&'static str> {
 }
 
 fn encode_data_url(content_type: &str, bytes: &[u8]) -> String {
-    const TABLE: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(23 + bytes.len().div_ceil(3) * 4);
     out.push_str("data:");
     out.push_str(content_type);
@@ -170,11 +174,8 @@ pub fn load_icon(data_dir: &Path, app_id: &str, source: &str) -> Result<IconData
         content_type,
         fetched_at: now_secs(),
     };
-    fs::write(
-        &meta_path,
-        serde_json::to_string(&meta).unwrap_or_default(),
-    )
-    .map_err(|err| format!("Could not store icon metadata: {err}"))?;
+    fs::write(&meta_path, serde_json::to_string(&meta).unwrap_or_default())
+        .map_err(|err| format!("Could not store icon metadata: {err}"))?;
     Ok(IconData {
         data_url: data_url_for(&bytes, &meta.content_type),
         source: meta.source,
@@ -214,15 +215,13 @@ pub fn cached_icon(
                 content_type: String::new(),
                 fetched_at: now_secs(),
             };
-            let _ = fs::write(
-                meta_path,
-                serde_json::to_string(&meta).unwrap_or_default(),
-            );
+            let _ = fs::write(meta_path, serde_json::to_string(&meta).unwrap_or_default());
             Err(err)
         }
     }
 }
 
+#[cfg(feature = "desktop")]
 #[tauri::command]
 pub async fn load_app_icon(
     state: State<'_, AppState>,
@@ -248,13 +247,22 @@ mod tests {
     fn base64_round_trip_like_encoding() {
         let url = encode_data_url("image/png", b"Man");
         assert_eq!(url, "data:image/png;base64,TWFu");
-        assert_eq!(encode_data_url("image/png", b"M"), "data:image/png;base64,TQ==");
-        assert_eq!(encode_data_url("image/png", b"Ma"), "data:image/png;base64,TWE=");
+        assert_eq!(
+            encode_data_url("image/png", b"M"),
+            "data:image/png;base64,TQ=="
+        );
+        assert_eq!(
+            encode_data_url("image/png", b"Ma"),
+            "data:image/png;base64,TWE="
+        );
     }
 
     #[test]
     fn sniffs_common_image_types() {
-        assert_eq!(sniff_content_type(b"\x89PNG\r\n\x1a\n..."), Some("image/png"));
+        assert_eq!(
+            sniff_content_type(b"\x89PNG\r\n\x1a\n..."),
+            Some("image/png")
+        );
         assert_eq!(sniff_content_type(b"\xff\xd8\xff..."), Some("image/jpeg"));
         assert_eq!(
             sniff_content_type(b"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"),

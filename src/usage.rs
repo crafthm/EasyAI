@@ -67,7 +67,11 @@ pub fn run_check(
 
     for item in items {
         let (status, message, details) = if let Some(error) = static_error(&item) {
-            ("failed", Some(error), Some(json!({ "error": "static check failed" })))
+            (
+                "failed",
+                Some(error),
+                Some(json!({ "error": "static check failed" })),
+            )
         } else if item.kind == "launch" {
             probe_launch(&item.value, &record.install_dir)
         } else if !running {
@@ -197,13 +201,21 @@ fn classify(
             )),
         );
     }
-    ("unverified", Some(format!("No check for version {version}.")))
+    (
+        "unverified",
+        Some(format!("No check for version {version}.")),
+    )
 }
 
 fn record_message(record: &UsageCheckRecord) -> Option<String> {
     serde_json::from_str::<Value>(&record.details_json)
         .ok()
-        .and_then(|value| value.get("error").and_then(Value::as_str).map(str::to_string))
+        .and_then(|value| {
+            value
+                .get("error")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
 }
 
 fn state_for_status(status: &str) -> &'static str {
@@ -266,9 +278,7 @@ fn probe_url(url: &str) -> (&'static str, Option<String>, Option<Value>) {
         .unwrap_or("")
         .to_string();
     let mut body = Vec::new();
-    let _ = response
-        .take(64 * 1024 + 1)
-        .read_to_end(&mut body);
+    let _ = response.take(64 * 1024 + 1).read_to_end(&mut body);
     let text = String::from_utf8_lossy(&body);
     let title = if content_type.contains("text/html") {
         extract_title(&text)
@@ -309,10 +319,7 @@ fn extract_title(html: &str) -> Option<String> {
     }
 }
 
-fn probe_launch(
-    command: &str,
-    install_dir: &str,
-) -> (&'static str, Option<String>, Option<Value>) {
+fn probe_launch(command: &str, install_dir: &str) -> (&'static str, Option<String>, Option<Value>) {
     let expanded = command.replace("{install_dir}", install_dir);
     let first = expanded.split_whitespace().next().unwrap_or("");
     if first.is_empty() {
@@ -347,10 +354,7 @@ fn probe_launch(
     }
 }
 
-fn probe_cli(
-    command: &str,
-    install_dir: &str,
-) -> (&'static str, Option<String>, Option<Value>) {
+fn probe_cli(command: &str, install_dir: &str) -> (&'static str, Option<String>, Option<Value>) {
     let command = command.replace("{install_dir}", install_dir);
     let mut parts = command.split_whitespace();
     let first = parts.next().unwrap_or("");
@@ -480,18 +484,16 @@ fn installed_cli_binary(
 fn is_program_word(word: &str) -> bool {
     !word.is_empty()
         && word.len() <= 32
-        && word.chars().next().is_some_and(|ch| ch.is_ascii_alphabetic())
+        && word
+            .chars()
+            .next()
+            .is_some_and(|ch| ch.is_ascii_alphabetic())
         && word
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
 }
 
-fn push_cli(
-    items: &mut Vec<CliUsage>,
-    label: &str,
-    command: String,
-    description: Option<String>,
-) {
+fn push_cli(items: &mut Vec<CliUsage>, label: &str, command: String, description: Option<String>) {
     let item = CliUsage {
         id: None,
         label: label.to_string(),
@@ -840,7 +842,10 @@ Options:
 ";
         let items = parse_cli_usage(help, "magpie");
         assert_eq!(
-            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            items
+                .iter()
+                .map(|item| item.command.as_str())
+                .collect::<Vec<_>>(),
             vec![
                 "magpie [OPTIONS] <COMMAND>",
                 "magpie serve",
@@ -859,9 +864,15 @@ Options:
 
     #[test]
     fn detects_cli_usage_without_a_commands_section() {
-        let items = parse_cli_usage("Usage: magpie --port 8080\n\nOptions:\n  --port\n", "magpie");
+        let items = parse_cli_usage(
+            "Usage: magpie --port 8080\n\nOptions:\n  --port\n",
+            "magpie",
+        );
         assert_eq!(
-            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            items
+                .iter()
+                .map(|item| item.command.as_str())
+                .collect::<Vec<_>>(),
             vec!["magpie --port 8080", "magpie --help"]
         );
     }
@@ -880,7 +891,10 @@ Options:
 ";
         let items = parse_cli_usage(help, "magpie");
         assert_eq!(
-            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            items
+                .iter()
+                .map(|item| item.command.as_str())
+                .collect::<Vec<_>>(),
             vec!["magpie run", "magpie --help"]
         );
     }
@@ -923,10 +937,7 @@ Options:
             classify(Some(&record("failed", "1.0")), None, "1.0").0,
             "failed"
         );
-        assert_eq!(
-            classify(None, Some(&record("ok", "0.9")), "1.0").0,
-            "stale"
-        );
+        assert_eq!(classify(None, Some(&record("ok", "0.9")), "1.0").0, "stale");
     }
 
     #[test]
@@ -950,17 +961,18 @@ Options:
         let (status, message, details) = super::probe_url(&url);
         assert_eq!(status, "ok", "{message:?}");
         assert_eq!(
-            details.unwrap().get("title").and_then(|value| value.as_str()),
+            details
+                .unwrap()
+                .get("title")
+                .and_then(|value| value.as_str()),
             Some("Demo UI")
         );
     }
 
     #[test]
     fn verifies_launch_executables() {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-usage-launch-test-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-usage-launch-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(&directory).unwrap();
         let binary = directory.join("app");
@@ -996,10 +1008,8 @@ Options:
 
     #[test]
     fn detects_cli_usage_from_an_installed_command() {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-usage-detect-test-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-usage-detect-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let script = directory.join("magpie");
@@ -1038,8 +1048,15 @@ Options:
         };
         let items = super::detect_cli_usage(&recipe, &method, &record);
         assert_eq!(
-            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
-            vec!["magpie [OPTIONS] <COMMAND>", "magpie serve", "magpie --help"]
+            items
+                .iter()
+                .map(|item| item.command.as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                "magpie [OPTIONS] <COMMAND>",
+                "magpie serve",
+                "magpie --help"
+            ]
         );
         std::fs::remove_dir_all(&directory).unwrap();
     }
@@ -1051,10 +1068,8 @@ Options:
         binary: &str,
         help: &str,
     ) -> (std::path::PathBuf, crate::db::InstalledApp) {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-usage-detect-{tag}-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-usage-detect-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(&directory).unwrap();
         let script = directory.join(binary);
@@ -1145,7 +1160,10 @@ Options:
         }));
         let items = super::detect_cli_usage(&recipe, &method, &record);
         assert_eq!(
-            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            items
+                .iter()
+                .map(|item| item.command.as_str())
+                .collect::<Vec<_>>(),
             vec!["magpie <COMMAND>", "magpie serve", "magpie --help"]
         );
         fs::remove_dir_all(&directory).unwrap();
@@ -1163,7 +1181,10 @@ Options:
         }));
         let items = super::detect_cli_usage(&recipe, &method, &record);
         assert_eq!(
-            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            items
+                .iter()
+                .map(|item| item.command.as_str())
+                .collect::<Vec<_>>(),
             vec!["magpie --help"]
         );
         assert_eq!(items[0].label, "Command help");
@@ -1187,7 +1208,10 @@ magpie — one place to pick every agent's model
 ";
         let items = parse_cli_usage(help, "magpie");
         assert_eq!(
-            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            items
+                .iter()
+                .map(|item| item.command.as_str())
+                .collect::<Vec<_>>(),
             vec![
                 "magpie",
                 "magpie tray",
@@ -1226,7 +1250,10 @@ Usage-free hand-written help
         }));
         let items = super::detect_cli_usage(&recipe, &method, &record);
         assert_eq!(
-            items.iter().map(|item| item.command.as_str()).collect::<Vec<_>>(),
+            items
+                .iter()
+                .map(|item| item.command.as_str())
+                .collect::<Vec<_>>(),
             vec![
                 "magpie",
                 "magpie tray",
@@ -1265,7 +1292,11 @@ Commands:
         assert_eq!(items.last().unwrap().command, "magpie --help");
         let mut seen = HashSet::new();
         for item in &items {
-            assert!(seen.insert(item.command.clone()), "duplicate {}", item.command);
+            assert!(
+                seen.insert(item.command.clone()),
+                "duplicate {}",
+                item.command
+            );
         }
     }
 
@@ -1284,10 +1315,8 @@ Commands:
 
     #[test]
     fn probes_a_cli_help_command() {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-usage-cli-test-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-usage-cli-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let script = directory.join("demo-tool");
@@ -1307,10 +1336,8 @@ Commands:
 
     #[test]
     fn probes_a_hanging_cli_with_a_timeout() {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-usage-hang-test-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-usage-hang-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let script = directory.join("slow-tool");
@@ -1404,10 +1431,8 @@ Commands:
 
     #[test]
     fn runs_checks_stores_results_and_marks_stale_versions() {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-usage-integration-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-usage-integration-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let db_path = directory.join("easyai.db");

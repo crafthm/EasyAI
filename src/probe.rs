@@ -60,12 +60,12 @@ pub fn collect(app_data: &Path) -> Result<HardwareProfile, String> {
         platform,
         gpus: detect_gpus(),
         runtimes: detect_binaries(&[
-            "docker", "podman", "python3", "python", "uv", "pipx", "node", "pnpm", "npm",
-            "cargo", "go", "java",
+            "docker", "podman", "python3", "python", "uv", "pipx", "node", "pnpm", "npm", "cargo",
+            "go", "java",
         ]),
         managers: detect_binaries(&[
-            "brew", "winget", "scoop", "choco", "apt-get", "dnf", "pacman", "zypper", "apk",
-            "nix", "flatpak", "snap",
+            "brew", "winget", "scoop", "choco", "apt-get", "dnf", "pacman", "zypper", "apk", "nix",
+            "flatpak", "snap",
         ]),
         toolchains: detect_binaries(&[
             "git", "python3", "python", "node", "cargo", "go", "cmake", "make", "gcc", "java",
@@ -119,10 +119,7 @@ pub fn find_existing(
                 }
             }
         }
-        if matches!(
-            method.kind,
-            crate::catalog::MethodKind::PackageManager
-        ) {
+        if matches!(method.kind, crate::catalog::MethodKind::PackageManager) {
             if let Some(package) = &method.package {
                 if let Some(version) = package_version(&package.manager, &package.package) {
                     found.push(ExistingInstall {
@@ -135,8 +132,7 @@ pub fn find_existing(
                 }
             }
         }
-        if matches!(method.kind, crate::catalog::MethodKind::Container)
-            && method.compose.is_none()
+        if matches!(method.kind, crate::catalog::MethodKind::Container) && method.compose.is_none()
         {
             let name = format!("easyai-{}", recipe.id);
             if container_exists(&name) {
@@ -388,17 +384,21 @@ fn parse_package_version(manager: &str, package: &str, output: &str) -> Option<S
                 None
             }
         }),
-        "pacman" => output
-            .split_whitespace()
-            .nth(1)
-            .map(str::to_string),
+        "pacman" => output.split_whitespace().nth(1).map(str::to_string),
         _ => Some(output.to_string()),
     }
 }
 
 fn container_exists(name: &str) -> bool {
     let output = Command::new("docker")
-        .args(["ps", "-a", "--filter", &format!("name={name}"), "--format", "{{.Names}}"])
+        .args([
+            "ps",
+            "-a",
+            "--filter",
+            &format!("name={name}"),
+            "--format",
+            "{{.Names}}",
+        ])
         .output();
     output
         .map(|output| {
@@ -450,8 +450,14 @@ mod tests {
     #[test]
     fn maps_supported_platforms() {
         assert_eq!(platform_id_for("linux", "x86_64").unwrap(), "linux-x86_64");
-        assert_eq!(platform_id_for("linux", "aarch64").unwrap(), "linux-aarch64");
-        assert_eq!(platform_id_for("macos", "aarch64").unwrap(), "macos-aarch64");
+        assert_eq!(
+            platform_id_for("linux", "aarch64").unwrap(),
+            "linux-aarch64"
+        );
+        assert_eq!(
+            platform_id_for("macos", "aarch64").unwrap(),
+            "macos-aarch64"
+        );
     }
 
     #[test]
@@ -489,10 +495,8 @@ mod tests {
 
     #[test]
     fn finds_an_existing_release_install() {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-existing-test-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-existing-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         let version_dir = directory.join("apps/demo/versions/1.0.0");
         std::fs::create_dir_all(&version_dir).unwrap();
@@ -532,7 +536,10 @@ mod tests {
     fn an_install_root_replaces_the_default_apps_directory() {
         let app_data = std::path::Path::new("/data");
         let custom = std::path::Path::new("/opt/easyai");
-        assert_eq!(super::apps_dir(app_data, None), std::path::Path::new("/data/apps"));
+        assert_eq!(
+            super::apps_dir(app_data, None),
+            std::path::Path::new("/data/apps")
+        );
         assert_eq!(super::apps_dir(app_data, Some(custom)), custom);
         assert_eq!(
             super::version_dir(app_data, Some(custom), "demo", "1.0.0"),
@@ -542,20 +549,16 @@ mod tests {
 
     #[test]
     fn finds_binaries_in_a_given_path() {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-path-test-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-path-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         std::fs::write(directory.join("demo-tool"), b"#!/bin/sh\n").unwrap();
         let found = super::find_in_path_with(directory.as_os_str(), "demo-tool");
         assert!(found.is_some());
         assert!(super::find_in_path_with(directory.as_os_str(), "missing-tool").is_none());
-        let detected = super::detect_binaries_with(
-            directory.as_os_str(),
-            &["demo-tool", "missing-tool"],
-        );
+        let detected =
+            super::detect_binaries_with(directory.as_os_str(), &["demo-tool", "missing-tool"]);
         assert!(detected.contains("demo-tool"));
         assert!(!detected.contains("missing-tool"));
         std::fs::remove_dir_all(&directory).unwrap();

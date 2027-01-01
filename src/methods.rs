@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 use std::net::TcpStream;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -96,12 +96,7 @@ pub fn install(ctx: &MethodContext<'_>, log: &mut JobLogger) -> Result<Installed
                     .collect()
             })
             .unwrap_or_default(),
-        commands: ctx
-            .method
-            .all_commands()
-            .into_iter()
-            .cloned()
-            .collect(),
+        commands: ctx.method.all_commands().into_iter().cloned().collect(),
     };
     let bom_path = write_bom(ctx.app_data, &bom)?;
     app.bom_path = Some(bom_path);
@@ -130,7 +125,11 @@ pub fn start(
             return wait_for_health(ctx, None, log, Duration::from_secs(30));
         }
         run_command(
-            &[runtime.clone(), "start".to_string(), container_name(&ctx.recipe.id)],
+            &[
+                runtime.clone(),
+                "start".to_string(),
+                container_name(&ctx.recipe.id),
+            ],
             None,
             &HashMap::new(),
             log,
@@ -139,8 +138,7 @@ pub fn start(
     }
     let command = resolve_start_command(ctx, record, launch_command)?;
     let logs = probe::logs_dir(ctx.app_data);
-    fs::create_dir_all(&logs)
-        .map_err(|err| format!("Failed to create log directory: {err}"))?;
+    fs::create_dir_all(&logs).map_err(|err| format!("Failed to create log directory: {err}"))?;
     let service_log = logs.join(format!("{}-service.log", ctx.recipe.id));
     logging::rotate_if_large(&service_log, SERVICE_LOG_MAX_BYTES);
     let stdout = OpenOptions::new()
@@ -225,21 +223,15 @@ fn resolve_start_command(
         .as_ref()
         .and_then(|language| language.executable.as_ref())
     {
-        return Ok(expand_command(
-            &[executable.clone()],
-            record,
-            &app_dir,
-        ));
+        return Ok(expand_command(&[executable.clone()], record, &app_dir));
     }
     if let Some(executable) = ctx.method.package_executable() {
-        return Ok(expand_command(
-            &[executable.clone()],
-            record,
-            &app_dir,
-        ));
+        return Ok(expand_command(&[executable.clone()], record, &app_dir));
     }
     if ctx.method.is_appimage() {
-        return Ok(vec![locate_appimage(ctx, &app_dir)?.to_string_lossy().to_string()]);
+        return Ok(vec![locate_appimage(ctx, &app_dir)?
+            .to_string_lossy()
+            .to_string()]);
     }
     if let Some(launch) = ctx
         .recipe
@@ -273,16 +265,20 @@ fn wait_until_ready(
     // the full readiness timeout to come up.
     let grace = timeout.min(Duration::from_millis(500));
     let active = health.is_active();
-    let settle = if active { Duration::ZERO } else { NO_HEALTH_SETTLE };
+    let settle = if active {
+        Duration::ZERO
+    } else {
+        NO_HEALTH_SETTLE
+    };
     let started = Instant::now();
     let mut exited: Option<ExitStatus> = None;
     let mut stable_since: Option<Instant> = None;
 
     loop {
         if exited.is_none() {
-            exited = child
-                .try_wait()
-                .map_err(|err| format!("Failed to check whether {} started: {err}", ctx.recipe.name))?;
+            exited = child.try_wait().map_err(|err| {
+                format!("Failed to check whether {} started: {err}", ctx.recipe.name)
+            })?;
         }
         let alive = exited.is_none();
         let healthy = match &health {
@@ -392,11 +388,7 @@ pub(crate) fn log_excerpt(path: &Path) -> String {
     joined.chars().take(300).collect()
 }
 
-fn diagnose_early_exit(
-    ctx: &MethodContext<'_>,
-    status: ExitStatus,
-    service_log: &Path,
-) -> String {
+fn diagnose_early_exit(ctx: &MethodContext<'_>, status: ExitStatus, service_log: &Path) -> String {
     let text = fs::read_to_string(service_log).unwrap_or_default();
     let excerpt = log_excerpt(service_log);
     let detail = if excerpt.is_empty() {
@@ -463,7 +455,10 @@ pub(crate) fn launch_executables(install_dir: &Path, app_name: &str) -> Vec<Path
         } else {
             return;
         };
-        scored.push((named * 1000 + path.components().count() as u32, path.to_path_buf()));
+        scored.push((
+            named * 1000 + path.components().count() as u32,
+            path.to_path_buf(),
+        ));
     });
     scored.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
     scored.into_iter().map(|(_, path)| path).collect()
@@ -583,11 +578,8 @@ pub fn uninstall(
         MethodKind::Container => uninstall_container(ctx, &uninstall.keep_paths, log)?,
         MethodKind::PackageManager => {
             if let Some(package) = &ctx.method.package {
-                let command = manager_uninstall(
-                    &package.manager,
-                    &package.package,
-                    ctx.method.elevation,
-                );
+                let command =
+                    manager_uninstall(&package.manager, &package.package, ctx.method.elevation);
                 run_command(&command, None, &HashMap::new(), log)?;
             }
         }
@@ -606,10 +598,7 @@ pub fn uninstall(
         .iter()
         .map(|path| expand_path(path, record, &app_dir))
     {
-        if keep_paths
-            .iter()
-            .any(|keep| path_is_within(&path, keep))
-        {
+        if keep_paths.iter().any(|keep| path_is_within(&path, keep)) {
             log.log(format!(
                 "Keeping {} because it is protected by keep_paths.",
                 path.display()
@@ -643,15 +632,17 @@ fn remove_path(path: &Path) -> Result<(), String> {
     }
     if let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) {
         if path == home {
-            return Err(format!("Refusing to remove the home directory {}.", path.display()));
+            return Err(format!(
+                "Refusing to remove the home directory {}.",
+                path.display()
+            ));
         }
     }
     if path.is_dir() {
         fs::remove_dir_all(path)
             .map_err(|err| format!("Failed to remove {}: {err}", path.display()))
     } else {
-        fs::remove_file(path)
-            .map_err(|err| format!("Failed to remove {}: {err}", path.display()))
+        fs::remove_file(path).map_err(|err| format!("Failed to remove {}: {err}", path.display()))
     }
 }
 
@@ -665,7 +656,10 @@ fn remove_path_with_keep(
         return Ok(());
     }
     if keep_paths.iter().any(|keep| keep == path) {
-        log.log(format!("Keeping {} because it is protected by keep_paths.", path.display()));
+        log.log(format!(
+            "Keeping {} because it is protected by keep_paths.",
+            path.display()
+        ));
         return Ok(());
     }
     let preserved = preserve_keep_paths(path, keep_paths, app_id)?;
@@ -823,7 +817,12 @@ fn uninstall_container(
     if let Some(image) = &ctx.method.image {
         let image_ref = container_image(image)?;
         match run_command(
-            &[runtime.clone(), "image".to_string(), "rm".to_string(), image_ref],
+            &[
+                runtime.clone(),
+                "image".to_string(),
+                "rm".to_string(),
+                image_ref,
+            ],
             None,
             &HashMap::new(),
             log,
@@ -836,7 +835,9 @@ fn uninstall_container(
                 continue;
             };
             if volume_is_protected(volume, &volume_name, keep_paths) {
-                log.log(format!("Keeping volume {volume_name} because of keep_paths."));
+                log.log(format!(
+                    "Keeping volume {volume_name} because of keep_paths."
+                ));
                 continue;
             }
             match run_command(
@@ -882,14 +883,16 @@ fn volume_is_protected(spec: &str, volume_name: &str, keep_paths: &[String]) -> 
     keep_paths.iter().any(|keep| {
         keep == volume_name
             || keep.starts_with(&format!("{volume_name}:"))
-            || container_path.is_some_and(|target| {
-                keep == target || keep.starts_with(&format!("{target}/"))
-            })
+            || container_path
+                .is_some_and(|target| keep == target || keep.starts_with(&format!("{target}/")))
     })
 }
 
 fn named_volume(spec: &str) -> Option<String> {
-    let source = spec.split_once(':').map(|(source, _)| source).unwrap_or(spec);
+    let source = spec
+        .split_once(':')
+        .map(|(source, _)| source)
+        .unwrap_or(spec);
     if source.is_empty()
         || source.starts_with('/')
         || source.starts_with('.')
@@ -914,14 +917,10 @@ fn uninstall_universal(
         .then(|| universal.reference.clone());
     match universal.format.as_str() {
         "flatpak" => {
-            let app_id = identity
-                .app_id
-                .clone()
-                .or(fallback)
-                .ok_or_else(|| {
-                    "Flatpak app id was not recorded; reinstall the app before uninstalling."
-                        .to_string()
-                })?;
+            let app_id = identity.app_id.clone().or(fallback).ok_or_else(|| {
+                "Flatpak app id was not recorded; reinstall the app before uninstalling."
+                    .to_string()
+            })?;
             let mut command = vec!["flatpak".to_string(), "uninstall".to_string()];
             if universal.scope == Some(UniversalScope::User) {
                 command.push("--user".to_string());
@@ -931,14 +930,9 @@ fn uninstall_universal(
             run_command(&command, None, &HashMap::new(), log)?;
         }
         "snap" => {
-            let name = identity
-                .app_id
-                .clone()
-                .or(fallback)
-                .ok_or_else(|| {
-                    "Snap name was not recorded; reinstall the app before uninstalling."
-                        .to_string()
-                })?;
+            let name = identity.app_id.clone().or(fallback).ok_or_else(|| {
+                "Snap name was not recorded; reinstall the app before uninstalling.".to_string()
+            })?;
             run_command(
                 &elevate(
                     vec!["snap".to_string(), "remove".to_string(), name],
@@ -951,26 +945,24 @@ fn uninstall_universal(
         }
         "deb" | "rpm" => {
             let package = identity.package.clone().ok_or_else(|| {
-                "Package name was not recorded; reinstall the app before uninstalling."
-                    .to_string()
+                "Package name was not recorded; reinstall the app before uninstalling.".to_string()
             })?;
-            let manager = identity.manager.as_deref().unwrap_or(if universal.format == "deb" {
-                "apt-get"
-            } else {
-                "dnf"
-            });
+            let manager = identity
+                .manager
+                .as_deref()
+                .unwrap_or(if universal.format == "deb" {
+                    "apt-get"
+                } else {
+                    "dnf"
+                });
             let command = manager_uninstall(manager, &package, ctx.method.elevation);
             run_command(&command, None, &HashMap::new(), log)?;
         }
         "nix" => {
-            let target = identity
-                .app_id
-                .clone()
-                .or(fallback)
-                .ok_or_else(|| {
-                    "Nix profile element was not recorded; reinstall the app before uninstalling."
-                        .to_string()
-                })?;
+            let target = identity.app_id.clone().or(fallback).ok_or_else(|| {
+                "Nix profile element was not recorded; reinstall the app before uninstalling."
+                    .to_string()
+            })?;
             run_command(
                 &[
                     "nix".to_string(),
@@ -1090,8 +1082,7 @@ pub fn is_running(method: &Method, record: &InstalledApp, app_data: &Path) -> bo
             .output();
         return output
             .map(|output| {
-                output.status.success()
-                    && String::from_utf8_lossy(&output.stdout).trim() == "true"
+                output.status.success() && String::from_utf8_lossy(&output.stdout).trim() == "true"
             })
             .unwrap_or(false);
     }
@@ -1108,10 +1099,7 @@ pub fn is_running(method: &Method, record: &InstalledApp, app_data: &Path) -> bo
         && health_for(method, record, app_data)
 }
 
-fn install_release(
-    ctx: &MethodContext<'_>,
-    log: &mut JobLogger,
-) -> Result<InstalledApp, String> {
+fn install_release(ctx: &MethodContext<'_>, log: &mut JobLogger) -> Result<InstalledApp, String> {
     let source = ctx
         .method
         .source
@@ -1156,7 +1144,11 @@ fn install_release(
         .map_err(|err| format!("Failed to activate the new version: {err}"))?;
     let _ = fs::remove_file(&archive);
 
-    let app = installed(ctx, version.clone(), install_dir.to_string_lossy().to_string());
+    let app = installed(
+        ctx,
+        version.clone(),
+        install_dir.to_string_lossy().to_string(),
+    );
     verify_binary(ctx, &app, log)?;
     log.log(format!("Installed {} {version}.", ctx.recipe.name));
     Ok(app)
@@ -1228,11 +1220,7 @@ fn install_portable(
     let _ = fs::remove_dir_all(&backup);
     let _ = fs::remove_file(&archive);
 
-    let app = installed(
-        ctx,
-        version,
-        app_dir.to_string_lossy().to_string(),
-    );
+    let app = installed(ctx, version, app_dir.to_string_lossy().to_string());
     log.log(format!("Installed {} portable bundle.", ctx.recipe.name));
     Ok(app)
 }
@@ -1307,7 +1295,12 @@ fn install_container(
     }
     let name = container_name(&ctx.recipe.id);
     let _ = run_command(
-        &[runtime.clone(), "rm".to_string(), "-f".to_string(), name.clone()],
+        &[
+            runtime.clone(),
+            "rm".to_string(),
+            "-f".to_string(),
+            name.clone(),
+        ],
         None,
         &HashMap::new(),
         log,
@@ -1425,12 +1418,7 @@ fn compose_project(method: &Method, app_id: &str) -> String {
         .unwrap_or_else(|| container_name(app_id))
 }
 
-fn compose_base_command(
-    runtime: &str,
-    method: &Method,
-    app_id: &str,
-    file: &Path,
-) -> Vec<String> {
+fn compose_base_command(runtime: &str, method: &Method, app_id: &str, file: &Path) -> Vec<String> {
     vec![
         runtime.to_string(),
         "compose".to_string(),
@@ -1441,10 +1429,7 @@ fn compose_base_command(
     ]
 }
 
-fn install_package(
-    ctx: &MethodContext<'_>,
-    log: &mut JobLogger,
-) -> Result<InstalledApp, String> {
+fn install_package(ctx: &MethodContext<'_>, log: &mut JobLogger) -> Result<InstalledApp, String> {
     let package = ctx
         .method
         .package
@@ -1457,9 +1442,16 @@ fn install_package(
         ctx.method.elevation,
     );
     run_command(&command, None, &HashMap::new(), log)?;
-    let version = manager_version(&package.manager, &package.package)
-        .unwrap_or_else(|| package.version.clone().unwrap_or_else(|| "unknown".to_string()));
-    log.log(format!("Installed {} through {}.", package.package, package.manager));
+    let version = manager_version(&package.manager, &package.package).unwrap_or_else(|| {
+        package
+            .version
+            .clone()
+            .unwrap_or_else(|| "unknown".to_string())
+    });
+    log.log(format!(
+        "Installed {} through {}.",
+        package.package, package.manager
+    ));
     Ok(installed(ctx, version, package.package.clone()))
 }
 
@@ -1509,11 +1501,19 @@ fn install_language(
                     "pip".to_string(),
                     "install".to_string(),
                     "--python".to_string(),
-                    env_dir.join("bin").join("python").to_string_lossy().to_string(),
+                    env_dir
+                        .join("bin")
+                        .join("python")
+                        .to_string_lossy()
+                        .to_string(),
                 ]
             } else {
                 vec![
-                    env_dir.join("bin").join("pip").to_string_lossy().to_string(),
+                    env_dir
+                        .join("bin")
+                        .join("pip")
+                        .to_string_lossy()
+                        .to_string(),
                     "install".to_string(),
                 ]
             };
@@ -1559,7 +1559,10 @@ fn install_language(
             run_command(&command, None, &HashMap::new(), log)?;
         }
         "go" => {
-            let version = language.version.clone().unwrap_or_else(|| "latest".to_string());
+            let version = language
+                .version
+                .clone()
+                .unwrap_or_else(|| "latest".to_string());
             let command = vec![
                 "go".to_string(),
                 "install".to_string(),
@@ -1579,7 +1582,11 @@ fn install_language(
         .clone()
         .unwrap_or_else(|| "unknown".to_string());
     log.log(format!("Installed {} {}.", language.package, version));
-    Ok(installed(ctx, version, app_dir.to_string_lossy().to_string()))
+    Ok(installed(
+        ctx,
+        version,
+        app_dir.to_string_lossy().to_string(),
+    ))
 }
 
 fn install_script(
@@ -1601,12 +1608,7 @@ fn install_script(
     ensure_archive(&script.url, &path, script.sha256.as_deref(), log)?;
     let shell = script.shell.as_deref().unwrap_or("sh");
     let command = elevate(script_command(shell, &path)?, ctx.method.elevation);
-    run_command(
-        &command,
-        Some(app_dir),
-        &service_env(ctx.method),
-        log,
-    )?;
+    run_command(&command, Some(app_dir), &service_env(ctx.method), log)?;
     let version = if let Some(probe) = &script.probe {
         run_command(probe, Some(app_dir), &HashMap::new(), log)
             .ok()
@@ -1616,20 +1618,18 @@ fn install_script(
         "unknown".to_string()
     };
     log.log(format!("Install script finished ({version})."));
-    Ok(installed(ctx, version, app_dir.to_string_lossy().to_string()))
+    Ok(installed(
+        ctx,
+        version,
+        app_dir.to_string_lossy().to_string(),
+    ))
 }
 
 fn split_launch_command(command: &str) -> Vec<String> {
-    command
-        .split_whitespace()
-        .map(str::to_string)
-        .collect()
+    command.split_whitespace().map(str::to_string).collect()
 }
 
-fn locate_appimage(
-    ctx: &MethodContext<'_>,
-    app_dir: &Path,
-) -> Result<PathBuf, String> {
+fn locate_appimage(ctx: &MethodContext<'_>, app_dir: &Path) -> Result<PathBuf, String> {
     let installed = app_dir.join(APPIMAGE_FILE);
     if installed.is_file() {
         return Ok(installed);
@@ -1651,7 +1651,10 @@ fn appimage_from_integrated_desktop(ctx: &MethodContext<'_>) -> Option<PathBuf> 
 fn integrated_appimage_for(entries_dir: &Path, ctx: &MethodContext<'_>) -> Option<PathBuf> {
     let hints = appimage_search_hints(ctx);
     let mut candidates: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
-    for entry in fs::read_dir(entries_dir).ok()?.filter_map(|entry| entry.ok()) {
+    for entry in fs::read_dir(entries_dir)
+        .ok()?
+        .filter_map(|entry| entry.ok())
+    {
         let path = entry.path();
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
             continue;
@@ -2021,14 +2024,10 @@ fn install_vcs(
 }
 
 fn git_ref_is_commit(reference: &str) -> bool {
-    (7..=40).contains(&reference.len())
-        && reference.chars().all(|ch| ch.is_ascii_hexdigit())
+    (7..=40).contains(&reference.len()) && reference.chars().all(|ch| ch.is_ascii_hexdigit())
 }
 
-fn set_uninstall_identity(
-    app: &mut InstalledApp,
-    identity: &StoredIdentity,
-) -> Result<(), String> {
+fn set_uninstall_identity(app: &mut InstalledApp, identity: &StoredIdentity) -> Result<(), String> {
     if identity.is_empty() {
         return Ok(());
     }
@@ -2063,11 +2062,7 @@ fn universal_bundle_identity(universal: &crate::catalog::UniversalSpec) -> Optio
     }
 }
 
-fn package_name_from_bundle(
-    format: &str,
-    path: &Path,
-    log: &mut JobLogger,
-) -> Option<String> {
+fn package_name_from_bundle(format: &str, path: &Path, log: &mut JobLogger) -> Option<String> {
     let command = match format {
         "deb" => vec![
             "dpkg-deb".to_string(),
@@ -2190,12 +2185,8 @@ fn install_universal(
             let bundle = download_universal(ctx, universal, &source, "rpm", log)?;
             identity.package = package_name_from_bundle("rpm", &bundle, log);
             identity.manager = Some("dnf".to_string());
-            let command = manager_install(
-                "dnf",
-                &bundle.to_string_lossy(),
-                None,
-                ctx.method.elevation,
-            );
+            let command =
+                manager_install("dnf", &bundle.to_string_lossy(), None, ctx.method.elevation);
             run_command(&command, None, &HashMap::new(), log)?;
         }
         "nix" => {
@@ -2214,16 +2205,19 @@ fn install_universal(
         }
         other => return Err(format!("Unsupported universal format '{other}'.")),
     }
-    log.log(format!("Installed {} via {}.", ctx.recipe.name, universal.format));
-    let version = resolved
-        .version
-        .unwrap_or_else(|| source.clone());
+    log.log(format!(
+        "Installed {} via {}.",
+        ctx.recipe.name, universal.format
+    ));
+    let version = resolved.version.unwrap_or_else(|| source.clone());
     let mut app = installed(ctx, version, app_dir.to_string_lossy().to_string());
     set_uninstall_identity(&mut app, &identity)?;
     Ok(app)
 }
 
-fn universal_source(universal: &crate::catalog::UniversalSpec) -> Result<ResolvedUniversal, String> {
+fn universal_source(
+    universal: &crate::catalog::UniversalSpec,
+) -> Result<ResolvedUniversal, String> {
     if let (Some(repo), Some(asset)) = (&universal.repo, &universal.asset) {
         let release = fetch_latest_release(repo, asset)?;
         let version = normalize_version(&release.tag)?;
@@ -2303,7 +2297,11 @@ fn installed(ctx: &MethodContext<'_>, version: String, install_dir: String) -> I
     }
 }
 
-fn verify_binary(ctx: &MethodContext<'_>, app: &InstalledApp, log: &mut JobLogger) -> Result<(), String> {
+fn verify_binary(
+    ctx: &MethodContext<'_>,
+    app: &InstalledApp,
+    log: &mut JobLogger,
+) -> Result<(), String> {
     // Recipes without a managed service have no command to probe; skipping
     // verification must not fail the install.
     let Some(service_command) = ctx.method.start_command() else {
@@ -2400,9 +2398,7 @@ fn expand_env_vars(input: &str) -> String {
         } else {
             let start = index + 1;
             let mut end = start;
-            while end < chars.len()
-                && (chars[end].is_ascii_alphanumeric() || chars[end] == '_')
-            {
+            while end < chars.len() && (chars[end].is_ascii_alphanumeric() || chars[end] == '_') {
                 end += 1;
             }
             if end > start {
@@ -2518,9 +2514,7 @@ fn wait_for_health(
     while Instant::now() < deadline {
         let ok = match (&health, record) {
             (HealthCheck::Http { url }, _) => health_http(url),
-            (HealthCheck::Port { port }, _) => {
-                TcpStream::connect(("127.0.0.1", *port)).is_ok()
-            }
+            (HealthCheck::Port { port }, _) => TcpStream::connect(("127.0.0.1", *port)).is_ok(),
             (HealthCheck::Exec { .. } | HealthCheck::ExecOutput { .. }, Some(record)) => {
                 check_health(&health, ctx, record)
             }
@@ -2632,12 +2626,7 @@ fn container_image(image: &crate::catalog::ImageSpec) -> Result<String, String> 
     }
 }
 
-fn container_run_command(
-    method: &Method,
-    runtime: &str,
-    name: &str,
-    image: &str,
-) -> Vec<String> {
+fn container_run_command(method: &Method, runtime: &str, name: &str, image: &str) -> Vec<String> {
     let image_spec = method.image.as_ref().expect("validated container method");
     let mut command = vec![
         runtime.to_string(),
@@ -2695,7 +2684,11 @@ fn manager_install(
     elevation: bool,
 ) -> Vec<String> {
     let mut command = match manager {
-        "brew" => vec!["brew".to_string(), "install".to_string(), package.to_string()],
+        "brew" => vec![
+            "brew".to_string(),
+            "install".to_string(),
+            package.to_string(),
+        ],
         "winget" => vec![
             "winget".to_string(),
             "install".to_string(),
@@ -2704,9 +2697,23 @@ fn manager_install(
             "--exact".to_string(),
             "--silent".to_string(),
         ],
-        "scoop" => vec!["scoop".to_string(), "install".to_string(), package.to_string()],
-        "apt" | "apt-get" => vec!["apt-get".to_string(), "install".to_string(), "-y".to_string(), package.to_string()],
-        "dnf" | "rpm" => vec!["dnf".to_string(), "install".to_string(), "-y".to_string(), package.to_string()],
+        "scoop" => vec![
+            "scoop".to_string(),
+            "install".to_string(),
+            package.to_string(),
+        ],
+        "apt" | "apt-get" => vec![
+            "apt-get".to_string(),
+            "install".to_string(),
+            "-y".to_string(),
+            package.to_string(),
+        ],
+        "dnf" | "rpm" => vec![
+            "dnf".to_string(),
+            "install".to_string(),
+            "-y".to_string(),
+            package.to_string(),
+        ],
         "zypper" => vec![
             "zypper".to_string(),
             "--non-interactive".to_string(),
@@ -2714,9 +2721,23 @@ fn manager_install(
             package.to_string(),
         ],
         "apk" => vec!["apk".to_string(), "add".to_string(), package.to_string()],
-        "pacman" => vec!["pacman".to_string(), "-S".to_string(), "--noconfirm".to_string(), package.to_string()],
-        "choco" => vec!["choco".to_string(), "install".to_string(), package.to_string(), "-y".to_string()],
-        _ => vec![manager.to_string(), "install".to_string(), package.to_string()],
+        "pacman" => vec![
+            "pacman".to_string(),
+            "-S".to_string(),
+            "--noconfirm".to_string(),
+            package.to_string(),
+        ],
+        "choco" => vec![
+            "choco".to_string(),
+            "install".to_string(),
+            package.to_string(),
+            "-y".to_string(),
+        ],
+        _ => vec![
+            manager.to_string(),
+            "install".to_string(),
+            package.to_string(),
+        ],
     };
     if let Some(version) = version {
         if manager == "brew" && command.len() >= 3 {
@@ -2732,7 +2753,11 @@ fn manager_install(
 
 fn manager_uninstall(manager: &str, package: &str, elevation: bool) -> Vec<String> {
     let mut command = match manager {
-        "brew" => vec!["brew".to_string(), "uninstall".to_string(), package.to_string()],
+        "brew" => vec![
+            "brew".to_string(),
+            "uninstall".to_string(),
+            package.to_string(),
+        ],
         "winget" => vec![
             "winget".to_string(),
             "uninstall".to_string(),
@@ -2741,9 +2766,23 @@ fn manager_uninstall(manager: &str, package: &str, elevation: bool) -> Vec<Strin
             "--exact".to_string(),
             "--silent".to_string(),
         ],
-        "scoop" => vec!["scoop".to_string(), "uninstall".to_string(), package.to_string()],
-        "apt" | "apt-get" => vec!["apt-get".to_string(), "remove".to_string(), "-y".to_string(), package.to_string()],
-        "dnf" | "rpm" => vec!["dnf".to_string(), "remove".to_string(), "-y".to_string(), package.to_string()],
+        "scoop" => vec![
+            "scoop".to_string(),
+            "uninstall".to_string(),
+            package.to_string(),
+        ],
+        "apt" | "apt-get" => vec![
+            "apt-get".to_string(),
+            "remove".to_string(),
+            "-y".to_string(),
+            package.to_string(),
+        ],
+        "dnf" | "rpm" => vec![
+            "dnf".to_string(),
+            "remove".to_string(),
+            "-y".to_string(),
+            package.to_string(),
+        ],
         "zypper" => vec![
             "zypper".to_string(),
             "--non-interactive".to_string(),
@@ -2751,9 +2790,23 @@ fn manager_uninstall(manager: &str, package: &str, elevation: bool) -> Vec<Strin
             package.to_string(),
         ],
         "apk" => vec!["apk".to_string(), "del".to_string(), package.to_string()],
-        "pacman" => vec!["pacman".to_string(), "-Rns".to_string(), "--noconfirm".to_string(), package.to_string()],
-        "choco" => vec!["choco".to_string(), "uninstall".to_string(), package.to_string(), "-y".to_string()],
-        _ => vec![manager.to_string(), "uninstall".to_string(), package.to_string()],
+        "pacman" => vec![
+            "pacman".to_string(),
+            "-Rns".to_string(),
+            "--noconfirm".to_string(),
+            package.to_string(),
+        ],
+        "choco" => vec![
+            "choco".to_string(),
+            "uninstall".to_string(),
+            package.to_string(),
+            "-y".to_string(),
+        ],
+        _ => vec![
+            manager.to_string(),
+            "uninstall".to_string(),
+            package.to_string(),
+        ],
     };
     if elevation && unsafe { libc::geteuid() } != 0 {
         command.insert(0, "sudo".to_string());
@@ -2764,14 +2817,35 @@ fn manager_uninstall(manager: &str, package: &str, elevation: bool) -> Vec<Strin
 
 fn manager_version(manager: &str, package: &str) -> Option<String> {
     let output = match manager {
-        "brew" => Command::new("brew").args(["list", "--versions", package]).output().ok()?,
-        "winget" => Command::new("winget").args(["list", "--id", package, "--exact"]).output().ok()?,
-        "scoop" => Command::new("scoop").args(["info", package]).output().ok()?,
-        "apt" | "apt-get" => Command::new("dpkg-query").args(["-W", "-f=${Version}", package]).output().ok()?,
-        "dnf" | "rpm" | "zypper" => Command::new("rpm").args(["-q", "--qf", "%{VERSION}", package]).output().ok()?,
-        "apk" => Command::new("apk").args(["info", "-v", package]).output().ok()?,
+        "brew" => Command::new("brew")
+            .args(["list", "--versions", package])
+            .output()
+            .ok()?,
+        "winget" => Command::new("winget")
+            .args(["list", "--id", package, "--exact"])
+            .output()
+            .ok()?,
+        "scoop" => Command::new("scoop")
+            .args(["info", package])
+            .output()
+            .ok()?,
+        "apt" | "apt-get" => Command::new("dpkg-query")
+            .args(["-W", "-f=${Version}", package])
+            .output()
+            .ok()?,
+        "dnf" | "rpm" | "zypper" => Command::new("rpm")
+            .args(["-q", "--qf", "%{VERSION}", package])
+            .output()
+            .ok()?,
+        "apk" => Command::new("apk")
+            .args(["info", "-v", package])
+            .output()
+            .ok()?,
         "pacman" => Command::new("pacman").args(["-Q", package]).output().ok()?,
-        "choco" => Command::new("choco").args(["list", "--local-only", "--exact", package]).output().ok()?,
+        "choco" => Command::new("choco")
+            .args(["list", "--local-only", "--exact", package])
+            .output()
+            .ok()?,
         _ => return None,
     };
     if !output.status.success() {
@@ -2782,7 +2856,11 @@ fn manager_version(manager: &str, package: &str) -> Option<String> {
         return None;
     }
     match manager {
-        "brew" | "choco" => text.split_whitespace().nth(1).map(str::to_string).or(Some(text)),
+        "brew" | "choco" => text
+            .split_whitespace()
+            .nth(1)
+            .map(str::to_string)
+            .or(Some(text)),
         "pacman" => text.split_whitespace().nth(1).map(str::to_string),
         "scoop" => text.lines().find_map(|line| {
             let (key, value) = line.split_once(':')?;
@@ -2865,42 +2943,13 @@ fn ensure_archive(
     }
     log.log(format!("Downloading {url}"));
     log.progress("Downloading", "Starting download…", None, None);
-    crate::proxy::init();
-    let client = reqwest::blocking::Client::builder()
-        .user_agent("EasyAI/0.1")
-        // A large artifact on a slow proxy connection can legitimately take
-        // many minutes, so the total timeout is generous; connection setup is
-        // still bounded separately.
-        .connect_timeout(Duration::from_secs(30))
-        .timeout(Duration::from_secs(1800))
-        .build()
-        .map_err(|err| format!("Failed to create HTTP client: {err}"))?;
-    let mut response = client
-        .get(url)
-        .send()
-        .map_err(|err| format!("Download failed: {err}"))?;
-    if !response.status().is_success() {
-        return Err(format!("Download failed: server returned {}.", response.status()));
-    }
-    let total = response.content_length();
-    log.progress("Downloading", "0 B", Some(0), total);
-    let mut file = File::create(path)
-        .map_err(|err| format!("Failed to create {}: {err}", path.display()))?;
-    let mut buffer = [0u8; 64 * 1024];
-    let mut downloaded: u64 = 0;
     let mut last_report = Instant::now();
     let mut last_logged: Option<Instant> = None;
-    loop {
-        let read = match response.read(&mut buffer) {
-            Ok(read) => read,
-            Err(err) => return Err(format!("Download interrupted: {err}")),
-        };
-        if read == 0 {
-            break;
-        }
-        file.write_all(&buffer[..read])
-            .map_err(|err| format!("Failed to write {}: {err}", path.display()))?;
-        downloaded += read as u64;
+    let mut last_downloaded: u64 = 0;
+    let mut last_total: Option<u64> = None;
+    crate::artifact::download(url, path, &mut |downloaded, total| {
+        last_downloaded = downloaded;
+        last_total = total;
         if last_report.elapsed() >= Duration::from_millis(250) {
             last_report = Instant::now();
             let detail = format_download_progress(downloaded, total);
@@ -2910,10 +2959,16 @@ fn ensure_archive(
                 log.log(format!("Downloading: {detail}"));
             }
         }
-    }
-    let detail = format_download_progress(downloaded, total);
+        Ok(())
+    })?;
+    let detail = format_download_progress(last_downloaded, last_total);
     log.log(format!("Downloaded {detail}."));
-    log.progress("Downloading", detail, Some(downloaded), total.or(Some(downloaded)));
+    log.progress(
+        "Downloading",
+        detail,
+        Some(last_downloaded),
+        last_total.or(Some(last_downloaded)),
+    );
     if let Some(expected) = expected_sha256 {
         let actual = file_sha256(path)?;
         if actual != expected {
@@ -2927,7 +2982,12 @@ fn ensure_archive(
 fn command_progress_label(args: &[String]) -> String {
     let program = args
         .first()
-        .map(|arg| Path::new(arg).file_name().and_then(|name| name.to_str()).unwrap_or(arg))
+        .map(|arg| {
+            Path::new(arg)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or(arg)
+        })
         .unwrap_or("command");
     let action = args
         .iter()
@@ -2966,8 +3026,8 @@ fn format_download_progress(downloaded: u64, total: Option<u64>) -> String {
 }
 
 fn file_sha256(path: &Path) -> Result<String, String> {
-    let mut file = File::open(path)
-        .map_err(|err| format!("Failed to open {}: {err}", path.display()))?;
+    let mut file =
+        File::open(path).map_err(|err| format!("Failed to open {}: {err}", path.display()))?;
     let mut hasher = Sha256::new();
     let mut buffer = [0u8; 64 * 1024];
     loop {
@@ -2994,8 +3054,7 @@ fn extract(archive: &Path, destination: &Path) -> Result<(), String> {
         .and_then(|name| name.to_str())
         .unwrap_or("");
     if name.ends_with(".zip") {
-        let file = File::open(archive)
-            .map_err(|err| format!("Failed to open archive: {err}"))?;
+        let file = File::open(archive).map_err(|err| format!("Failed to open archive: {err}"))?;
         let mut zip = zip::ZipArchive::new(file)
             .map_err(|err| format!("Failed to read zip archive: {err}"))?;
         for index in 0..zip.len() {
@@ -3020,10 +3079,7 @@ fn extract(archive: &Path, destination: &Path) -> Result<(), String> {
                 #[cfg(unix)]
                 if let Some(mode) = entry.unix_mode() {
                     use std::os::unix::fs::PermissionsExt;
-                    let _ = fs::set_permissions(
-                        &out,
-                        fs::Permissions::from_mode(mode),
-                    );
+                    let _ = fs::set_permissions(&out, fs::Permissions::from_mode(mode));
                 }
             }
         }
@@ -3034,8 +3090,7 @@ fn extract(archive: &Path, destination: &Path) -> Result<(), String> {
             .map_err(|err| format!("Failed to extract 7z archive: {err}"))?;
         return Ok(());
     }
-    let file = File::open(archive)
-        .map_err(|err| format!("Failed to open archive: {err}"))?;
+    let file = File::open(archive).map_err(|err| format!("Failed to open archive: {err}"))?;
     if name.ends_with(".zst") {
         let decoder = zstd::stream::read::Decoder::new(file)
             .map_err(|err| format!("Failed to read zstd archive: {err}"))?;
@@ -3099,19 +3154,15 @@ fn fetch_latest_release_api(repo: &str) -> Result<Release, String> {
         name: String,
         browser_download_url: String,
     }
-    let client = reqwest::blocking::Client::builder()
-        .user_agent("EasyAI/0.1")
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|err| format!("Failed to create HTTP client: {err}"))?;
-    let response = client
-        .get(format!("https://api.github.com/repos/{repo}/releases/latest"))
-        .send()
-        .map_err(|err| format!("Could not reach GitHub: {err}"))?;
-    if !response.status().is_success() {
+    let response = crate::artifact::fetch(
+        &format!("https://api.github.com/repos/{repo}/releases/latest"),
+        &[],
+    )
+    .map_err(|err| format!("Could not reach GitHub: {err}"))?;
+    if !response.is_success() {
         return Err(format!(
             "GitHub release lookup failed for {repo} ({}).",
-            response.status()
+            response.status
         ));
     }
     let release: ApiRelease = response
@@ -3134,22 +3185,19 @@ fn fetch_latest_release_api(repo: &str) -> Result<Release, String> {
 /// unreachable. GitHub redirects `/releases/latest` to `/releases/tag/<tag>`,
 /// which is enough to build the asset URL from the recipe's template.
 fn fetch_latest_release_web(repo: &str, asset_template: &str) -> Result<Release, String> {
-    let client = reqwest::blocking::Client::builder()
-        .user_agent("EasyAI/0.1")
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|err| format!("Failed to create HTTP client: {err}"))?;
-    let response = client
-        .get(format!("https://github.com/{repo}/releases/latest"))
-        .send()
-        .map_err(|err| format!("Could not reach GitHub: {err}"))?;
-    if !response.status().is_success() {
-        return Err(format!(
-            "GitHub release page returned {}.",
-            response.status()
-        ));
+    let response =
+        crate::artifact::fetch(&format!("https://github.com/{repo}/releases/latest"), &[])
+            .map_err(|err| format!("Could not reach GitHub: {err}"))?;
+    if !response.is_success() {
+        return Err(format!("GitHub release page returned {}.", response.status));
     }
-    let tag = release_tag_from_url(response.url())
+    let final_url = response
+        .final_url
+        .as_deref()
+        .and_then(|url| reqwest::Url::parse(url).ok());
+    let tag = final_url
+        .as_ref()
+        .and_then(release_tag_from_url)
         .ok_or_else(|| "GitHub did not redirect to a release tag.".to_string())?;
     let version = normalize_version(&tag)?;
     let name = asset_template.replace("{version}", &version);
@@ -3190,9 +3238,9 @@ mod tests {
         exited_during_grace, expand_command, expand_env_vars, expand_paths_in_command,
         format_bytes, format_download_progress, git_ref_is_commit, launch_executables,
         manager_install, manager_uninstall, named_volume, preserve_keep_paths, read_bom,
-        release_tag_from_url, resolve_start_command, volume_is_protected, restore_keep_paths,
-        run_exec_health_output, script_command, set_uninstall_identity, stored_identity,
-        universal_bundle_identity, write_bom, Bom, EarlyExitKind, MethodContext, StoredIdentity,
+        release_tag_from_url, resolve_start_command, restore_keep_paths, run_exec_health_output,
+        script_command, set_uninstall_identity, stored_identity, universal_bundle_identity,
+        volume_is_protected, write_bom, Bom, EarlyExitKind, MethodContext, StoredIdentity,
     };
     use crate::catalog::{ImageSpec, Method, MethodKind, Recipe};
     use crate::db::InstalledApp;
@@ -3200,14 +3248,12 @@ mod tests {
 
     #[test]
     fn reads_the_release_tag_from_the_web_redirect() {
-        let url = reqwest::Url::parse(
-            "https://github.com/storytold/craft-anything/releases/tag/v0.6.1",
-        )
-        .unwrap();
+        let url =
+            reqwest::Url::parse("https://github.com/storytold/craft-anything/releases/tag/v0.6.1")
+                .unwrap();
         assert_eq!(release_tag_from_url(&url).as_deref(), Some("v0.6.1"));
         let repo_page =
-            reqwest::Url::parse("https://github.com/storytold/craft-anything/releases")
-                .unwrap();
+            reqwest::Url::parse("https://github.com/storytold/craft-anything/releases").unwrap();
         assert!(release_tag_from_url(&repo_page).is_none());
     }
 
@@ -3215,7 +3261,10 @@ mod tests {
     fn formats_download_progress_with_and_without_total() {
         assert_eq!(format_bytes(512), "512 B");
         assert_eq!(format_bytes(2048), "2.0 KB");
-        assert_eq!(format_download_progress(1_048_576, Some(4_194_304)), "1.0 MB of 4.0 MB (25%)");
+        assert_eq!(
+            format_download_progress(1_048_576, Some(4_194_304)),
+            "1.0 MB of 4.0 MB (25%)"
+        );
         assert_eq!(format_download_progress(2048, None), "2.0 KB");
         assert_eq!(format_download_progress(10, Some(0)), "10 B");
     }
@@ -3317,7 +3366,10 @@ mod tests {
         };
         assert_eq!(
             resolve_start_command(&ctx, &record, None).unwrap(),
-            vec!["/tmp/easyai/apps/demo/bin/demo".to_string(), "serve".to_string()]
+            vec![
+                "/tmp/easyai/apps/demo/bin/demo".to_string(),
+                "serve".to_string()
+            ]
         );
     }
 
@@ -3551,10 +3603,7 @@ mod tests {
             .unwrap_err()
             .contains("no verified start command"));
         // An explicit override is expanded and accepted.
-        let override_command = vec![
-            "{install_dir}/demo".to_string(),
-            "serve".to_string(),
-        ];
+        let override_command = vec!["{install_dir}/demo".to_string(), "serve".to_string()];
         assert_eq!(
             resolve_start_command(&ctx, &record, Some(&override_command)).unwrap(),
             vec!["/tmp/demo/demo".to_string(), "serve".to_string()]
@@ -3603,29 +3652,26 @@ mod tests {
     }
 
     #[test]
-fn detects_launch_binary_by_app_name() {
-    use std::os::unix::fs::PermissionsExt;
+    fn detects_launch_binary_by_app_name() {
+        use std::os::unix::fs::PermissionsExt;
 
-    let dir = std::env::temp_dir().join(format!(
-        "easyai-launch-test-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("BeefTV-linux")).unwrap();
-    let binary = dir.join("BeefTV-linux/BeefTV");
-    std::fs::write(&binary, b"#!/bin/sh\n").unwrap();
-    let mut permissions = std::fs::metadata(&binary).unwrap().permissions();
-    permissions.set_mode(0o755);
-    std::fs::set_permissions(&binary, permissions).unwrap();
-    std::fs::write(dir.join("BeefTV-linux/README.md"), b"readme").unwrap();
+        let dir = std::env::temp_dir().join(format!("easyai-launch-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("BeefTV-linux")).unwrap();
+        let binary = dir.join("BeefTV-linux/BeefTV");
+        std::fs::write(&binary, b"#!/bin/sh\n").unwrap();
+        let mut permissions = std::fs::metadata(&binary).unwrap().permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(&binary, permissions).unwrap();
+        std::fs::write(dir.join("BeefTV-linux/README.md"), b"readme").unwrap();
 
-    let executables = launch_executables(&dir, "BeefTV");
-    assert!(executables[0].ends_with("BeefTV-linux/BeefTV"));
+        let executables = launch_executables(&dir, "BeefTV");
+        assert!(executables[0].ends_with("BeefTV-linux/BeefTV"));
 
-    std::fs::remove_dir_all(&dir).unwrap();
-}
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
-#[test]
+    #[test]
     fn detects_a_process_that_exits_during_the_grace_period() {
         use std::process::{Command, Stdio};
 
@@ -3649,7 +3695,8 @@ fn detects_launch_binary_by_app_name() {
             .stdout(Stdio::null())
             .spawn()
             .unwrap();
-        let status = exited_during_grace(&mut child, std::time::Duration::from_millis(100)).unwrap();
+        let status =
+            exited_during_grace(&mut child, std::time::Duration::from_millis(100)).unwrap();
         assert!(status.is_none());
         let _ = child.kill();
         let _ = child.wait();
@@ -3679,12 +3726,8 @@ fn detects_launch_binary_by_app_name() {
     fn builds_container_run_command() {
         let method = container_method();
         assert_eq!(method.kind, MethodKind::Container);
-        let command = container_run_command(
-            &method,
-            "docker",
-            "easyai-ollama",
-            "ollama/ollama:latest",
-        );
+        let command =
+            container_run_command(&method, "docker", "easyai-ollama", "ollama/ollama:latest");
         let joined = command.join(" ");
         assert!(joined.contains("docker run -d --name easyai-ollama"));
         assert!(joined.contains("--restart unless-stopped"));
@@ -3698,12 +3741,7 @@ fn detects_launch_binary_by_app_name() {
     fn builds_rocm_container_run_command() {
         let mut method = container_method();
         method.image.as_mut().unwrap().gpu = Some("rocm".to_string());
-        let command = container_run_command(
-            &method,
-            "docker",
-            "easyai-demo",
-            "demo/demo:latest",
-        );
+        let command = container_run_command(&method, "docker", "easyai-demo", "demo/demo:latest");
         let joined = command.join(" ");
         assert!(joined.contains("--device /dev/kfd"));
         assert!(joined.contains("--device /dev/dri"));
@@ -3713,7 +3751,9 @@ fn detects_launch_binary_by_app_name() {
     #[test]
     fn distinguishes_git_tags_from_commits() {
         assert!(git_ref_is_commit("0123abc"));
-        assert!(git_ref_is_commit("0123456789abcdef0123456789abcdef01234567"));
+        assert!(git_ref_is_commit(
+            "0123456789abcdef0123456789abcdef01234567"
+        ));
         assert!(!git_ref_is_commit("v1.2.3"));
         assert!(!git_ref_is_commit("main"));
     }
@@ -3761,8 +3801,14 @@ fn detects_launch_binary_by_app_name() {
     #[test]
     fn expands_home_and_environment_variables() {
         std::env::set_var("EASYAI_UNINSTALL_TEST", "/tmp/easyai-test");
-        assert_eq!(expand_env_vars("$EASYAI_UNINSTALL_TEST/app"), "/tmp/easyai-test/app");
-        assert_eq!(expand_env_vars("${EASYAI_UNINSTALL_TEST}/app"), "/tmp/easyai-test/app");
+        assert_eq!(
+            expand_env_vars("$EASYAI_UNINSTALL_TEST/app"),
+            "/tmp/easyai-test/app"
+        );
+        assert_eq!(
+            expand_env_vars("${EASYAI_UNINSTALL_TEST}/app"),
+            "/tmp/easyai-test/app"
+        );
         std::env::remove_var("EASYAI_UNINSTALL_TEST");
     }
 
@@ -3787,7 +3833,10 @@ fn detects_launch_binary_by_app_name() {
 
     #[test]
     fn identifies_named_container_volumes() {
-        assert_eq!(named_volume("ollama:/root/.ollama").as_deref(), Some("ollama"));
+        assert_eq!(
+            named_volume("ollama:/root/.ollama").as_deref(),
+            Some("ollama")
+        );
         assert_eq!(named_volume("/host/data:/data"), None);
         assert_eq!(named_volume("./data:/data"), None);
         assert_eq!(named_volume("scratch"), Some("scratch".to_string()));
@@ -3795,10 +3844,7 @@ fn detects_launch_binary_by_app_name() {
 
     #[test]
     fn preserves_keep_paths_during_directory_removal() {
-        let root = std::env::temp_dir().join(format!(
-            "easyai-keep-test-{}",
-            std::process::id()
-        ));
+        let root = std::env::temp_dir().join(format!("easyai-keep-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("data/models")).unwrap();
         std::fs::create_dir_all(root.join("bin")).unwrap();
@@ -3851,7 +3897,10 @@ fn detects_launch_binary_by_app_name() {
             "asset": "demo_{version}_amd64.snap"
         }))
         .unwrap();
-        assert_eq!(universal_bundle_identity(&universal).as_deref(), Some("demo"));
+        assert_eq!(
+            universal_bundle_identity(&universal).as_deref(),
+            Some("demo")
+        );
     }
 
     #[test]
@@ -3870,7 +3919,10 @@ fn detects_launch_binary_by_app_name() {
         };
         assert_eq!(
             expand_command(
-                &["{install_dir}/bin/demo".to_string(), "{app_dir}/x".to_string()],
+                &[
+                    "{install_dir}/bin/demo".to_string(),
+                    "{app_dir}/x".to_string()
+                ],
                 &record,
                 std::path::Path::new("/data/demo")
             ),
@@ -3928,18 +3980,13 @@ fn detects_launch_binary_by_app_name() {
             "digest": "sha256:abc"
         }))
         .unwrap();
-        assert_eq!(
-            container_image(&spec).unwrap(),
-            "demo/demo@sha256:abc"
-        );
+        assert_eq!(container_image(&spec).unwrap(), "demo/demo@sha256:abc");
     }
 
     #[test]
     fn extracts_zip_and_tar_gz_archives() {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-extract-test-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-extract-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
 
@@ -3979,8 +4026,7 @@ fn detects_launch_binary_by_app_name() {
         let tar_path = directory.join("bundle.tar.gz");
         {
             let file = std::fs::File::create(&tar_path).unwrap();
-            let encoder =
-                flate2::write::GzEncoder::new(file, flate2::Compression::default());
+            let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
             let mut builder = tar::Builder::new(encoder);
             let mut header = tar::Header::new_gnu();
             header.set_size(5);
@@ -4003,10 +4049,8 @@ fn detects_launch_binary_by_app_name() {
 
     #[test]
     fn writes_a_bill_of_materials() {
-        let directory = std::env::temp_dir().join(format!(
-            "easyai-bom-test-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("easyai-bom-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let bom = Bom {

@@ -15,6 +15,7 @@
 | [usage-guidance-strategy.md](usage-guidance-strategy.md) | 应用使用指引策略 | proposal for review | 定义 USE 模型、按安装方式绑定 usage、证据来源与运行时验证、覆盖度指标和 LLM 使用边界。 |
 | [import-warning-actions.md](import-warning-actions.md) | 导入警告的可操作化 | proposal（仅设计） | 将导入 GitHub 仓库时的只读警告改为「问题 + 可执行动作」，包括数据模型、各类警告的处理方式与落地步骤。 |
 | [harness-options.md](harness-options.md) | Harness 方案对比 | options analysis | 对比确定性执行器、只读诊断、受限 Agent 三种 harness 的自动化程度、风险、适用任务与推荐实施顺序。 |
+| [smoke-harness.md](smoke-harness.md) | Smoke Harness 架构设计 | proposal（未实现） | 制作期与运行期边界、harness+CI 系统位置图、生命周期驱动/残留断言/失败注入/双产物模式等功能架构，以及引擎 EventSink 改造、容器编排与三层 CI 的技术架构。 |
 | [logging-improvements.md](logging-improvements.md) | 日志改进清单 | checklist（已完成） | 记录应用日志、任务日志、命令输出与错误上报等改进项及完成状态。 |
 
 ## 按场景查阅
@@ -26,6 +27,7 @@
 - 设计安装后的使用指引：阅读 `usage-guidance-strategy.md`。
 - 改进导入体验或错误提示：阅读 `import-warning-actions.md`。
 - 评估自动化/Agent 能力边界：阅读 `harness-options.md`。
+- 设计或实现 recipe 冒烟验证与 CI：阅读 `smoke-harness.md`。
 - 排查日志与任务记录：阅读 `logging-improvements.md`。
 
 ## 维护约定

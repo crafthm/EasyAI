@@ -6,9 +6,21 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use serde_json::Value;
 
+use crate::events::EventSink;
 use crate::{db, logging};
+
+/// Wraps a Tauri handle as an [`EventSink`] so desktop commands can keep
+/// passing `&AppHandle` where the engine expects a sink.
+#[cfg(feature = "desktop")]
+pub fn tauri_sink(app: &tauri::AppHandle) -> Arc<dyn EventSink> {
+    Arc::new(app.clone())
+}
+
+fn emit_event(sink: &dyn EventSink, event: &str, payload: impl Serialize) {
+    sink.emit(event, serde_json::to_value(payload).unwrap_or(Value::Null));
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -144,23 +156,21 @@ pub struct FetchProgressEvent {
     pub percent: Option<u8>,
 }
 
-pub fn emit_fetch_progress(app: Option<&AppHandle>, percent: Option<u8>) {
-    if let Some(app) = app {
-        let _ = app.emit(
-            "fetch-progress",
-            FetchProgressEvent { percent },
-        );
+pub fn emit_fetch_progress(sink: Option<&dyn EventSink>, percent: Option<u8>) {
+    if let Some(sink) = sink {
+        emit_event(sink, "fetch-progress", FetchProgressEvent { percent });
     }
 }
 
 pub fn emit_state(
-    app: &AppHandle,
+    sink: &dyn EventSink,
     app_id: &str,
     state: &str,
     version: Option<&str>,
     managed: bool,
 ) {
-    let _ = app.emit(
+    emit_event(
+        sink,
         "app-state-changed",
         AppStateEvent {
             app_id: app_id.to_string(),
@@ -201,14 +211,14 @@ pub struct JobLogger {
     pub job_id: i64,
     pub app_id: String,
     db_path: PathBuf,
-    app: AppHandle,
+    sink: Arc<dyn EventSink>,
     file: LogFile,
     started: Instant,
 }
 
 impl JobLogger {
     pub fn create(
-        app: &AppHandle,
+        sink: Arc<dyn EventSink>,
         db_path: &Path,
         logs_dir: &Path,
         app_id: &str,
@@ -230,7 +240,7 @@ impl JobLogger {
             job_id,
             app_id: app_id.to_string(),
             db_path: db_path.to_path_buf(),
-            app: app.clone(),
+            sink,
             file: LogFile::create(&log_path)?,
             started: Instant::now(),
         };
@@ -248,9 +258,12 @@ impl JobLogger {
             logging::redact(line.as_ref())
         );
         if let Err(err) = self.file.write_line(&line) {
-            let _ = self.file.write_line(&format!("(failed to write log: {err})"));
+            let _ = self
+                .file
+                .write_line(&format!("(failed to write log: {err})"));
         }
-        let _ = self.app.emit(
+        emit_event(
+            self.sink.as_ref(),
             "job-log",
             JobLogEvent {
                 job_id: self.job_id,
@@ -268,7 +281,8 @@ impl JobLogger {
         total_bytes: Option<u64>,
     ) {
         let percent = progress_percent(bytes, total_bytes);
-        let _ = self.app.emit(
+        emit_event(
+            self.sink.as_ref(),
             "job-progress",
             JobProgressEvent {
                 job_id: self.job_id,
@@ -295,7 +309,8 @@ impl JobLogger {
 
         db::finish_job(&self.db_path, self.job_id, state, error.as_deref())
             .map_err(|err| format!("Failed to record job result: {err}"))?;
-        let _ = self.app.emit(
+        emit_event(
+            self.sink.as_ref(),
             "job-finished",
             JobFinishedEvent {
                 job_id: self.job_id,
@@ -357,10 +372,8 @@ mod tests {
 
     #[test]
     fn log_file_persists_lines() {
-        let path = std::env::temp_dir().join(format!(
-            "easyai-job-log-test-{}.log",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("easyai-job-log-test-{}.log", std::process::id()));
         let _ = std::fs::remove_file(&path);
         {
             let mut log = LogFile::create(&path).unwrap();

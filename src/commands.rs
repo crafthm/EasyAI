@@ -138,7 +138,7 @@ where
     tauri::async_runtime::spawn_blocking(move || {
         let guard = guard;
         let mut log = JobLogger::create(
-            &app_for_job,
+            jobs::tauri_sink(&app_for_job),
             &db_path,
             &probe::logs_dir(&app_data),
             &job_app_id,
@@ -165,20 +165,12 @@ where
         if result.is_err() {
             drop(guard);
             match phase {
-                Phase::Installing => jobs::emit_state(
-                    &app_for_job,
-                    &job_app_id,
-                    "not_installed",
-                    None,
-                    true,
-                ),
+                Phase::Installing => {
+                    jobs::emit_state(&app_for_job, &job_app_id, "not_installed", None, true)
+                }
                 _ => {
-                    let _ = lifecycle::refresh_states(
-                        &app_for_job,
-                        &db_path,
-                        &app_data,
-                        &jobs_for_job,
-                    );
+                    let _ =
+                        lifecycle::refresh_states(&app_for_job, &db_path, &app_data, &jobs_for_job);
                 }
             }
         }
@@ -193,11 +185,9 @@ pub async fn list_apps(state: State<'_, AppState>) -> Result<Vec<AppSummary>, St
     let db_path = state.db_path.clone();
     let app_data = state.app_data_dir.clone();
     let jobs = Arc::clone(&state.jobs);
-    tauri::async_runtime::spawn_blocking(move || {
-        lifecycle::list_apps(&db_path, &app_data, &jobs)
-    })
-    .await
-    .map_err(|err| format!("Failed to list applications: {err}"))?
+    tauri::async_runtime::spawn_blocking(move || lifecycle::list_apps(&db_path, &app_data, &jobs))
+        .await
+        .map_err(|err| format!("Failed to list applications: {err}"))?
 }
 
 #[tauri::command]
@@ -313,8 +303,7 @@ pub async fn start_app(
     origin: Option<String>,
     confirmed: Option<bool>,
 ) -> Result<(), String> {
-    let (_, _, method_id) =
-        installed_method(&state.db_path, &state.app_data_dir, &app_id)?;
+    let (_, _, method_id) = installed_method(&state.db_path, &state.app_data_dir, &app_id)?;
     run_job(
         app,
         state,
@@ -341,8 +330,7 @@ pub async fn stop_app(
     origin: Option<String>,
     confirmed: Option<bool>,
 ) -> Result<(), String> {
-    let (_, _, method_id) =
-        installed_method(&state.db_path, &state.app_data_dir, &app_id)?;
+    let (_, _, method_id) = installed_method(&state.db_path, &state.app_data_dir, &app_id)?;
     run_job(
         app,
         state,
@@ -385,8 +373,9 @@ pub async fn uninstall_preview(
         let record = db::get_installed(&db_path, &app_id)
             .map_err(|err| format!("Failed to load application state: {err}"))?
             .ok_or_else(|| "The application is not installed.".to_string())?;
-        let method = lifecycle::method_for(&recipe, &record)
-            .ok_or_else(|| "The installed method is no longer present in the recipe.".to_string())?;
+        let method = lifecycle::method_for(&recipe, &record).ok_or_else(|| {
+            "The installed method is no longer present in the recipe.".to_string()
+        })?;
         let app_dir = probe::app_dir(&app_data, install_root.as_deref(), &app_id);
         let expand = |path: &str| {
             path.replace("{app_dir}", &app_dir.to_string_lossy())
@@ -417,7 +406,10 @@ pub async fn uninstall_preview(
             keep_paths: uninstall
                 .map(|item| item.keep_paths.iter().map(|path| expand(path)).collect())
                 .unwrap_or_default(),
-            package: method.package.as_ref().map(|package| package.package.clone()),
+            package: method
+                .package
+                .as_ref()
+                .map(|package| package.package.clone()),
             container: (method.kind == crate::catalog::MethodKind::Container).then(|| {
                 method
                     .compose
@@ -445,8 +437,7 @@ pub async fn uninstall_app(
     origin: Option<String>,
     confirmed: Option<bool>,
 ) -> Result<(), String> {
-    let (_, _, method_id) =
-        installed_method(&state.db_path, &state.app_data_dir, &app_id)?;
+    let (_, _, method_id) = installed_method(&state.db_path, &state.app_data_dir, &app_id)?;
     run_job(
         app,
         state,
@@ -479,10 +470,7 @@ pub async fn list_jobs(
 }
 
 #[tauri::command]
-pub async fn get_job_log(
-    state: State<'_, AppState>,
-    job_id: i64,
-) -> Result<String, String> {
+pub async fn get_job_log(state: State<'_, AppState>, job_id: i64) -> Result<String, String> {
     let db_path = state.db_path.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let job = db::get_job(&db_path, job_id)
@@ -810,11 +798,10 @@ pub async fn export_bundle(
     authorize("export_bundle", origin, confirmed)?;
     let app_data = state.app_data_dir.clone();
     let db_path = state.db_path.clone();
-    let json = tauri::async_runtime::spawn_blocking(move || {
-        crate::bundle::export(&db_path, &app_data)
-    })
-    .await
-    .map_err(|err| format!("Failed to build the bundle: {err}"))??;
+    let json =
+        tauri::async_runtime::spawn_blocking(move || crate::bundle::export(&db_path, &app_data))
+            .await
+            .map_err(|err| format!("Failed to build the bundle: {err}"))??;
 
     let chosen = tauri::async_runtime::spawn_blocking(move || {
         app.dialog()
@@ -868,8 +855,7 @@ pub async fn open_url(
 #[tauri::command]
 pub async fn open_local_url(url: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let parsed = reqwest::Url::parse(&url)
-            .map_err(|_| "Enter a valid URL.".to_string())?;
+        let parsed = reqwest::Url::parse(&url).map_err(|_| "Enter a valid URL.".to_string())?;
         if !matches!(parsed.scheme(), "http" | "https") {
             return Err("Only http and https URLs can be opened.".to_string());
         }
@@ -910,10 +896,11 @@ pub async fn usage_check(
     let db_path = state.db_path.clone();
     let app_data = state.app_data_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let (recipe, method, record) =
-            installed_context(&db_path, &app_data, &app_id)?;
+        let (recipe, method, record) = installed_context(&db_path, &app_data, &app_id)?;
         let running = crate::methods::is_running(&method, &record, &app_data);
-        Ok(usage::run_check(&db_path, &recipe, &method, &record, running))
+        Ok(usage::run_check(
+            &db_path, &recipe, &method, &record, running,
+        ))
     })
     .await
     .map_err(|err| format!("Failed to check usage: {err}"))?
@@ -927,8 +914,7 @@ pub async fn get_usage_report(
     let db_path = state.db_path.clone();
     let app_data = state.app_data_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let (recipe, method, record) =
-            installed_context(&db_path, &app_data, &app_id)?;
+        let (recipe, method, record) = installed_context(&db_path, &app_data, &app_id)?;
         Ok(usage::report(&db_path, &recipe, &method, &record))
     })
     .await
@@ -943,8 +929,7 @@ pub async fn discover_usage(
     let app_data = state.app_data_dir.clone();
     let db_path = state.db_path.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let (recipe, method, record) =
-            installed_context(&db_path, &app_data, &app_id)?;
+        let (recipe, method, record) = installed_context(&db_path, &app_data, &app_id)?;
         Ok(usage::discover(&app_data, &recipe, &method, &record))
     })
     .await
@@ -987,11 +972,9 @@ pub async fn check_all_updates(
 ) -> Result<Vec<UpdateStatus>, String> {
     let db_path = state.db_path.clone();
     let app_data = state.app_data_dir.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        Ok(update::check_all(&app, &db_path, &app_data))
-    })
-    .await
-    .map_err(|err| format!("Failed to check for updates: {err}"))?
+    tauri::async_runtime::spawn_blocking(move || Ok(update::check_all(&app, &db_path, &app_data)))
+        .await
+        .map_err(|err| format!("Failed to check for updates: {err}"))?
 }
 
 #[tauri::command]
@@ -1017,9 +1000,8 @@ fn reinfer_usage_blocking(db_path: &Path, app_data: &Path, app_id: &str) -> Resu
     let detected_cli = installed_context(db_path, app_data, app_id)
         .map(|(installed, method, record)| usage::detect_cli_usage(&installed, &method, &record))
         .unwrap_or_default();
-    let (owner, repo_name) = infer_repo_parts(&recipe, &source.url).ok_or_else(|| {
-        "Could not determine the GitHub repository for this recipe.".to_string()
-    })?;
+    let (owner, repo_name) = infer_repo_parts(&recipe, &source.url)
+        .ok_or_else(|| "Could not determine the GitHub repository for this recipe.".to_string())?;
     let repo = crate::github::repo_summary(&owner, &repo_name)?;
     let release = crate::github::latest_release(&owner, &repo_name)?
         .ok_or_else(|| "The repository has no release to inspect.".to_string())?;
@@ -1105,9 +1087,7 @@ fn infer_repo_parts(recipe: &catalog::Recipe, source_url: &str) -> Option<(Strin
 }
 
 #[tauri::command]
-pub async fn get_method_settings(
-    state: State<'_, AppState>,
-) -> Result<MethodSettings, String> {
+pub async fn get_method_settings(state: State<'_, AppState>) -> Result<MethodSettings, String> {
     let db_path = state.db_path.clone();
     tauri::async_runtime::spawn_blocking(move || Ok(load_method_settings(&db_path)))
         .await
@@ -1220,11 +1200,9 @@ pub async fn get_bom(
     app_id: String,
 ) -> Result<crate::methods::Bom, String> {
     let app_data = state.app_data_dir.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::methods::read_bom(&app_data, &app_id)
-    })
-    .await
-    .map_err(|err| format!("Failed to read the bill of materials: {err}"))?
+    tauri::async_runtime::spawn_blocking(move || crate::methods::read_bom(&app_data, &app_id))
+        .await
+        .map_err(|err| format!("Failed to read the bill of materials: {err}"))?
 }
 
 #[tauri::command]

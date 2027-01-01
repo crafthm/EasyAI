@@ -32,6 +32,8 @@ const app: AppSummary = {
   startable: false,
   startReason: null,
   updateAvailable: null,
+  verificationScopes: [],
+  verificationStale: null,
 }
 
 const scriptMethod: MethodOption = {

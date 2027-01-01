@@ -1,0 +1,1123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://easyai.local/schema/recipe.schema.json",
+  "title": "EasyAI Recipe",
+  "description": "Declarative description of how to install, start and uninstall an application. Structural validation lives here; semantic rules live in Recipe::validate() (src/catalog.rs).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "glyph": {
+      "type": "string"
+    },
+    "color": {
+      "type": "string"
+    },
+    "icon": {
+      "type": "string"
+    },
+    "draft": {
+      "type": "boolean"
+    },
+    "platforms": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "category": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "llm-runtime",
+        "web-ui",
+        "image-generation",
+        "cli-tool",
+        "desktop-app",
+        null
+      ]
+    },
+    "methods": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/method"
+      }
+    },
+    "usage": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/usage"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "default_method_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "install": {},
+    "service": {},
+    "uninstall": {},
+    "verification": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/verification"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "stringArray": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stringMap": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "release",
+            "portable",
+            "container",
+            "package-manager",
+            "language",
+            "script",
+            "source",
+            "vcs",
+            "universal"
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "when": {
+          "$ref": "#/$defs/methodWhen"
+        },
+        "prefer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "advanced": {
+          "type": "boolean"
+        },
+        "elevation": {
+          "type": "boolean"
+        },
+        "version": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/versionSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "service": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/service"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "manageable": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "launch": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/stringArray"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uninstall": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uninstall"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/methodSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "image": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/imageSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "container_build": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/containerBuild"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "compose": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/composeSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "package": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/packageSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "language": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/languageSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "script": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/scriptSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "universal": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/universalSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "usage": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/usage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "methodWhen": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "os": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "arch": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "gpu": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "runtime": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "manager": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "toolchain": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "min_ram_mb": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "min_disk_mb": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "versionSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "repo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "command": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/stringArray"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "image": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "health_url": {
+          "type": "string"
+        },
+        "env": {
+          "$ref": "#/$defs/stringMap"
+        },
+        "health": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/healthCheck"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ready_timeout_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "detach": {
+          "type": "string",
+          "enum": [
+            "foreground",
+            "daemonize"
+          ]
+        },
+        "stop": {
+          "$ref": "#/$defs/stopSpec"
+        },
+        "provenance": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/provenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "healthCheck": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "url"
+          ],
+          "properties": {
+            "type": {
+              "const": "http"
+            },
+            "url": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "command"
+          ],
+          "properties": {
+            "type": {
+              "const": "exec"
+            },
+            "command": {
+              "$ref": "#/$defs/stringArray"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "command",
+            "contains"
+          ],
+          "properties": {
+            "type": {
+              "const": "exec_output"
+            },
+            "command": {
+              "$ref": "#/$defs/stringArray"
+            },
+            "contains": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "port"
+          ],
+          "properties": {
+            "type": {
+              "const": "port"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "process"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "none"
+            }
+          }
+        }
+      ]
+    },
+    "stopSpec": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "process_group"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "command"
+          ],
+          "properties": {
+            "type": {
+              "const": "command"
+            },
+            "command": {
+              "$ref": "#/$defs/stringArray"
+            }
+          }
+        }
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "string"
+        },
+        "verified": {
+          "type": "boolean"
+        }
+      }
+    },
+    "uninstall": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "keep_paths": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "remove_paths": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "command": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/stringArray"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "native": {
+          "type": "boolean"
+        }
+      }
+    },
+    "methodSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "asset": {
+          "$ref": "#/$defs/stringMap"
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "git": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "build": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/buildSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "buildSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "deps": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/stringArray"
+          }
+        },
+        "prefix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "imageSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "image"
+      ],
+      "properties": {
+        "image": {
+          "type": "string"
+        },
+        "tag": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "digest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runtime": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "volumes": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "ports": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "env": {
+          "$ref": "#/$defs/stringMap"
+        },
+        "gpu": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "restart": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "containerBuild": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "type": "string"
+        },
+        "dockerfile": {
+          "type": "string"
+        },
+        "args": {
+          "$ref": "#/$defs/stringMap"
+        }
+      }
+    },
+    "composeSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "services": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "project": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runtime": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "packageSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manager",
+        "package"
+      ],
+      "properties": {
+        "manager": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "tap": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "executable": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "languageSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ecosystem",
+        "package"
+      ],
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "index": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "extra_index": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "manager": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "executable": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "scriptSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "probe": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/stringArray"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shell": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "universalSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "ref"
+      ],
+      "properties": {
+        "format": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "scope": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "user",
+            "system",
+            null
+          ]
+        },
+        "command": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/stringArray"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "asset": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ui_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "website": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "api": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/apiUsage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "docs_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cli": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cliUsage"
+          }
+        },
+        "launch": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/launchUsage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inferred": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "confidence": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "apiUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "openai_base_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "docs_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "cliUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "command"
+      ],
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "launchUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command"
+      ],
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "confidence": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scopes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/verifiedScope"
+          }
+        },
+        "stale": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/staleInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "verifiedScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "platform": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "method_id": {
+          "type": "string"
+        },
+        "method_kind": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "verified_at": {
+          "type": "string"
+        }
+      }
+    },
+    "staleInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "since": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "issue_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -19,10 +19,7 @@ impl Default for MethodSettings {
     fn default() -> Self {
         Self {
             order: TIERS.iter().map(|tier| tier.to_string()).collect(),
-            enabled: TIERS
-                .iter()
-                .map(|tier| (tier.to_string(), true))
-                .collect(),
+            enabled: TIERS.iter().map(|tier| (tier.to_string(), true)).collect(),
         }
     }
 }
@@ -45,10 +42,7 @@ pub fn tier_for(method: &Method) -> &'static str {
         MethodKind::Portable => "T0",
         MethodKind::Universal => match method.universal.as_ref() {
             Some(spec) if spec.format == "appimage" => "T0",
-            Some(spec)
-                if spec.format == "flatpak"
-                    && spec.scope == Some(UniversalScope::User) =>
-            {
+            Some(spec) if spec.format == "flatpak" && spec.scope == Some(UniversalScope::User) => {
                 "T1"
             }
             _ => "T3",
@@ -547,12 +541,18 @@ mod tests {
             .iter()
             .map(|item| item.reason.as_str())
             .collect();
-        assert!(reasons.iter().any(|reason| reason.contains("Requires platform")));
+        assert!(reasons
+            .iter()
+            .any(|reason| reason.contains("Requires platform")));
         assert!(reasons.iter().any(|reason| reason.contains("Requires GPU")));
-        assert!(reasons.iter().any(|reason| reason.contains("Requires toolchain")));
+        assert!(reasons
+            .iter()
+            .any(|reason| reason.contains("Requires toolchain")));
         assert!(reasons.iter().any(|reason| reason.contains("MB RAM")));
         assert!(reasons.iter().any(|reason| reason.contains("free disk")));
-        assert!(reasons.iter().any(|reason| reason.contains("Requires elevation")));
+        assert!(reasons
+            .iter()
+            .any(|reason| reason.contains("Requires elevation")));
     }
 
     #[test]
@@ -823,16 +823,20 @@ mod tests {
                 ("snap-user", "T3"),
             ]
         );
-        assert!(options
-            .iter()
-            .find(|option| option.id == "appimage")
-            .unwrap()
-            .appimage);
-        assert!(!options
-            .iter()
-            .find(|option| option.id == "deb")
-            .unwrap()
-            .appimage);
+        assert!(
+            options
+                .iter()
+                .find(|option| option.id == "appimage")
+                .unwrap()
+                .appimage
+        );
+        assert!(
+            !options
+                .iter()
+                .find(|option| option.id == "deb")
+                .unwrap()
+                .appimage
+        );
     }
 
     #[test]
