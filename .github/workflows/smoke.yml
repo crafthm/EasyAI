@@ -1,0 +1,80 @@
+name: Smoke
+
+on:
+  pull_request:
+    paths:
+      - "src/methods.rs"
+      - "src/resolve.rs"
+      - "src/catalog.rs"
+      - "src/readme_infer.rs"
+      - "src/start_detect.rs"
+      - "src/usage_infer.rs"
+      - "src/lifecycle.rs"
+      - "src/jobs.rs"
+      - "src/artifact.rs"
+      - "src/events.rs"
+      - "src/db.rs"
+      - "src/probe.rs"
+      - "src/bin/smoke/**"
+      - "catalog/**"
+      - "schema/**"
+      - "fixtures/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "build.rs"
+      - ".github/workflows/smoke.yml"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "pinned or live (default: pinned when fixtures exist, else live)"
+        default: ""
+      image:
+        description: "Container image"
+        default: "ubuntu:24.04"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Build smoke harness
+        run: cargo build --no-default-features --features smoke --bin smoke
+      - name: Run smoke matrix
+        env:
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+          INPUT_IMAGE: ${{ github.event.inputs.image }}
+        run: |
+          set -euo pipefail
+          IMAGE="${INPUT_IMAGE:-ubuntu:24.04}"
+          if [ -n "${INPUT_MODE:-}" ]; then
+            MODE="$INPUT_MODE"
+          elif [ -f fixtures/ollama/fixtures.json ]; then
+            MODE=pinned
+          else
+            MODE=live
+          fi
+          if [ "$MODE" = pinned ] && [ -d fixtures/ollama ]; then
+            ./target/debug/smoke run catalog/ollama.json --image "$IMAGE" --mode pinned \
+              --fixtures fixtures/ollama --report smoke-report/ollama.md
+          else
+            ./target/debug/smoke run catalog/ollama.json --image "$IMAGE" --mode live \
+              --report smoke-report/ollama.md
+          fi
+      - name: Upload report and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report
+          path: |
+            smoke-report/
+            target/smoke-results/

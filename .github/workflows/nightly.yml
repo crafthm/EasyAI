@@ -1,0 +1,100 @@
+name: Nightly drift
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Build smoke harness
+        run: cargo build --no-default-features --features smoke --bin smoke
+      - name: Download previous nightly summary
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          run_id=$(gh run list --workflow nightly.yml --status success --limit 1 \
+            --json databaseId -q '.[0].databaseId')
+          if [ -n "$run_id" ] && [ "$run_id" != "null" ]; then
+            mkdir -p previous
+            gh run download "$run_id" -n smoke-nightly -D previous || true
+          fi
+      - name: Run live smoke (full catalog)
+        id: smoke
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mkdir -p nightly-report
+          ./target/debug/smoke run catalog/*.json --image ubuntu:24.04 --mode live \
+            --timeout 900 --report nightly-report/summary.md \
+            --result-root target/smoke-results
+      - name: Compare with previous run and mark stale
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ ! -f target/smoke-results/summary.json ]; then
+            echo "no summary produced; treating as failure"
+            echo "DRIFT_FAILED=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          ARGS=()
+          if [ -f previous/summary.json ]; then
+            ARGS=(--previous previous/summary.json)
+          fi
+          set +e
+          ./target/debug/smoke drift --current target/smoke-results/summary.json \
+            "${ARGS[@]}" --catalog catalog --stamp \
+            --issue-body nightly-report/issue.md
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ]; then
+            echo "DRIFT_FAILED=1" >> "$GITHUB_ENV"
+          fi
+      - name: Open issue on drift or failure
+        if: always() && env.DRIFT_FAILED == '1'
+        run: |
+          set -euo pipefail
+          if [ -s nightly-report/issue.md ]; then
+            gh issue create --title "Nightly smoke drift $(date -u +%F)" \
+              --body-file nightly-report/issue.md
+          else
+            gh issue create --title "Nightly smoke failure $(date -u +%F)" \
+              --body "Nightly live smoke failed without producing a drift report. See the workflow artifacts."
+          fi
+      - name: Commit catalog verification updates
+        if: always()
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git config user.name "easyai-bot"
+          git config user.email "easyai-bot@users.noreply.github.com"
+          git add catalog
+          if git diff --cached --quiet; then
+            echo "no catalog changes"
+          else
+            git commit -m "chore(catalog): nightly verification update $(date -u +%F)"
+            git push
+          fi
+      - name: Upload nightly report and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-nightly
+          path: |
+            nightly-report/
+            target/smoke-results/
