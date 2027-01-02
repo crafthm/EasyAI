@@ -1,84 +1,90 @@
 {
-  "id": "codex-monitor",
-  "name": "Codex Monitor",
-  "description": "An app to monitor the (Codex) situation.",
-  "glyph": "C",
-  "color": "linear-gradient(135deg, #ec4899, #db2777)",
-  "icon": "",
-  "draft": false,
-  "platforms": [
-    "windows-x86_64"
-  ],
   "category": null,
+  "color": "linear-gradient(135deg, #ec4899, #db2777)",
+  "description": "An app to monitor the (Codex) situation.",
+  "draft": false,
+  "glyph": "C",
+  "icon": "",
+  "id": "codex-monitor",
   "methods": [
     {
-      "id": "scoop",
-      "kind": "package-manager",
-      "label": "Scoop",
-      "when": {
-        "os": [
-          "windows"
-        ],
-        "arch": [
-          "x86_64"
-        ],
-        "gpu": [],
-        "runtime": [],
-        "manager": [
-          "scoop"
-        ],
-        "toolchain": [],
-        "min_ram_mb": null,
-        "min_disk_mb": null
-      },
-      "prefer": 70,
       "advanced": false,
       "elevation": false,
-      "version": {
-        "type": "registry",
-        "repo": null,
-        "command": null,
-        "package": "codex-monitor",
-        "image": null
-      },
-      "service": null,
-      "uninstall": {
-        "keep_paths": [],
-        "remove_paths": [],
-        "command": null,
-        "native": true
-      },
-      "size": null,
-      "source": null,
+      "id": "scoop",
       "image": null,
+      "kind": "package-manager",
+      "label": "Scoop",
+      "language": null,
       "package": {
         "manager": "scoop",
         "package": "codex-monitor",
         "tap": "extras",
         "version": null
       },
-      "language": null,
+      "prefer": 70,
       "script": null,
+      "service": null,
+      "size": null,
+      "source": null,
+      "uninstall": {
+        "command": null,
+        "keep_paths": [],
+        "native": true,
+        "remove_paths": []
+      },
       "universal": null,
-      "usage": null
+      "usage": null,
+      "version": {
+        "command": null,
+        "image": null,
+        "package": "codex-monitor",
+        "repo": null,
+        "type": "registry"
+      },
+      "when": {
+        "arch": [
+          "x86_64"
+        ],
+        "gpu": [],
+        "manager": [
+          "scoop"
+        ],
+        "min_disk_mb": null,
+        "min_ram_mb": null,
+        "os": [
+          "windows"
+        ],
+        "runtime": [],
+        "toolchain": []
+      }
     }
   ],
+  "name": "Codex Monitor",
+  "platforms": [
+    "windows-x86_64"
+  ],
   "usage": {
-    "ui_url": null,
-    "website": "https://github.com/Dimillian/CodexMonitor",
     "api": null,
-    "docs_url": null,
     "cli": [
       {
+        "command": "codex_monitor_daemon",
         "id": null,
-        "label": "Run codex_monitor_daemon",
-        "command": "codex_monitor_daemon"
+        "label": "Run codex_monitor_daemon"
       }
     ],
-    "launch": null,
-    "inferred": false,
-    "source": null,
     "confidence": null,
-    "notes": null
+    "docs_url": null,
+    "inferred": false,
+    "launch": null,
+    "notes": null,
+    "source": null,
+    "ui_url": null,
+    "website": "https://github.com/Dimillian/CodexMonitor"
+  },
+  "verification": {
+    "stale": {
+      "reason": "nightly live smoke failed: codex-monitor-default-ubuntu-24.04-live-none-776526ed",
+      "since": "2027-01-02"
+    }
   }
 }

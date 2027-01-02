@@ -1,129 +1,135 @@
 {
-  "id": "jan",
-  "name": "Jan",
-  "description": "An open source alternative to ChatGPT that runs 100% offline on your computer",
-  "glyph": "J",
-  "color": "linear-gradient(135deg, #0ea5e9, #2563eb)",
-  "icon": "",
-  "draft": false,
-  "platforms": [
-    "windows-x86_64"
-  ],
   "category": null,
+  "color": "linear-gradient(135deg, #0ea5e9, #2563eb)",
+  "description": "An open source alternative to ChatGPT that runs 100% offline on your computer",
+  "draft": false,
+  "glyph": "J",
+  "icon": "",
+  "id": "jan",
   "methods": [
     {
-      "id": "scoop",
-      "kind": "package-manager",
-      "label": "Scoop",
-      "when": {
-        "os": [
-          "windows"
-        ],
-        "arch": [
-          "x86_64"
-        ],
-        "gpu": [],
-        "runtime": [],
-        "manager": [
-          "scoop"
-        ],
-        "toolchain": [],
-        "min_ram_mb": null,
-        "min_disk_mb": null
-      },
-      "prefer": 70,
       "advanced": false,
       "elevation": false,
-      "version": {
-        "type": "registry",
-        "repo": null,
-        "command": null,
-        "package": "jan",
-        "image": null
-      },
-      "service": null,
-      "uninstall": {
-        "keep_paths": [],
-        "remove_paths": [],
-        "command": null,
-        "native": true
-      },
-      "size": null,
-      "source": null,
+      "id": "scoop",
       "image": null,
+      "kind": "package-manager",
+      "label": "Scoop",
+      "language": null,
       "package": {
         "manager": "scoop",
         "package": "jan",
         "tap": "extras",
         "version": null
       },
-      "language": null,
+      "prefer": 70,
       "script": null,
+      "service": null,
+      "size": null,
+      "source": null,
+      "uninstall": {
+        "command": null,
+        "keep_paths": [],
+        "native": true,
+        "remove_paths": []
+      },
       "universal": null,
-      "usage": null
-    },
-    {
-      "id": "winget",
-      "kind": "package-manager",
-      "label": "WinGet",
+      "usage": null,
+      "version": {
+        "command": null,
+        "image": null,
+        "package": "jan",
+        "repo": null,
+        "type": "registry"
+      },
       "when": {
-        "os": [
-          "windows"
-        ],
         "arch": [
           "x86_64"
         ],
         "gpu": [],
-        "runtime": [],
         "manager": [
-          "winget"
+          "scoop"
         ],
-        "toolchain": [],
+        "min_disk_mb": null,
         "min_ram_mb": null,
-        "min_disk_mb": null
-      },
-      "prefer": 70,
+        "os": [
+          "windows"
+        ],
+        "runtime": [],
+        "toolchain": []
+      }
+    },
+    {
       "advanced": false,
       "elevation": false,
-      "version": {
-        "type": "registry",
-        "repo": null,
-        "command": null,
-        "package": "Jan.Jan",
-        "image": null
-      },
-      "service": null,
-      "uninstall": {
-        "keep_paths": [],
-        "remove_paths": [],
-        "command": null,
-        "native": true
-      },
-      "size": null,
-      "source": null,
+      "id": "winget",
       "image": null,
+      "kind": "package-manager",
+      "label": "WinGet",
+      "language": null,
       "package": {
         "manager": "winget",
         "package": "Jan.Jan",
         "tap": null,
         "version": null
       },
-      "language": null,
+      "prefer": 70,
       "script": null,
+      "service": null,
+      "size": null,
+      "source": null,
+      "uninstall": {
+        "command": null,
+        "keep_paths": [],
+        "native": true,
+        "remove_paths": []
+      },
       "universal": null,
-      "usage": null
+      "usage": null,
+      "version": {
+        "command": null,
+        "image": null,
+        "package": "Jan.Jan",
+        "repo": null,
+        "type": "registry"
+      },
+      "when": {
+        "arch": [
+          "x86_64"
+        ],
+        "gpu": [],
+        "manager": [
+          "winget"
+        ],
+        "min_disk_mb": null,
+        "min_ram_mb": null,
+        "os": [
+          "windows"
+        ],
+        "runtime": [],
+        "toolchain": []
+      }
     }
   ],
+  "name": "Jan",
+  "platforms": [
+    "windows-x86_64"
+  ],
   "usage": {
-    "ui_url": null,
-    "website": "https://jan.ai",
     "api": null,
-    "docs_url": null,
     "cli": [],
-    "launch": null,
-    "inferred": false,
-    "source": null,
     "confidence": null,
-    "notes": null
+    "docs_url": null,
+    "inferred": false,
+    "launch": null,
+    "notes": null,
+    "source": null,
+    "ui_url": null,
+    "website": "https://jan.ai"
+  },
+  "verification": {
+    "stale": {
+      "reason": "nightly live smoke failed: jan-default-ubuntu-24.04-live-none-8ba24aba",
+      "since": "2027-01-02"
+    }
   }
 }

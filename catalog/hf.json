@@ -1,89 +1,95 @@
 {
-  "id": "hf",
-  "name": "Hf",
-  "description": "Client library for huggingface.co hub",
-  "glyph": "H",
-  "color": "linear-gradient(135deg, #10b981, #0d9488)",
-  "icon": "",
-  "draft": false,
-  "platforms": [
-    "linux-aarch64",
-    "linux-x86_64",
-    "macos-aarch64",
-    "macos-x86_64"
-  ],
   "category": null,
+  "color": "linear-gradient(135deg, #10b981, #0d9488)",
+  "description": "Client library for huggingface.co hub",
+  "draft": false,
+  "glyph": "H",
+  "icon": "",
+  "id": "hf",
   "methods": [
     {
-      "id": "brew",
-      "kind": "package-manager",
-      "label": "Homebrew",
-      "when": {
-        "os": [
-          "linux",
-          "macos"
-        ],
-        "arch": [
-          "x86_64",
-          "aarch64"
-        ],
-        "gpu": [],
-        "runtime": [],
-        "manager": [
-          "brew"
-        ],
-        "toolchain": [],
-        "min_ram_mb": null,
-        "min_disk_mb": null
-      },
-      "prefer": 70,
       "advanced": false,
       "elevation": false,
-      "version": {
-        "type": "registry",
-        "repo": null,
-        "command": null,
-        "package": "hf",
-        "image": null
-      },
-      "service": null,
-      "uninstall": {
-        "keep_paths": [],
-        "remove_paths": [],
-        "command": null,
-        "native": true
-      },
-      "size": null,
-      "source": null,
+      "id": "brew",
       "image": null,
+      "kind": "package-manager",
+      "label": "Homebrew",
+      "language": null,
       "package": {
         "manager": "brew",
         "package": "hf",
         "tap": null,
         "version": null
       },
-      "language": null,
+      "prefer": 70,
       "script": null,
+      "service": null,
+      "size": null,
+      "source": null,
+      "uninstall": {
+        "command": null,
+        "keep_paths": [],
+        "native": true,
+        "remove_paths": []
+      },
       "universal": null,
-      "usage": null
+      "usage": null,
+      "version": {
+        "command": null,
+        "image": null,
+        "package": "hf",
+        "repo": null,
+        "type": "registry"
+      },
+      "when": {
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "gpu": [],
+        "manager": [
+          "brew"
+        ],
+        "min_disk_mb": null,
+        "min_ram_mb": null,
+        "os": [
+          "linux",
+          "macos"
+        ],
+        "runtime": [],
+        "toolchain": []
+      }
     }
   ],
+  "name": "Hf",
+  "platforms": [
+    "linux-aarch64",
+    "linux-x86_64",
+    "macos-aarch64",
+    "macos-x86_64"
+  ],
   "usage": {
-    "ui_url": null,
-    "website": "https://huggingface.co/docs/huggingface_hub/guides/cli",
     "api": null,
-    "docs_url": null,
     "cli": [
       {
+        "command": "hf",
         "id": null,
-        "label": "Run hf",
-        "command": "hf"
+        "label": "Run hf"
       }
     ],
-    "launch": null,
-    "inferred": false,
-    "source": null,
     "confidence": null,
-    "notes": null
+    "docs_url": null,
+    "inferred": false,
+    "launch": null,
+    "notes": null,
+    "source": null,
+    "ui_url": null,
+    "website": "https://huggingface.co/docs/huggingface_hub/guides/cli"
+  },
+  "verification": {
+    "stale": {
+      "reason": "nightly live smoke failed: hf-default-ubuntu-24.04-live-none-8182d85b",
+      "since": "2027-01-02"
+    }
   }
 }

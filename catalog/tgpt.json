@@ -1,89 +1,95 @@
 {
-  "id": "tgpt",
-  "name": "Tgpt",
-  "description": "AI Chatbots in terminal without needing API keys",
-  "glyph": "T",
-  "color": "linear-gradient(135deg, #f59e0b, #ea580c)",
-  "icon": "",
-  "draft": false,
-  "platforms": [
-    "linux-aarch64",
-    "linux-x86_64",
-    "macos-aarch64",
-    "macos-x86_64"
-  ],
   "category": null,
+  "color": "linear-gradient(135deg, #f59e0b, #ea580c)",
+  "description": "AI Chatbots in terminal without needing API keys",
+  "draft": false,
+  "glyph": "T",
+  "icon": "",
+  "id": "tgpt",
   "methods": [
     {
-      "id": "brew",
-      "kind": "package-manager",
-      "label": "Homebrew",
-      "when": {
-        "os": [
-          "linux",
-          "macos"
-        ],
-        "arch": [
-          "x86_64",
-          "aarch64"
-        ],
-        "gpu": [],
-        "runtime": [],
-        "manager": [
-          "brew"
-        ],
-        "toolchain": [],
-        "min_ram_mb": null,
-        "min_disk_mb": null
-      },
-      "prefer": 70,
       "advanced": false,
       "elevation": false,
-      "version": {
-        "type": "registry",
-        "repo": null,
-        "command": null,
-        "package": "tgpt",
-        "image": null
-      },
-      "service": null,
-      "uninstall": {
-        "keep_paths": [],
-        "remove_paths": [],
-        "command": null,
-        "native": true
-      },
-      "size": null,
-      "source": null,
+      "id": "brew",
       "image": null,
+      "kind": "package-manager",
+      "label": "Homebrew",
+      "language": null,
       "package": {
         "manager": "brew",
         "package": "tgpt",
         "tap": null,
         "version": null
       },
-      "language": null,
+      "prefer": 70,
       "script": null,
+      "service": null,
+      "size": null,
+      "source": null,
+      "uninstall": {
+        "command": null,
+        "keep_paths": [],
+        "native": true,
+        "remove_paths": []
+      },
       "universal": null,
-      "usage": null
+      "usage": null,
+      "version": {
+        "command": null,
+        "image": null,
+        "package": "tgpt",
+        "repo": null,
+        "type": "registry"
+      },
+      "when": {
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "gpu": [],
+        "manager": [
+          "brew"
+        ],
+        "min_disk_mb": null,
+        "min_ram_mb": null,
+        "os": [
+          "linux",
+          "macos"
+        ],
+        "runtime": [],
+        "toolchain": []
+      }
     }
   ],
+  "name": "Tgpt",
+  "platforms": [
+    "linux-aarch64",
+    "linux-x86_64",
+    "macos-aarch64",
+    "macos-x86_64"
+  ],
   "usage": {
-    "ui_url": null,
-    "website": "https://github.com/aandrew-me/tgpt",
     "api": null,
-    "docs_url": null,
     "cli": [
       {
+        "command": "tgpt",
         "id": null,
-        "label": "Run tgpt",
-        "command": "tgpt"
+        "label": "Run tgpt"
       }
     ],
-    "launch": null,
-    "inferred": false,
-    "source": null,
     "confidence": null,
-    "notes": null
+    "docs_url": null,
+    "inferred": false,
+    "launch": null,
+    "notes": null,
+    "source": null,
+    "ui_url": null,
+    "website": "https://github.com/aandrew-me/tgpt"
+  },
+  "verification": {
+    "stale": {
+      "reason": "nightly live smoke failed: tgpt-default-ubuntu-24.04-live-none-46facab2",
+      "since": "2027-01-02"
+    }
   }
 }

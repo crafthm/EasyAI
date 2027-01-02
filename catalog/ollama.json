@@ -1,63 +1,68 @@
 {
-  "id": "ollama",
-  "name": "Ollama",
+  "category": "llm-runtime",
+  "color": "linear-gradient(135deg, #6366f1, #8b5cf6)",
   "description": "Run large language models locally",
   "glyph": "O",
-  "color": "linear-gradient(135deg, #6366f1, #8b5cf6)",
-  "platforms": ["linux-x86_64", "linux-aarch64", "macos-aarch64", "macos-x86_64"],
-  "category": "llm-runtime",
+  "id": "ollama",
   "methods": [
     {
       "id": "release-linux",
       "kind": "release",
-      "when": {
-        "os": ["linux"],
-        "arch": ["x86_64", "aarch64"]
-      },
       "prefer": 80,
-      "source": {
-        "repo": "ollama/ollama",
-        "asset": {
-          "linux-x86_64": "ollama-linux-amd64.tar.zst",
-          "linux-aarch64": "ollama-linux-arm64.tar.zst"
-        }
-      },
-      "version": {
-        "type": "github-release",
-        "repo": "ollama/ollama"
-      },
       "service": {
-        "command": ["{install_dir}/bin/ollama", "serve"],
-        "health_url": "http://127.0.0.1:11434/api/version",
+        "command": [
+          "{install_dir}/bin/ollama",
+          "serve"
+        ],
         "env": {
           "OLLAMA_HOST": "127.0.0.1:11434"
-        }
+        },
+        "health_url": "http://127.0.0.1:11434/api/version"
+      },
+      "source": {
+        "asset": {
+          "linux-aarch64": "ollama-linux-arm64.tar.zst",
+          "linux-x86_64": "ollama-linux-amd64.tar.zst"
+        },
+        "repo": "ollama/ollama"
       },
       "uninstall": {
-        "keep_paths": ["~/.ollama"]
+        "keep_paths": [
+          "~/.ollama"
+        ]
+      },
+      "version": {
+        "repo": "ollama/ollama",
+        "type": "github-release"
+      },
+      "when": {
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "os": [
+          "linux"
+        ]
       }
     },
     {
       "id": "container",
-      "kind": "container",
-      "when": {
-        "runtime": ["docker", "podman"]
-      },
-      "prefer": 70,
       "image": {
-        "image": "ollama/ollama",
-        "tag": "latest",
-        "runtime": "auto",
-        "volumes": ["ollama:/root/.ollama"],
-        "ports": ["11434:11434"],
         "env": {},
         "gpu": "auto",
-        "restart": "unless-stopped"
+        "image": "ollama/ollama",
+        "ports": [
+          "11434:11434"
+        ],
+        "restart": "unless-stopped",
+        "runtime": "auto",
+        "tag": "latest",
+        "volumes": [
+          "ollama:/root/.ollama"
+        ]
       },
-      "version": {
-        "type": "image",
-        "image": "ollama/ollama"
-      },
+      "kind": "container",
+      "prefer": 70,
       "service": {
         "command": [],
         "health_url": "http://127.0.0.1:11434/api/version"
@@ -67,61 +72,97 @@
       },
       "usage": {
         "cli": []
+      },
+      "version": {
+        "image": "ollama/ollama",
+        "type": "image"
+      },
+      "when": {
+        "runtime": [
+          "docker",
+          "podman"
+        ]
       }
     },
     {
       "id": "brew",
       "kind": "package-manager",
-      "when": {
-        "manager": ["brew"]
-      },
-      "prefer": 60,
       "package": {
+        "executable": "ollama",
         "manager": "brew",
-        "package": "ollama",
-        "executable": "ollama"
-      },
-      "version": {
-        "type": "registry",
         "package": "ollama"
       },
+      "prefer": 60,
       "service": {
-        "command": ["ollama", "serve"],
-        "health_url": "http://127.0.0.1:11434/api/version",
+        "command": [
+          "ollama",
+          "serve"
+        ],
         "env": {
           "OLLAMA_HOST": "127.0.0.1:11434"
-        }
+        },
+        "health_url": "http://127.0.0.1:11434/api/version"
       },
       "uninstall": {
-        "native": true,
-        "keep_paths": ["~/.ollama"]
+        "keep_paths": [
+          "~/.ollama"
+        ],
+        "native": true
+      },
+      "version": {
+        "package": "ollama",
+        "type": "registry"
+      },
+      "when": {
+        "manager": [
+          "brew"
+        ]
       }
     }
+  ],
+  "name": "Ollama",
+  "platforms": [
+    "linux-x86_64",
+    "linux-aarch64",
+    "macos-aarch64",
+    "macos-x86_64"
   ],
   "usage": {
     "api": {
       "base_url": "http://127.0.0.1:11434",
-      "openai_base_url": "http://127.0.0.1:11434/v1",
-      "docs_url": "https://docs.ollama.com"
+      "docs_url": "https://docs.ollama.com",
+      "openai_base_url": "http://127.0.0.1:11434/v1"
     },
-    "docs_url": "https://docs.ollama.com",
     "cli": [
       {
+        "command": "ollama pull llama3.2",
         "id": "cli-pull",
-        "label": "Pull a model",
-        "command": "ollama pull llama3.2"
+        "label": "Pull a model"
       },
       {
+        "command": "ollama run llama3.2",
         "id": "cli-run",
-        "label": "Run a model",
-        "command": "ollama run llama3.2"
+        "label": "Run a model"
       },
       {
+        "command": "ollama list",
         "id": "cli-list",
-        "label": "List models",
-        "command": "ollama list"
+        "label": "List models"
       }
     ],
+    "docs_url": "https://docs.ollama.com",
     "notes": "Ollama is an API and CLI. It does not ship a chat UI; pair it with a web UI such as Open WebUI for chat."
+  },
+  "verification": {
+    "scopes": [
+      {
+        "image": "ubuntu:24.04",
+        "method_id": "release-linux",
+        "method_kind": "release",
+        "mode": "live",
+        "platform": "linux-x86_64",
+        "verified_at": "2027-01-02"
+      }
+    ]
   }
 }

@@ -1,86 +1,92 @@
 {
-  "id": "gemini-api-cli",
-  "name": "Gemini Api Cli",
-  "description": "CLI for the Gemini API",
-  "glyph": "G",
-  "color": "linear-gradient(135deg, #f59e0b, #ea580c)",
-  "icon": "",
-  "draft": false,
-  "platforms": [
-    "windows-aarch64",
-    "windows-x86_64"
-  ],
   "category": null,
+  "color": "linear-gradient(135deg, #f59e0b, #ea580c)",
+  "description": "CLI for the Gemini API",
+  "draft": false,
+  "glyph": "G",
+  "icon": "",
+  "id": "gemini-api-cli",
   "methods": [
     {
-      "id": "scoop",
-      "kind": "package-manager",
-      "label": "Scoop",
-      "when": {
-        "os": [
-          "windows"
-        ],
-        "arch": [
-          "x86_64",
-          "aarch64"
-        ],
-        "gpu": [],
-        "runtime": [],
-        "manager": [
-          "scoop"
-        ],
-        "toolchain": [],
-        "min_ram_mb": null,
-        "min_disk_mb": null
-      },
-      "prefer": 70,
       "advanced": false,
       "elevation": false,
-      "version": {
-        "type": "registry",
-        "repo": null,
-        "command": null,
-        "package": "gemini-api-cli",
-        "image": null
-      },
-      "service": null,
-      "uninstall": {
-        "keep_paths": [],
-        "remove_paths": [],
-        "command": null,
-        "native": true
-      },
-      "size": null,
-      "source": null,
+      "id": "scoop",
       "image": null,
+      "kind": "package-manager",
+      "label": "Scoop",
+      "language": null,
       "package": {
         "manager": "scoop",
         "package": "gemini-api-cli",
         "tap": "main",
         "version": null
       },
-      "language": null,
+      "prefer": 70,
       "script": null,
+      "service": null,
+      "size": null,
+      "source": null,
+      "uninstall": {
+        "command": null,
+        "keep_paths": [],
+        "native": true,
+        "remove_paths": []
+      },
       "universal": null,
-      "usage": null
+      "usage": null,
+      "version": {
+        "command": null,
+        "image": null,
+        "package": "gemini-api-cli",
+        "repo": null,
+        "type": "registry"
+      },
+      "when": {
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "gpu": [],
+        "manager": [
+          "scoop"
+        ],
+        "min_disk_mb": null,
+        "min_ram_mb": null,
+        "os": [
+          "windows"
+        ],
+        "runtime": [],
+        "toolchain": []
+      }
     }
   ],
+  "name": "Gemini Api Cli",
+  "platforms": [
+    "windows-aarch64",
+    "windows-x86_64"
+  ],
   "usage": {
-    "ui_url": null,
-    "website": "https://aistudio.google.com/docs/cli",
     "api": null,
-    "docs_url": null,
     "cli": [
       {
+        "command": "gemini-api",
         "id": null,
-        "label": "Run gemini-api",
-        "command": "gemini-api"
+        "label": "Run gemini-api"
       }
     ],
-    "launch": null,
-    "inferred": false,
-    "source": null,
     "confidence": null,
-    "notes": null
+    "docs_url": null,
+    "inferred": false,
+    "launch": null,
+    "notes": null,
+    "source": null,
+    "ui_url": null,
+    "website": "https://aistudio.google.com/docs/cli"
+  },
+  "verification": {
+    "stale": {
+      "reason": "nightly live smoke failed: gemini-api-cli-default-ubuntu-24.04-live-none-b8a4c50a",
+      "since": "2027-01-02"
+    }
   }
 }

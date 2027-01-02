@@ -1,138 +1,144 @@
 {
-  "id": "codex",
-  "name": "Codex",
-  "description": "OpenAI's Codex AI coding assistant",
-  "glyph": "C",
-  "color": "linear-gradient(135deg, #f59e0b, #ea580c)",
-  "icon": "",
-  "draft": false,
-  "platforms": [
-    "windows-aarch64",
-    "windows-x86_64"
-  ],
   "category": null,
+  "color": "linear-gradient(135deg, #f59e0b, #ea580c)",
+  "description": "OpenAI's Codex AI coding assistant",
+  "draft": false,
+  "glyph": "C",
+  "icon": "",
+  "id": "codex",
   "methods": [
     {
-      "id": "scoop",
-      "kind": "package-manager",
-      "label": "Scoop",
-      "when": {
-        "os": [
-          "windows"
-        ],
-        "arch": [
-          "x86_64",
-          "aarch64"
-        ],
-        "gpu": [],
-        "runtime": [],
-        "manager": [
-          "scoop"
-        ],
-        "toolchain": [],
-        "min_ram_mb": null,
-        "min_disk_mb": null
-      },
-      "prefer": 70,
       "advanced": false,
       "elevation": false,
-      "version": {
-        "type": "registry",
-        "repo": null,
-        "command": null,
-        "package": "codex",
-        "image": null
-      },
-      "service": null,
-      "uninstall": {
-        "keep_paths": [],
-        "remove_paths": [],
-        "command": null,
-        "native": true
-      },
-      "size": null,
-      "source": null,
+      "id": "scoop",
       "image": null,
+      "kind": "package-manager",
+      "label": "Scoop",
+      "language": null,
       "package": {
         "manager": "scoop",
         "package": "codex",
         "tap": "main",
         "version": null
       },
-      "language": null,
+      "prefer": 70,
       "script": null,
+      "service": null,
+      "size": null,
+      "source": null,
+      "uninstall": {
+        "command": null,
+        "keep_paths": [],
+        "native": true,
+        "remove_paths": []
+      },
       "universal": null,
-      "usage": null
-    },
-    {
-      "id": "winget",
-      "kind": "package-manager",
-      "label": "WinGet",
+      "usage": null,
+      "version": {
+        "command": null,
+        "image": null,
+        "package": "codex",
+        "repo": null,
+        "type": "registry"
+      },
       "when": {
-        "os": [
-          "windows"
-        ],
         "arch": [
           "x86_64",
           "aarch64"
         ],
         "gpu": [],
-        "runtime": [],
         "manager": [
-          "winget"
+          "scoop"
         ],
-        "toolchain": [],
+        "min_disk_mb": null,
         "min_ram_mb": null,
-        "min_disk_mb": null
-      },
-      "prefer": 70,
+        "os": [
+          "windows"
+        ],
+        "runtime": [],
+        "toolchain": []
+      }
+    },
+    {
       "advanced": false,
       "elevation": false,
-      "version": {
-        "type": "registry",
-        "repo": null,
-        "command": null,
-        "package": "OpenAI.Codex",
-        "image": null
-      },
-      "service": null,
-      "uninstall": {
-        "keep_paths": [],
-        "remove_paths": [],
-        "command": null,
-        "native": true
-      },
-      "size": null,
-      "source": null,
+      "id": "winget",
       "image": null,
+      "kind": "package-manager",
+      "label": "WinGet",
+      "language": null,
       "package": {
         "manager": "winget",
         "package": "OpenAI.Codex",
         "tap": null,
         "version": null
       },
-      "language": null,
+      "prefer": 70,
       "script": null,
+      "service": null,
+      "size": null,
+      "source": null,
+      "uninstall": {
+        "command": null,
+        "keep_paths": [],
+        "native": true,
+        "remove_paths": []
+      },
       "universal": null,
-      "usage": null
+      "usage": null,
+      "version": {
+        "command": null,
+        "image": null,
+        "package": "OpenAI.Codex",
+        "repo": null,
+        "type": "registry"
+      },
+      "when": {
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "gpu": [],
+        "manager": [
+          "winget"
+        ],
+        "min_disk_mb": null,
+        "min_ram_mb": null,
+        "os": [
+          "windows"
+        ],
+        "runtime": [],
+        "toolchain": []
+      }
     }
   ],
+  "name": "Codex",
+  "platforms": [
+    "windows-aarch64",
+    "windows-x86_64"
+  ],
   "usage": {
-    "ui_url": null,
-    "website": "https://github.com/openai/codex",
     "api": null,
-    "docs_url": null,
     "cli": [
       {
+        "command": "codex",
         "id": null,
-        "label": "Run codex",
-        "command": "codex"
+        "label": "Run codex"
       }
     ],
-    "launch": null,
-    "inferred": false,
-    "source": null,
     "confidence": null,
-    "notes": null
+    "docs_url": null,
+    "inferred": false,
+    "launch": null,
+    "notes": null,
+    "source": null,
+    "ui_url": null,
+    "website": "https://github.com/openai/codex"
+  },
+  "verification": {
+    "stale": {
+      "reason": "nightly live smoke failed: codex-default-ubuntu-24.04-live-none-50d8318c",
+      "since": "2027-01-02"
+    }
   }
 }

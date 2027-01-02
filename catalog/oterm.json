@@ -1,89 +1,95 @@
 {
-  "id": "oterm",
-  "name": "Oterm",
-  "description": "Terminal client for Ollama",
-  "glyph": "O",
-  "color": "linear-gradient(135deg, #8b5cf6, #d946ef)",
-  "icon": "",
-  "draft": false,
-  "platforms": [
-    "linux-aarch64",
-    "linux-x86_64",
-    "macos-aarch64",
-    "macos-x86_64"
-  ],
   "category": null,
+  "color": "linear-gradient(135deg, #8b5cf6, #d946ef)",
+  "description": "Terminal client for Ollama",
+  "draft": false,
+  "glyph": "O",
+  "icon": "",
+  "id": "oterm",
   "methods": [
     {
-      "id": "brew",
-      "kind": "package-manager",
-      "label": "Homebrew",
-      "when": {
-        "os": [
-          "linux",
-          "macos"
-        ],
-        "arch": [
-          "x86_64",
-          "aarch64"
-        ],
-        "gpu": [],
-        "runtime": [],
-        "manager": [
-          "brew"
-        ],
-        "toolchain": [],
-        "min_ram_mb": null,
-        "min_disk_mb": null
-      },
-      "prefer": 70,
       "advanced": false,
       "elevation": false,
-      "version": {
-        "type": "registry",
-        "repo": null,
-        "command": null,
-        "package": "oterm",
-        "image": null
-      },
-      "service": null,
-      "uninstall": {
-        "keep_paths": [],
-        "remove_paths": [],
-        "command": null,
-        "native": true
-      },
-      "size": null,
-      "source": null,
+      "id": "brew",
       "image": null,
+      "kind": "package-manager",
+      "label": "Homebrew",
+      "language": null,
       "package": {
         "manager": "brew",
         "package": "oterm",
         "tap": null,
         "version": null
       },
-      "language": null,
+      "prefer": 70,
       "script": null,
+      "service": null,
+      "size": null,
+      "source": null,
+      "uninstall": {
+        "command": null,
+        "keep_paths": [],
+        "native": true,
+        "remove_paths": []
+      },
       "universal": null,
-      "usage": null
+      "usage": null,
+      "version": {
+        "command": null,
+        "image": null,
+        "package": "oterm",
+        "repo": null,
+        "type": "registry"
+      },
+      "when": {
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "gpu": [],
+        "manager": [
+          "brew"
+        ],
+        "min_disk_mb": null,
+        "min_ram_mb": null,
+        "os": [
+          "linux",
+          "macos"
+        ],
+        "runtime": [],
+        "toolchain": []
+      }
     }
   ],
+  "name": "Oterm",
+  "platforms": [
+    "linux-aarch64",
+    "linux-x86_64",
+    "macos-aarch64",
+    "macos-x86_64"
+  ],
   "usage": {
-    "ui_url": null,
-    "website": "https://github.com/ggozad/oterm",
     "api": null,
-    "docs_url": null,
     "cli": [
       {
+        "command": "oterm",
         "id": null,
-        "label": "Run oterm",
-        "command": "oterm"
+        "label": "Run oterm"
       }
     ],
-    "launch": null,
-    "inferred": false,
-    "source": null,
     "confidence": null,
-    "notes": null
+    "docs_url": null,
+    "inferred": false,
+    "launch": null,
+    "notes": null,
+    "source": null,
+    "ui_url": null,
+    "website": "https://github.com/ggozad/oterm"
+  },
+  "verification": {
+    "stale": {
+      "reason": "nightly live smoke failed: oterm-default-ubuntu-24.04-live-none-9bdd716f",
+      "since": "2027-01-02"
+    }
   }
 }

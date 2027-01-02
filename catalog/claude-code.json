@@ -1,138 +1,144 @@
 {
-  "id": "claude-code",
-  "name": "Claude Code",
-  "description": "An agentic coding tool built by Anthropic that lives in your terminal, understands your codebase, and helps you code faster by executing routine tasks, explaining complex code, and handling git workflows.",
-  "glyph": "C",
-  "color": "linear-gradient(135deg, #ec4899, #db2777)",
-  "icon": "",
-  "draft": false,
-  "platforms": [
-    "windows-aarch64",
-    "windows-x86_64"
-  ],
   "category": null,
+  "color": "linear-gradient(135deg, #ec4899, #db2777)",
+  "description": "An agentic coding tool built by Anthropic that lives in your terminal, understands your codebase, and helps you code faster by executing routine tasks, explaining complex code, and handling git workflows.",
+  "draft": false,
+  "glyph": "C",
+  "icon": "",
+  "id": "claude-code",
   "methods": [
     {
-      "id": "scoop",
-      "kind": "package-manager",
-      "label": "Scoop",
-      "when": {
-        "os": [
-          "windows"
-        ],
-        "arch": [
-          "x86_64",
-          "aarch64"
-        ],
-        "gpu": [],
-        "runtime": [],
-        "manager": [
-          "scoop"
-        ],
-        "toolchain": [],
-        "min_ram_mb": null,
-        "min_disk_mb": null
-      },
-      "prefer": 70,
       "advanced": false,
       "elevation": false,
-      "version": {
-        "type": "registry",
-        "repo": null,
-        "command": null,
-        "package": "claude-code",
-        "image": null
-      },
-      "service": null,
-      "uninstall": {
-        "keep_paths": [],
-        "remove_paths": [],
-        "command": null,
-        "native": true
-      },
-      "size": null,
-      "source": null,
+      "id": "scoop",
       "image": null,
+      "kind": "package-manager",
+      "label": "Scoop",
+      "language": null,
       "package": {
         "manager": "scoop",
         "package": "claude-code",
         "tap": "main",
         "version": null
       },
-      "language": null,
+      "prefer": 70,
       "script": null,
+      "service": null,
+      "size": null,
+      "source": null,
+      "uninstall": {
+        "command": null,
+        "keep_paths": [],
+        "native": true,
+        "remove_paths": []
+      },
       "universal": null,
-      "usage": null
-    },
-    {
-      "id": "winget",
-      "kind": "package-manager",
-      "label": "WinGet",
+      "usage": null,
+      "version": {
+        "command": null,
+        "image": null,
+        "package": "claude-code",
+        "repo": null,
+        "type": "registry"
+      },
       "when": {
-        "os": [
-          "windows"
-        ],
         "arch": [
           "x86_64",
           "aarch64"
         ],
         "gpu": [],
-        "runtime": [],
         "manager": [
-          "winget"
+          "scoop"
         ],
-        "toolchain": [],
+        "min_disk_mb": null,
         "min_ram_mb": null,
-        "min_disk_mb": null
-      },
-      "prefer": 70,
+        "os": [
+          "windows"
+        ],
+        "runtime": [],
+        "toolchain": []
+      }
+    },
+    {
       "advanced": false,
       "elevation": false,
-      "version": {
-        "type": "registry",
-        "repo": null,
-        "command": null,
-        "package": "Anthropic.ClaudeCode",
-        "image": null
-      },
-      "service": null,
-      "uninstall": {
-        "keep_paths": [],
-        "remove_paths": [],
-        "command": null,
-        "native": true
-      },
-      "size": null,
-      "source": null,
+      "id": "winget",
       "image": null,
+      "kind": "package-manager",
+      "label": "WinGet",
+      "language": null,
       "package": {
         "manager": "winget",
         "package": "Anthropic.ClaudeCode",
         "tap": null,
         "version": null
       },
-      "language": null,
+      "prefer": 70,
       "script": null,
+      "service": null,
+      "size": null,
+      "source": null,
+      "uninstall": {
+        "command": null,
+        "keep_paths": [],
+        "native": true,
+        "remove_paths": []
+      },
       "universal": null,
-      "usage": null
+      "usage": null,
+      "version": {
+        "command": null,
+        "image": null,
+        "package": "Anthropic.ClaudeCode",
+        "repo": null,
+        "type": "registry"
+      },
+      "when": {
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "gpu": [],
+        "manager": [
+          "winget"
+        ],
+        "min_disk_mb": null,
+        "min_ram_mb": null,
+        "os": [
+          "windows"
+        ],
+        "runtime": [],
+        "toolchain": []
+      }
     }
   ],
+  "name": "Claude Code",
+  "platforms": [
+    "windows-aarch64",
+    "windows-x86_64"
+  ],
   "usage": {
-    "ui_url": null,
-    "website": "https://claude.com/product/claude-code",
     "api": null,
-    "docs_url": null,
     "cli": [
       {
+        "command": "claude",
         "id": null,
-        "label": "Run claude",
-        "command": "claude"
+        "label": "Run claude"
       }
     ],
-    "launch": null,
-    "inferred": false,
-    "source": null,
     "confidence": null,
-    "notes": null
+    "docs_url": null,
+    "inferred": false,
+    "launch": null,
+    "notes": null,
+    "source": null,
+    "ui_url": null,
+    "website": "https://claude.com/product/claude-code"
+  },
+  "verification": {
+    "stale": {
+      "reason": "nightly live smoke failed: claude-code-default-ubuntu-24.04-live-none-5ec9ff8d",
+      "since": "2027-01-02"
+    }
   }
 }

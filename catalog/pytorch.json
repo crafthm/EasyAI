@@ -1,86 +1,92 @@
 {
-  "id": "pytorch",
-  "name": "Pytorch",
-  "description": "Tensors and dynamic neural networks",
-  "glyph": "P",
-  "color": "linear-gradient(135deg, #f59e0b, #ea580c)",
-  "icon": "",
-  "draft": false,
-  "platforms": [
-    "macos-aarch64",
-    "macos-x86_64"
-  ],
   "category": null,
+  "color": "linear-gradient(135deg, #f59e0b, #ea580c)",
+  "description": "Tensors and dynamic neural networks",
+  "draft": false,
+  "glyph": "P",
+  "icon": "",
+  "id": "pytorch",
   "methods": [
     {
-      "id": "brew",
-      "kind": "package-manager",
-      "label": "Homebrew",
-      "when": {
-        "os": [
-          "macos"
-        ],
-        "arch": [
-          "x86_64",
-          "aarch64"
-        ],
-        "gpu": [],
-        "runtime": [],
-        "manager": [
-          "brew"
-        ],
-        "toolchain": [],
-        "min_ram_mb": null,
-        "min_disk_mb": null
-      },
-      "prefer": 70,
       "advanced": false,
       "elevation": false,
-      "version": {
-        "type": "registry",
-        "repo": null,
-        "command": null,
-        "package": "pytorch",
-        "image": null
-      },
-      "service": null,
-      "uninstall": {
-        "keep_paths": [],
-        "remove_paths": [],
-        "command": null,
-        "native": true
-      },
-      "size": null,
-      "source": null,
+      "id": "brew",
       "image": null,
+      "kind": "package-manager",
+      "label": "Homebrew",
+      "language": null,
       "package": {
         "manager": "brew",
         "package": "pytorch",
         "tap": null,
         "version": null
       },
-      "language": null,
+      "prefer": 70,
       "script": null,
+      "service": null,
+      "size": null,
+      "source": null,
+      "uninstall": {
+        "command": null,
+        "keep_paths": [],
+        "native": true,
+        "remove_paths": []
+      },
       "universal": null,
-      "usage": null
+      "usage": null,
+      "version": {
+        "command": null,
+        "image": null,
+        "package": "pytorch",
+        "repo": null,
+        "type": "registry"
+      },
+      "when": {
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "gpu": [],
+        "manager": [
+          "brew"
+        ],
+        "min_disk_mb": null,
+        "min_ram_mb": null,
+        "os": [
+          "macos"
+        ],
+        "runtime": [],
+        "toolchain": []
+      }
     }
   ],
+  "name": "Pytorch",
+  "platforms": [
+    "macos-aarch64",
+    "macos-x86_64"
+  ],
   "usage": {
-    "ui_url": null,
-    "website": "https://pytorch.org/",
     "api": null,
-    "docs_url": null,
     "cli": [
       {
+        "command": "pytorch",
         "id": null,
-        "label": "Run pytorch",
-        "command": "pytorch"
+        "label": "Run pytorch"
       }
     ],
-    "launch": null,
-    "inferred": false,
-    "source": null,
     "confidence": null,
-    "notes": null
+    "docs_url": null,
+    "inferred": false,
+    "launch": null,
+    "notes": null,
+    "source": null,
+    "ui_url": null,
+    "website": "https://pytorch.org/"
+  },
+  "verification": {
+    "stale": {
+      "reason": "nightly live smoke failed: pytorch-default-ubuntu-24.04-live-none-a73653f4",
+      "since": "2027-01-02"
+    }
   }
 }
