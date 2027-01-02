@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/songquanpeng/one-api/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/songquanpeng/one-api/releases/latest",
+      "file": "songquanpeng-one-api-releases-latest.json",
+      "sha256": "7cd813d6d2b55d0299b2fdab587b0126132d9c54315d7b5da22c6682ee678185"
+    },
+    {
+      "url": "https://api.github.com/repos/songquanpeng/one-api",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/songquanpeng/one-api",
+      "file": "repo.json",
+      "sha256": "fd77b31bc3b8b3639aa740dc0710273e3924bd6a307f510225452fe582c18e8a"
+    },
+    {
+      "url": "https://api.github.com/repos/songquanpeng/one-api/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/songquanpeng/one-api/readme",
+      "file": "readme.txt",
+      "sha256": "71cac69380f5feea9ca08fc4cc67e29cc874e68ff89256cb9a3f4e6e7deff3f5"
+    },
+    {
+      "url": "https://api.github.com/repos/songquanpeng/one-api/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/songquanpeng/one-api/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "0800455b0f72d97a3405bde202649cfc33e503f8a6bbae6697466c80e03ba5de"
+    },
+    {
+      "url": "https://api.github.com/repos/songquanpeng/one-api/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/songquanpeng/one-api/commits/main",
+      "file": "commit.json",
+      "sha256": "f3484ce5eac9bbad244f011cb8f6fbae27249335a467202110ffe8b14dc1bf04"
+    }
+  ]
+}

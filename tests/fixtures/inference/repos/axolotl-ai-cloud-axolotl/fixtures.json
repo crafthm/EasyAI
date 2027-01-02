@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/axolotl-ai-cloud/axolotl/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/axolotl-ai-cloud/axolotl/releases/latest",
+      "file": "axolotl-ai-cloud-axolotl-releases-latest.json",
+      "sha256": "1696513fea47cdf74923c93e3ce3f7910f4338dab1bb85f1a083e43374a560a6"
+    },
+    {
+      "url": "https://api.github.com/repos/axolotl-ai-cloud/axolotl",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/axolotl-ai-cloud/axolotl",
+      "file": "repo.json",
+      "sha256": "101e0472a8a0cbb320131581ec7d529dda79bef4ed303086243b80b351a38455"
+    },
+    {
+      "url": "https://api.github.com/repos/axolotl-ai-cloud/axolotl/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/axolotl-ai-cloud/axolotl/readme",
+      "file": "readme.txt",
+      "sha256": "cdde80ee51b5af738ecbd06127ff3806915a78e00e1e539a278c5d2e3b72d252"
+    },
+    {
+      "url": "https://api.github.com/repos/axolotl-ai-cloud/axolotl/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/axolotl-ai-cloud/axolotl/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "a4888887d4c7a1e8f36ae0e9aa00f3da9fcd9214c86ee53e07c0fe12bb75dcb1"
+    }
+  ]
+}

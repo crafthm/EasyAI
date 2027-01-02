@@ -214,7 +214,7 @@ fn pick_launch_candidate(inventory: &Inventory, app_name: &str) -> Option<(Strin
                 5
             };
         let candidate = (score, entry.size, entry.path.clone(), confidence);
-        if best.as_ref().is_none_or(|(best_score, best_size, _, _)| {
+        if best.as_ref().map_or(true, |(best_score, best_size, _, _)| {
             score < *best_score || (score == *best_score && entry.size > *best_size)
         }) {
             best = Some(candidate);
@@ -252,7 +252,7 @@ fn pick_cli_candidate(inventory: &Inventory, app_name: &str) -> Option<String> {
         let score = if matched { 0 } else { 100 } + entry.path.matches('/').count() as u32;
         if best
             .as_ref()
-            .is_none_or(|(best_score, _)| score < *best_score)
+            .map_or(true, |(best_score, _)| score < *best_score)
         {
             best = Some((score, entry.path.clone()));
         }

@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/invoke-ai/InvokeAI/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/invoke-ai/InvokeAI/releases/latest",
+      "file": "invoke-ai-InvokeAI-releases-latest.json",
+      "sha256": "b994cf6881a30f1b1e78401735c581e3b386aa0ed43532a478ff8dd2f64b0f74"
+    },
+    {
+      "url": "https://api.github.com/repos/invoke-ai/InvokeAI",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/invoke-ai/InvokeAI",
+      "file": "repo.json",
+      "sha256": "4b3c8c21e49ca2167ab9a897307bbac66db871e5c29e7ae9fa1a38a86dd56c33"
+    },
+    {
+      "url": "https://api.github.com/repos/invoke-ai/InvokeAI/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/invoke-ai/InvokeAI/readme",
+      "file": "readme.txt",
+      "sha256": "f6bf27f3c3d9050d1bba4a1aaadc3e53d2cdc8701f2572b8841d72f383081918"
+    },
+    {
+      "url": "https://api.github.com/repos/invoke-ai/InvokeAI/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/invoke-ai/InvokeAI/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "e80cec7e21dc2f8cc82dbf7afa9097b3d3dee90aaf9f833ff6a06ca2e40869f3"
+    }
+  ]
+}

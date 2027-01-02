@@ -4,8 +4,9 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
-use crate::catalog::{self, Method};
+use crate::catalog::{self, Method, MethodKind};
 use crate::db;
 use crate::events::EventSink;
 use crate::github;
@@ -131,14 +132,20 @@ struct Latest {
 /// Only `github-release` sources are resolved; other kinds return an
 /// explanatory error instead of silently reporting "up to date".
 fn latest_version(method: &Method) -> Result<Latest, String> {
+    let default_kind = if method.kind == MethodKind::Container {
+        "image"
+    } else {
+        "github-release"
+    };
     let kind = method
         .version
         .as_ref()
         .map(|source| source.kind.as_str())
-        .unwrap_or("github-release");
+        .unwrap_or(default_kind);
     match kind {
         "npm" => return latest_npm(method),
         "registry" => return latest_registry(method),
+        "image" => return latest_image(method),
         "github-release" => {}
         _ => {
             return Err(format!(
@@ -166,6 +173,178 @@ fn latest_version(method: &Method) -> Result<Latest, String> {
         version: normalize_tag(&release.tag_name),
         source: "github-release".to_string(),
     })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ImageReference {
+    registry: String,
+    repository: String,
+    reference: String,
+}
+
+impl ImageReference {
+    fn registry_host(&self) -> &str {
+        if self.registry == "docker.io" {
+            "registry-1.docker.io"
+        } else {
+            &self.registry
+        }
+    }
+}
+
+/// Splits a container image reference into registry, repository and tag or
+/// digest. Unqualified names default to Docker Hub with an implicit `latest`
+/// tag, matching `docker pull` behaviour.
+fn parse_image_reference(
+    image: &str,
+    tag: Option<&str>,
+    digest: Option<&str>,
+) -> Result<ImageReference, String> {
+    let image = image.trim();
+    if image.is_empty() {
+        return Err("The container update source has no image name.".to_string());
+    }
+    let (without_digest, embedded_digest) = match image.split_once('@') {
+        Some((name, value)) => (name, Some(value.trim().to_string())),
+        None => (image, None),
+    };
+    let last_slash = without_digest.rfind('/');
+    let (name_part, embedded_tag) = match without_digest.rfind(':') {
+        Some(index) if last_slash.map_or(true, |slash| index > slash) => (
+            &without_digest[..index],
+            Some(without_digest[index + 1..].to_string()),
+        ),
+        _ => (without_digest, None),
+    };
+    if name_part.is_empty() {
+        return Err(format!(
+            "'{image}' is not a valid container image reference."
+        ));
+    }
+    let (registry, repository) = match name_part.split_once('/') {
+        Some((first, rest))
+            if first.contains('.') || first.contains(':') || first == "localhost" =>
+        {
+            (first.to_string(), rest.to_string())
+        }
+        Some(_) => ("docker.io".to_string(), name_part.to_string()),
+        None => ("docker.io".to_string(), format!("library/{name_part}")),
+    };
+    if repository.is_empty() {
+        return Err(format!("'{image}' has no repository name."));
+    }
+    let reference = digest
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .or(embedded_digest)
+        .or_else(|| {
+            tag.map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+        })
+        .or(embedded_tag)
+        .unwrap_or_else(|| "latest".to_string());
+    Ok(ImageReference {
+        registry,
+        repository,
+        reference,
+    })
+}
+
+fn latest_image(method: &Method) -> Result<Latest, String> {
+    let image = method
+        .image
+        .as_ref()
+        .ok_or_else(|| "The container method has no image to check for updates.".to_string())?;
+    let image_name = method
+        .version
+        .as_ref()
+        .and_then(|source| source.image.as_deref())
+        .unwrap_or(&image.image);
+    let parsed = parse_image_reference(image_name, image.tag.as_deref(), image.digest.as_deref())?;
+    if parsed.reference.starts_with("sha256:") {
+        return Ok(Latest {
+            version: parsed.reference,
+            source: "image".to_string(),
+        });
+    }
+    let digest = fetch_registry_digest(&parsed, &|url, headers| {
+        crate::artifact::fetch(url, headers)
+    })?;
+    Ok(Latest {
+        version: digest,
+        source: "image".to_string(),
+    })
+}
+
+fn fetch_registry_digest<F>(reference: &ImageReference, fetch: &F) -> Result<String, String>
+where
+    F: Fn(&str, &[(&str, &str)]) -> Result<crate::artifact::Fetched, String>,
+{
+    const ACCEPT: &str = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json";
+    let url = format!(
+        "https://{}/v2/{}/manifests/{}",
+        reference.registry_host(),
+        reference.repository,
+        reference.reference
+    );
+    let mut response = fetch(&url, &[("Accept", ACCEPT)])?;
+    if response.status == 401 && reference.registry_host() == "registry-1.docker.io" {
+        let token = fetch_docker_token(reference, fetch)?;
+        let authorization = format!("Bearer {token}");
+        response = fetch(
+            &url,
+            &[
+                ("Accept", ACCEPT),
+                ("Authorization", authorization.as_str()),
+            ],
+        )?;
+    }
+    if !response.is_success() {
+        return Err(format!(
+            "Container registry returned {} for {}:{}.",
+            response.status, reference.repository, reference.reference
+        ));
+    }
+    if response.body.is_empty() {
+        return Err(format!(
+            "Container registry returned an empty manifest for {}:{}.",
+            reference.repository, reference.reference
+        ));
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(&response.body);
+    let hex: String = hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    Ok(format!("sha256:{hex}"))
+}
+
+fn fetch_docker_token<F>(reference: &ImageReference, fetch: &F) -> Result<String, String>
+where
+    F: Fn(&str, &[(&str, &str)]) -> Result<crate::artifact::Fetched, String>,
+{
+    let url = format!(
+        "https://auth.docker.io/token?service=registry.docker.io&scope=repository:{}:pull",
+        reference.repository
+    );
+    let response = fetch(&url, &[])?;
+    if !response.is_success() {
+        return Err(format!(
+            "Docker registry authentication failed with {} for {}.",
+            response.status, reference.repository
+        ));
+    }
+    let json: serde_json::Value = response
+        .json()
+        .map_err(|err| format!("Invalid Docker registry token response: {err}"))?;
+    json.get("token")
+        .or_else(|| json.get("access_token"))
+        .and_then(serde_json::Value::as_str)
+        .filter(|token| !token.is_empty())
+        .map(str::to_string)
+        .ok_or_else(|| "Docker registry token response has no token.".to_string())
 }
 
 fn latest_npm(method: &Method) -> Result<Latest, String> {
@@ -219,26 +398,19 @@ fn latest_registry(method: &Method) -> Result<Latest, String> {
         .as_ref()
         .map(|package| package.manager.as_str())
         .unwrap_or("brew");
-    let (program, args): (&str, Vec<&str>) = match manager {
-        "brew" => ("brew", vec!["info", "--json=v2", package.as_str()]),
-        "apt" | "apt-get" => ("apt-cache", vec!["policy", package.as_str()]),
-        "dnf" | "rpm" => ("dnf", vec!["info", "--available", package.as_str()]),
-        "pacman" => ("pacman", vec!["-Si", package.as_str()]),
-        "zypper" => ("zypper", vec!["info", package.as_str()]),
-        other => {
-            return Err(format!(
-                "Checking registry updates for the '{other}' manager is not supported yet."
-            ));
-        }
-    };
+    let (program, args) = registry_command(manager, &package)?;
     let output = Command::new(program)
         .args(&args)
         .output()
-        .map_err(|err| format!("Could not run {program}: {err}"))?;
+        .map_err(|err| crate::methods::command_error(program, &err))?;
     if !output.status.success() {
-        return Err(format!(
-            "{program} failed for {package}: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
+        let mut command = vec![program.to_string()];
+        command.extend(args.iter().map(|arg| (*arg).to_string()));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(crate::methods::command_failure_message(
+            &command,
+            &output.status,
+            &stderr,
         ));
     }
     let version = if manager == "brew" {
@@ -260,6 +432,36 @@ fn latest_registry(method: &Method) -> Result<Latest, String> {
         version,
         source: "registry".to_string(),
     })
+}
+
+fn registry_command<'a>(
+    manager: &str,
+    package: &'a str,
+) -> Result<(&'static str, Vec<&'a str>), String> {
+    let command = match manager {
+        "brew" => ("brew", vec!["info", "--json=v2", package]),
+        "apt" | "apt-get" => ("apt-cache", vec!["policy", package]),
+        "dnf" | "rpm" => ("dnf", vec!["info", "--available", package]),
+        "pacman" => ("pacman", vec!["-Si", package]),
+        "zypper" => ("zypper", vec!["info", package]),
+        "winget" => (
+            "winget",
+            vec![
+                "show",
+                "--id",
+                package,
+                "--exact",
+                "--accept-source-agreements",
+            ],
+        ),
+        "scoop" => ("scoop", vec!["info", package]),
+        other => {
+            return Err(format!(
+                "Checking registry updates for the '{other}' manager is not supported yet."
+            ));
+        }
+    };
+    Ok(command)
 }
 
 fn registry_field_version(text: &str, field: &str) -> Option<String> {
@@ -299,7 +501,7 @@ pub fn check(db_path: &Path, app_data: &Path, app_id: &str) -> Result<UpdateStat
         .ok_or_else(|| "The installed method is no longer present in the recipe.".to_string())?;
 
     let latest = latest_version(method)?;
-    let available = compare_versions(&record.version, &latest.version) == Ordering::Less;
+    let available = update_available(method.kind, &record.version, &latest)?;
     let status = UpdateStatus {
         app_id: record.app_id.clone(),
         installed_version: record.version.clone(),
@@ -310,6 +512,18 @@ pub fn check(db_path: &Path, app_data: &Path, app_id: &str) -> Result<UpdateStat
     };
     store(db_path, &status);
     Ok(status)
+}
+
+fn update_available(kind: MethodKind, installed: &str, latest: &Latest) -> Result<bool, String> {
+    if kind == MethodKind::Container && latest.source == "image" {
+        if !installed.starts_with("sha256:") {
+            return Err(format!(
+                "The installed version '{installed}' is an image reference rather than a digest. Reinstall the container method to enable image update checks."
+            ));
+        }
+        return Ok(installed != latest.version);
+    }
+    Ok(compare_versions(installed, &latest.version) == Ordering::Less)
 }
 
 /// The last known result for an application, without any network access.
@@ -398,9 +612,13 @@ fn now() -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        brew_stable_version, compare_versions, normalize_tag, registry_field_version, tokenize,
-        Token,
+        brew_stable_version, compare_versions, fetch_registry_digest, normalize_tag,
+        parse_image_reference, registry_command, registry_field_version, tokenize,
+        update_available, ImageReference, Latest, Token,
     };
+    use crate::catalog::MethodKind;
+    use sha2::{Digest, Sha256};
+    use std::cell::RefCell;
     use std::cmp::Ordering;
 
     #[test]
@@ -413,6 +631,29 @@ mod tests {
             "casks": [{ "version": "4.5.6" }]
         });
         assert_eq!(brew_stable_version(&cask).as_deref(), Some("4.5.6"));
+    }
+
+    #[test]
+    fn maps_registry_managers_to_version_commands() {
+        let (program, args) = registry_command("brew", "llama.cpp").unwrap();
+        assert_eq!(program, "brew");
+        assert_eq!(args, vec!["info", "--json=v2", "llama.cpp"]);
+        let (program, args) = registry_command("winget", "Anthropic.Claude").unwrap();
+        assert_eq!(program, "winget");
+        assert_eq!(
+            args,
+            vec![
+                "show",
+                "--id",
+                "Anthropic.Claude",
+                "--exact",
+                "--accept-source-agreements"
+            ]
+        );
+        let (program, args) = registry_command("scoop", "aichat").unwrap();
+        assert_eq!(program, "scoop");
+        assert_eq!(args, vec!["info", "aichat"]);
+        assert!(registry_command("unknown", "pkg").is_err());
     }
 
     #[test]
@@ -470,5 +711,122 @@ mod tests {
                 Token::Num(1),
             ]
         );
+    }
+
+    #[test]
+    fn parses_container_image_references() {
+        let hub = parse_image_reference("ollama/ollama", None, None).unwrap();
+        assert_eq!(
+            hub,
+            ImageReference {
+                registry: "docker.io".to_string(),
+                repository: "ollama/ollama".to_string(),
+                reference: "latest".to_string(),
+            }
+        );
+        let official = parse_image_reference("nginx", Some("1.27"), None).unwrap();
+        assert_eq!(official.repository, "library/nginx");
+        assert_eq!(official.reference, "1.27");
+        let local = parse_image_reference("localhost:5000/team/app:1.2", None, None).unwrap();
+        assert_eq!(local.registry, "localhost:5000");
+        assert_eq!(local.repository, "team/app");
+        assert_eq!(local.reference, "1.2");
+        let digest =
+            parse_image_reference("ghcr.io/org/app@sha256:abc", Some("ignored"), None).unwrap();
+        assert_eq!(digest.registry, "ghcr.io");
+        assert_eq!(digest.reference, "sha256:abc");
+        assert!(parse_image_reference("", None, None).is_err());
+    }
+
+    #[test]
+    fn fetches_docker_hub_digest_after_anonymous_token() {
+        let requests = RefCell::new(Vec::new());
+        let reference = parse_image_reference("ollama/ollama", Some("latest"), None).unwrap();
+        let digest = fetch_registry_digest(&reference, &|url, headers| {
+            requests.borrow_mut().push((
+                url.to_string(),
+                headers
+                    .iter()
+                    .map(|(key, value)| (key.to_string(), value.to_string()))
+                    .collect::<Vec<_>>(),
+            ));
+            if url.starts_with("https://auth.docker.io/token") {
+                return Ok(crate::artifact::Fetched {
+                    status: 200,
+                    body: br#"{"token":"anon-token"}"#.to_vec(),
+                    final_url: None,
+                });
+            }
+            if url.starts_with("https://registry-1.docker.io/v2/ollama/ollama/manifests/latest") {
+                let authorized = headers
+                    .iter()
+                    .any(|(key, value)| *key == "Authorization" && *value == "Bearer anon-token");
+                if !authorized {
+                    return Ok(crate::artifact::Fetched {
+                        status: 401,
+                        body: Vec::new(),
+                        final_url: None,
+                    });
+                }
+                return Ok(crate::artifact::Fetched {
+                    status: 200,
+                    body: b"manifest-body".to_vec(),
+                    final_url: None,
+                });
+            }
+            Err(format!("unexpected URL {url}"))
+        })
+        .unwrap();
+        let mut hasher = Sha256::new();
+        hasher.update(b"manifest-body");
+        let expected = format!(
+            "sha256:{}",
+            hasher
+                .finalize()
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>()
+        );
+        assert_eq!(digest, expected);
+        let requests = requests.borrow();
+        assert_eq!(requests.len(), 3);
+        assert!(requests[2].0.contains("/v2/ollama/ollama/manifests/latest"));
+    }
+
+    #[test]
+    fn reports_registry_errors_and_empty_manifests() {
+        let reference = parse_image_reference("nginx", Some("latest"), None).unwrap();
+        let error = fetch_registry_digest(&reference, &|_, _| {
+            Ok(crate::artifact::Fetched {
+                status: 404,
+                body: Vec::new(),
+                final_url: None,
+            })
+        })
+        .unwrap_err();
+        assert!(error.contains("404"));
+        let error = fetch_registry_digest(&reference, &|_, _| {
+            Ok(crate::artifact::Fetched {
+                status: 200,
+                body: Vec::new(),
+                final_url: None,
+            })
+        })
+        .unwrap_err();
+        assert!(error.contains("empty manifest"));
+    }
+
+    #[test]
+    fn container_update_compares_digests_and_rejects_image_tags() {
+        let latest = Latest {
+            version: "sha256:new".to_string(),
+            source: "image".to_string(),
+        };
+        assert!(!update_available(MethodKind::Container, "sha256:new", &latest).unwrap());
+        assert!(update_available(MethodKind::Container, "sha256:old", &latest).unwrap());
+        let error =
+            update_available(MethodKind::Container, "ollama/ollama:latest", &latest).unwrap_err();
+        assert!(error.contains("Reinstall"));
+        assert!(update_available(MethodKind::Release, "1.0", &latest).is_ok());
     }
 }

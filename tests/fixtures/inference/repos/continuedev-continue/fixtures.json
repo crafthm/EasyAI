@@ -1,0 +1,88 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/continuedev/continue/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/continuedev/continue/releases/latest",
+      "file": "continuedev-continue-releases-latest.json",
+      "sha256": "6ad40236bd706a911ef6ab34b077aa347542953ebef195ea5365ab94d0b90117"
+    },
+    {
+      "url": "https://api.github.com/repos/continuedev/continue",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/continuedev/continue",
+      "file": "repo.json",
+      "sha256": "461a2ff8055f64ab1657ff3e87f9fba66b48a9f1724a126f6ad4432ae4ab7971"
+    },
+    {
+      "url": "https://api.github.com/repos/continuedev/continue/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/continuedev/continue/readme",
+      "file": "readme.txt",
+      "sha256": "054b77f9573011fa4ebf89d960300aabd1ebecc37d8f6f261341ba7d27d885e7"
+    },
+    {
+      "url": "https://api.github.com/repos/continuedev/continue/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/continuedev/continue/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "4f6c4d919abc774576a04719abb78b1a2cecfc761e872c576afd808fac37a4ef"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/continuedev/continue/main/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/continuedev/continue/main/package.json",
+      "file": "file-package.json",
+      "sha256": "6a4d5d3af100ca23d46da74db3b5ae7ab3f58c79076ba89d212f000c7c1fb435"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/config-types/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/config-types/package.json",
+      "file": "file-packages__config-types__package.json",
+      "sha256": "7f60ab7023314538875dfc61da09fd39a182313f5a2559b6eeb0f3346710107d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/config-yaml/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/config-yaml/package.json",
+      "file": "file-packages__config-yaml__package.json",
+      "sha256": "89b3e8441daa0b5d9cd7b18bbe1090831936bf3a1d7c34fd1033e8bef0181081"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/continue-sdk/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/continue-sdk/package.json",
+      "file": "file-packages__continue-sdk__package.json",
+      "sha256": "5a185214c6b839b847af6d6407c08d6cac3924c99dd14b592662f31df3401b10"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/fetch/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/fetch/package.json",
+      "file": "file-packages__fetch__package.json",
+      "sha256": "554fbdd6a9e51406be7cdff790412852a79096d2b0ceeafc0cbbd7b55ea5c410"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/llm-info/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/llm-info/package.json",
+      "file": "file-packages__llm-info__package.json",
+      "sha256": "f17a66e04657da92f805e6dd35a68fae9d271f361b26a7f23087725e09d4f8ca"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/openai-adapters/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/openai-adapters/package.json",
+      "file": "file-packages__openai-adapters__package.json",
+      "sha256": "bd6bc2d4930da5b8e6ebd1380f3ccec34c2a85db65d7620714027a4e175534d1"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/terminal-security/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/continuedev/continue/main/packages/terminal-security/package.json",
+      "file": "file-packages__terminal-security__package.json",
+      "sha256": "44c64305642e594b9050d9a374f9b0b5c8d2caeae7da9543da887fa9b412fc68"
+    }
+  ]
+}

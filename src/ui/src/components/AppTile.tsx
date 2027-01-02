@@ -148,7 +148,7 @@ export function AppTile({ app, progress, onOpen }: Props) {
         className="app-tile-button"
         aria-label={`${app.name}, ${shortLabel ? `${state} (${shortLabel})` : state}${
           app.updateAvailable ? `, update available ${app.updateAvailable}` : ''
-        }. Open details.`}
+        }${app.inferred ? `, ${app.unverified ? 'unverified inferred recipe' : 'inferred recipe'}` : ''}. Open details.`}
         onClick={() => onOpen(app.id)}
       >
         <span
@@ -202,6 +202,15 @@ export function AppTile({ app, progress, onOpen }: Props) {
         <span className="app-tile-name" title={app.name}>
           {app.name}
         </span>
+        {app.inferred && (
+          <span
+            className={`app-tile-badge${
+              app.unverified ? ' app-tile-badge--unverified' : ''
+            }`}
+          >
+            {app.unverified ? 'Unverified' : 'Inferred'}
+          </span>
+        )}
       </button>
     </div>
   )

@@ -1,0 +1,263 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/lobehub/lobe-chat/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/643445235/releases/latest",
+      "file": "lobehub-lobe-chat-releases-latest.json",
+      "sha256": "36f1c6d3e34bcc89ca53e4f6a32ba0e3447cd772a04909422e56a2ba3e48ae20"
+    },
+    {
+      "url": "https://api.github.com/repos/lobehub/lobe-chat",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/643445235",
+      "file": "repo.json",
+      "sha256": "a7dbbf494c6d360af43f519f17b378127d6d894686c482056a0e55ccd86c0c81"
+    },
+    {
+      "url": "https://api.github.com/repos/lobehub/lobehub/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/lobehub/lobehub/readme",
+      "file": "readme.txt",
+      "sha256": "9bcf7a7cd42f110fd1628d03326bd4173916394ee027b6e8f4d214e835c5dbed"
+    },
+    {
+      "url": "https://api.github.com/repos/lobehub/lobehub/git/trees/canary?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/lobehub/lobehub/git/trees/canary?recursive=1",
+      "file": "tree.json",
+      "sha256": "9d7eaad42ec2e8991640f9522db0a14ee1398cfc25003d63d619b52a7b2c971d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/apps/auth/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/apps/auth/package.json",
+      "file": "file-apps__auth__package.json",
+      "sha256": "4c435cc4eb09105dfee2773d7dcf737dd16de90df6c59ed64abf87d8070e1f40"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/apps/cli/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/apps/cli/package.json",
+      "file": "file-apps__cli__package.json",
+      "sha256": "91bdbe045407ba484b7a1858b60c0eaaba83b1047f126a298d76679a246b72b3"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/apps/desktop/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/apps/desktop/package.json",
+      "file": "file-apps__desktop__package.json",
+      "sha256": "64ecca77fbd08b64ab20abe12aeb691fec317043936de6e793db8a26a124922b"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/apps/server/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/apps/server/package.json",
+      "file": "file-apps__server__package.json",
+      "sha256": "5efdf1ba66221fb67465a5171265449e4632ce89ff5cc6a56c7ee4db3454eab4"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/apps/share/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/apps/share/package.json",
+      "file": "file-apps__share__package.json",
+      "sha256": "5bb93262a49f865016e3ac2a53f2697646ba802a0b4360c67b615b2e6f7f7f2c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/apps/workbench/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/apps/workbench/package.json",
+      "file": "file-apps__workbench__package.json",
+      "sha256": "869bc8d457d7b877b4782ffacee62494d7aa37c0fee37471688e5fe475b78e18"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/package.json",
+      "file": "file-package.json",
+      "sha256": "e732d23da32da49d0e21d7e35121723bd547446f4c7cce5c1cb4cc288686646c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-address-linq/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-address-linq/package.json",
+      "file": "file-packages__agent-address-linq__package.json",
+      "sha256": "31ad7444630cfcf3e9aa80e6e7703d39de6217e308e4d1e14f16340dcf854ace"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-address-mail/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-address-mail/package.json",
+      "file": "file-packages__agent-address-mail__package.json",
+      "sha256": "4a8bbab1841fc2aa3d210adcde5a2c3e26c3fa968777d085950a4041d796ca26"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-gateway-client/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-gateway-client/package.json",
+      "file": "file-packages__agent-gateway-client__package.json",
+      "sha256": "0106cf9101eaabbf7eee178ca9f7394d9d12d9a86c2fb50e2cbe8ac1697f0a12"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-manager-runtime/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-manager-runtime/package.json",
+      "file": "file-packages__agent-manager-runtime__package.json",
+      "sha256": "01c408c054ba20989bd842a13479dbbe1c6ad447f5afbf2d8811623aab0780af"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-mock/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-mock/package.json",
+      "file": "file-packages__agent-mock__package.json",
+      "sha256": "8574dc2f473269daa0111e29a08951988af98245fa53f00eb81ae7d692e03854"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-runtime/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-runtime/package.json",
+      "file": "file-packages__agent-runtime__package.json",
+      "sha256": "7e597574bf400d29b4605f54d0b2093413c7e1f27cdfbeb25f9dcde1e0b8d80d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-signal/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-signal/package.json",
+      "file": "file-packages__agent-signal__package.json",
+      "sha256": "45983d79f44e65b92de6168a1ab462732a53f4be42b5553c14896699df4a3714"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-templates/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-templates/package.json",
+      "file": "file-packages__agent-templates__package.json",
+      "sha256": "47ddae7ad185e5cf46141dac2ccd6836da02ba1acb0c1cf90fe792b521314e09"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-tracing/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/agent-tracing/package.json",
+      "file": "file-packages__agent-tracing__package.json",
+      "sha256": "efbb3ee3c6392fd14a717e5a28d078ccc27c99ae5bd4d6cebc37bad692a3ffb3"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/alint/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/alint/package.json",
+      "file": "file-packages__alint__package.json",
+      "sha256": "4133f1faf77fe7157fcba0527b65c69aa690f310b9d86d515415b2e88b4ba3c4"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/app-config/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/app-config/package.json",
+      "file": "file-packages__app-config__package.json",
+      "sha256": "8c63aa6335f40f59c5cb898c504020f1053ad5dae99d23fecd2715342febd1fa"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/artboard-viewer/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/artboard-viewer/package.json",
+      "file": "file-packages__artboard-viewer__package.json",
+      "sha256": "87b9ea30e3b564df1eb128984cf3284dc284cb05f98a1ff6151d1de663317d9a"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/artifact-template/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/artifact-template/package.json",
+      "file": "file-packages__artifact-template__package.json",
+      "sha256": "fb4dd83832741a7405ea9fdb1063fc794a65efaf144d7ea5fb174c3e14e2b88c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-agents/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-agents/package.json",
+      "file": "file-packages__builtin-agents__package.json",
+      "sha256": "2e30eefe4ed58d2f9e7a0338f06798dfffab977c523026a900ffe246196a59f1"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-skills/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-skills/package.json",
+      "file": "file-packages__builtin-skills__package.json",
+      "sha256": "843a694718d0eda3c571ca750c8d7122e8b5374c67a6a16289017d5a840009f8"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-a2ui/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-a2ui/package.json",
+      "file": "file-packages__builtin-tool-a2ui__package.json",
+      "sha256": "3c091adcd62edd5af26b99807a9cdcdae11ab861401eaf02d5f9113f90a4107d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-acceptance-evidence/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-acceptance-evidence/package.json",
+      "file": "file-packages__builtin-tool-acceptance-evidence__package.json",
+      "sha256": "ef81da37d5e7c6df8b39b0c3eaacbd8e4d9a3729228510207792fd5e50c92dad"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-activator/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-activator/package.json",
+      "file": "file-packages__builtin-tool-activator__package.json",
+      "sha256": "00bf9005c88f18556510b81469e98adbdd7ff2e0e2fcb9ca4dbd7d6fa246d941"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-agent-builder/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-agent-builder/package.json",
+      "file": "file-packages__builtin-tool-agent-builder__package.json",
+      "sha256": "9a2b6500e523020eb07f831ac26f1917bc95e7bdd14a7c40885a5edf5d7be832"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-agent-documents/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-agent-documents/package.json",
+      "file": "file-packages__builtin-tool-agent-documents__package.json",
+      "sha256": "48f11630948acee369bafc42e64187ffcafc606c9d334828755a648fa77ca504"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-agent-email/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-agent-email/package.json",
+      "file": "file-packages__builtin-tool-agent-email__package.json",
+      "sha256": "5306fd9e287195662571a78f73d8cd6318a3e99379c09d9e5da945ab9ffb4837"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-agent-management/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-agent-management/package.json",
+      "file": "file-packages__builtin-tool-agent-management__package.json",
+      "sha256": "b2ee30a10787a3946f069a738d2cd4cd80001fa67585e1ff49ff82e940823f1d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-agent-signal/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-agent-signal/package.json",
+      "file": "file-packages__builtin-tool-agent-signal__package.json",
+      "sha256": "58e6eae25d1b6c6fa8a819ae819683156772cbf7752a4b8985a680927c553161"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-artboard/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-artboard/package.json",
+      "file": "file-packages__builtin-tool-artboard__package.json",
+      "sha256": "b2de7aeaea24cd50cff4e95d204abf625fd555d5e39d000e1397394edc74b6d3"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-attachments/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/lobehub/lobehub/canary/packages/builtin-tool-attachments/package.json",
+      "file": "file-packages__builtin-tool-attachments__package.json",
+      "sha256": "db361655068057330c870e2419949bfa87ebaafb9249361bd2f52b246ec020a1"
+    },
+    {
+      "url": "https://api.github.com/repos/lobehub/lobehub/commits/canary",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/lobehub/lobehub/commits/canary",
+      "file": "commit.json",
+      "sha256": "29b291fdb6c9195cde4965855b956fcdd6eac84155c576c877a2cbfc9ca71885"
+    }
+  ]
+}

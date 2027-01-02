@@ -1,0 +1,86 @@
+{
+  "id": "mlx-lm",
+  "name": "Mlx Lm",
+  "description": "Run LLMs with MLX",
+  "glyph": "M",
+  "color": "linear-gradient(135deg, #8b5cf6, #d946ef)",
+  "icon": "",
+  "draft": false,
+  "platforms": [
+    "macos-aarch64",
+    "macos-x86_64"
+  ],
+  "category": null,
+  "methods": [
+    {
+      "id": "brew",
+      "kind": "package-manager",
+      "label": "Homebrew",
+      "when": {
+        "os": [
+          "macos"
+        ],
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "gpu": [],
+        "runtime": [],
+        "manager": [
+          "brew"
+        ],
+        "toolchain": [],
+        "min_ram_mb": null,
+        "min_disk_mb": null
+      },
+      "prefer": 70,
+      "advanced": false,
+      "elevation": false,
+      "version": {
+        "type": "registry",
+        "repo": null,
+        "command": null,
+        "package": "mlx-lm",
+        "image": null
+      },
+      "service": null,
+      "uninstall": {
+        "keep_paths": [],
+        "remove_paths": [],
+        "command": null,
+        "native": true
+      },
+      "size": null,
+      "source": null,
+      "image": null,
+      "package": {
+        "manager": "brew",
+        "package": "mlx-lm",
+        "tap": null,
+        "version": null
+      },
+      "language": null,
+      "script": null,
+      "universal": null,
+      "usage": null
+    }
+  ],
+  "usage": {
+    "ui_url": null,
+    "website": "https://github.com/ml-explore/mlx-lm",
+    "api": null,
+    "docs_url": null,
+    "cli": [
+      {
+        "id": null,
+        "label": "Run mlx_lm.server",
+        "command": "mlx_lm.server"
+      }
+    ],
+    "launch": null,
+    "inferred": false,
+    "source": null,
+    "confidence": null,
+    "notes": null
+  }
+}

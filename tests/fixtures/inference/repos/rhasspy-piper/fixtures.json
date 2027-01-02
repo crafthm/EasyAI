@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/rhasspy/piper/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/rhasspy/piper/releases/latest",
+      "file": "rhasspy-piper-releases-latest.json",
+      "sha256": "b92226cf38004fcc63eb72dcbfb2ebfaba546e2e3d7471b198d33b3c4ff0f454"
+    },
+    {
+      "url": "https://api.github.com/repos/rhasspy/piper",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/rhasspy/piper",
+      "file": "repo.json",
+      "sha256": "ad7bc045ad9ff29353e7b5577feb8f159c1e6a9e0ac4966d0615579b3bd944d0"
+    },
+    {
+      "url": "https://api.github.com/repos/rhasspy/piper/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/rhasspy/piper/readme",
+      "file": "readme.txt",
+      "sha256": "468eb54e31be1c02f5a5bbcd23157a30cf5eed251729f052ccacc01685ce2fa7"
+    }
+  ]
+}

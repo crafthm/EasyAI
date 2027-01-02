@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/PaddlePaddle/PaddleOCR/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/PaddlePaddle/PaddleOCR/releases/latest",
+      "file": "PaddlePaddle-PaddleOCR-releases-latest.json",
+      "sha256": "81ffa40e3408718ad7cd37ce573e71b6b695e76c82194db32d097ed89c96511d"
+    },
+    {
+      "url": "https://api.github.com/repos/PaddlePaddle/PaddleOCR",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/PaddlePaddle/PaddleOCR",
+      "file": "repo.json",
+      "sha256": "a3ec49ef44d42e074a15412d36330f7386a75c2751cf60a7a7e27bbadebd64ab"
+    },
+    {
+      "url": "https://api.github.com/repos/PaddlePaddle/PaddleOCR/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/PaddlePaddle/PaddleOCR/readme",
+      "file": "readme.txt",
+      "sha256": "a6786da1d2e85e461f84e529bd6abf51edcedc5473f1036251ba5c5a03c14b23"
+    },
+    {
+      "url": "https://api.github.com/repos/PaddlePaddle/PaddleOCR/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/PaddlePaddle/PaddleOCR/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "3fb7e1c72a23486562ebfe09c367c1bc682f4fa6f33ad80036afa99e524ca69d"
+    }
+  ]
+}

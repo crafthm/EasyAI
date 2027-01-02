@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/chroma-core/chroma/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/chroma-core/chroma/releases/latest",
+      "file": "chroma-core-chroma-releases-latest.json",
+      "sha256": "dbd2cd85ad1f7c822a080e468ed3ad5cd0079122399d9bfc10e646fc491a10df"
+    },
+    {
+      "url": "https://api.github.com/repos/chroma-core/chroma",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/chroma-core/chroma",
+      "file": "repo.json",
+      "sha256": "b01450109a5f9f30acb156effce137841cc02fa33a08dde7f69976dca93b6e05"
+    },
+    {
+      "url": "https://api.github.com/repos/chroma-core/chroma/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/chroma-core/chroma/readme",
+      "file": "readme.txt",
+      "sha256": "a71f91e5fadfb03772be1f76b0bab7116eea1bfc6cc9bc4fb190ce95dd275264"
+    },
+    {
+      "url": "https://api.github.com/repos/chroma-core/chroma/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/chroma-core/chroma/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "0f65525f82f0a0b3d67aa11205d51ed5ab4364daef167b755c1117adedf7a9bc"
+    }
+  ]
+}

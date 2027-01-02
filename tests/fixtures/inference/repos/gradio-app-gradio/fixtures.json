@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/gradio-app/gradio/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/gradio-app/gradio/releases/latest",
+      "file": "gradio-app-gradio-releases-latest.json",
+      "sha256": "b0e516dc66618278e99df9a98029a4105aa117709da284e294bbe2c3abef777f"
+    },
+    {
+      "url": "https://api.github.com/repos/gradio-app/gradio",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/gradio-app/gradio",
+      "file": "repo.json",
+      "sha256": "802a1108930ca2cc8068db0e2e583bd159eae5a581a3c0b069984602e184ace4"
+    },
+    {
+      "url": "https://api.github.com/repos/gradio-app/gradio/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/gradio-app/gradio/readme",
+      "file": "readme.txt",
+      "sha256": "1c10a6a19ae8736e3ce0a1d7e3e64c3208240c3c27a1d50ec90a2cc00112fa38"
+    },
+    {
+      "url": "https://api.github.com/repos/gradio-app/gradio/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/gradio-app/gradio/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "c0d9a48f6abb4357888572c5356570392c20c6531ef88aaca0bf311a7aad78ff"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/gradio-app/gradio/main/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/gradio-app/gradio/main/package.json",
+      "file": "file-package.json",
+      "sha256": "ea4e936770b1d8d2a38cadd03aa732e52188bf17dfcb91ec67a4bd46f578a2e3"
+    }
+  ]
+}

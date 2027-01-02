@@ -6,6 +6,7 @@
 //! and by unit tests on the host.
 
 use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -366,6 +367,147 @@ fn inject_health_timeout(method: &mut Method) {
     }
 }
 
+struct ManagerStub {
+    log: PathBuf,
+    bin_dir: PathBuf,
+}
+
+struct StubGuard {
+    saved: Vec<(&'static str, Option<OsString>)>,
+}
+
+impl Drop for StubGuard {
+    fn drop(&mut self) {
+        for (key, value) in self.saved.drain(..) {
+            match value {
+                Some(value) => std::env::set_var(key, value),
+                None => std::env::remove_var(key),
+            }
+        }
+    }
+}
+
+impl ManagerStub {
+    fn activate(&self, method: &Method) -> StubGuard {
+        const KEYS: [&str; 5] = [
+            "PATH",
+            "SMOKE_MANAGER_LOG",
+            "SMOKE_STUB_BIN",
+            "SMOKE_STUB_VERSION",
+            "SMOKE_STUB_EXECUTABLE",
+        ];
+        let saved = KEYS
+            .iter()
+            .map(|key| (*key, std::env::var_os(key)))
+            .collect();
+        let old_path = std::env::var_os("PATH").unwrap_or_default();
+        let separator = if cfg!(windows) { ";" } else { ":" };
+        let path = if old_path.is_empty() {
+            self.bin_dir.display().to_string()
+        } else {
+            format!(
+                "{}{separator}{}",
+                self.bin_dir.display(),
+                old_path.to_string_lossy()
+            )
+        };
+        std::env::set_var("PATH", path);
+        std::env::set_var("SMOKE_MANAGER_LOG", &self.log);
+        std::env::set_var("SMOKE_STUB_BIN", &self.bin_dir);
+        std::env::set_var("SMOKE_STUB_VERSION", "1.0.0");
+        let executable = method
+            .package
+            .as_ref()
+            .and_then(|package| package.executable.as_deref())
+            .filter(|name| is_valid_command_name(name));
+        match executable {
+            Some(name) => std::env::set_var("SMOKE_STUB_EXECUTABLE", name),
+            None => std::env::remove_var("SMOKE_STUB_EXECUTABLE"),
+        }
+        StubGuard { saved }
+    }
+}
+
+fn is_valid_command_name(name: &str) -> bool {
+    let trimmed = name.trim();
+    !trimmed.is_empty()
+        && !trimmed.starts_with('-')
+        && trimmed
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.'))
+}
+
+const STUB_MANAGER_SCRIPT: &str = r#"#!/bin/sh
+prog="${0##*/}"
+printf '%s %s\n' "$prog" "$*" >> "$SMOKE_MANAGER_LOG"
+cmd="$1"
+case "$cmd" in
+  install|add)
+    if [ -n "$SMOKE_STUB_EXECUTABLE" ]; then
+      exe="$SMOKE_STUB_BIN/$SMOKE_STUB_EXECUTABLE"
+      printf '#!/bin/sh\nexec sleep 60\n' > "$exe"
+      chmod 755 "$exe"
+      printf 'created %s\n' "$SMOKE_STUB_EXECUTABLE" >> "$SMOKE_MANAGER_LOG"
+    fi
+    exit 0
+    ;;
+  uninstall|remove)
+    if [ -n "$SMOKE_STUB_EXECUTABLE" ]; then
+      rm -f "$SMOKE_STUB_BIN/$SMOKE_STUB_EXECUTABLE"
+    fi
+    exit 0
+    ;;
+  list)
+    if [ "$2" = "--versions" ] && [ -n "$3" ]; then
+      printf '%s %s\n' "$3" "$SMOKE_STUB_VERSION"
+    else
+      printf '%s\n' "$SMOKE_STUB_VERSION"
+    fi
+    exit 0
+    ;;
+  info|show)
+    printf 'Version: %s\n' "$SMOKE_STUB_VERSION"
+    exit 0
+    ;;
+  *)
+    printf '%s\n' "$SMOKE_STUB_VERSION"
+    exit 0
+    ;;
+esac
+"#;
+
+fn setup_manager_stub(
+    opts: &DriveOptions,
+    workspace: &Path,
+    method: &Method,
+) -> Result<Option<ManagerStub>, String> {
+    if opts.mode != "pinned" || method.kind != MethodKind::PackageManager {
+        return Ok(None);
+    }
+    let Some(package) = &method.package else {
+        return Ok(None);
+    };
+    if !matches!(package.manager.as_str(), "brew" | "winget" | "scoop") {
+        return Ok(None);
+    }
+    let bin_dir = workspace.join("stub-bin");
+    fs::create_dir_all(&bin_dir)
+        .map_err(|err| format!("cannot create {}: {err}", bin_dir.display()))?;
+    let script_path = bin_dir.join(&package.manager);
+    fs::write(&script_path, STUB_MANAGER_SCRIPT)
+        .map_err(|err| format!("cannot write {}: {err}", script_path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755))
+            .map_err(|err| format!("cannot chmod {}: {err}", script_path.display()))?;
+    }
+    Ok(Some(ManagerStub {
+        log: workspace.join("stub-manager.log"),
+        bin_dir,
+    }))
+}
+
 fn setup_source(opts: &DriveOptions, workspace: &Path) -> Result<(), String> {
     let mut source: Arc<dyn artifact::ArtifactSource> = if let Some(dir) = &opts.fixtures {
         Arc::new(FixtureSource::from_dir(dir)?)
@@ -561,11 +703,22 @@ fn drive_inner(
     *scope = format!("{} / {} / {}", *platform, opts.image, *method_kind);
 
     setup_source(opts, &workspace)?;
+    let stub = setup_manager_stub(opts, &workspace, &method)?;
+    let _stub_guard = stub.as_ref().map(|stub| stub.activate(&method));
 
     let pre = Snapshot::capture();
     let sink = Arc::new(CollectSink::new());
     let result = drive_flow(
-        opts, rec, &sink, &db_path, &app_data, &recipe, &method, &pre, residue,
+        opts,
+        rec,
+        &sink,
+        &db_path,
+        &app_data,
+        &recipe,
+        &method,
+        stub.as_ref(),
+        &pre,
+        residue,
     );
     *events = sink.snapshot();
     result
@@ -580,6 +733,7 @@ fn drive_flow(
     app_data: &Path,
     recipe: &Recipe,
     method: &Method,
+    stub: Option<&ManagerStub>,
     pre: &Snapshot,
     residue: &mut Vec<String>,
 ) -> Result<(), String> {
@@ -798,7 +952,11 @@ fn drive_flow(
         &recipe.id,
         &method.id,
         "uninstall",
-        |log| lifecycle::uninstall(sink.as_ref(), db_path, app_data, None, recipe, method, log),
+        |log| {
+            lifecycle::uninstall(sink.as_ref(), db_path, app_data, None, recipe, method, log)?;
+            // Repeating uninstall must be a no-op rather than an error.
+            lifecycle::uninstall(sink.as_ref(), db_path, app_data, None, recipe, method, log)
+        },
     );
     rec.check(
         "uninstall.ok",
@@ -808,6 +966,11 @@ fn drive_flow(
             .err()
             .cloned()
             .unwrap_or_default(),
+    );
+    rec.check(
+        "uninstall.repeat_ok",
+        uninstall_outcome.is_ok(),
+        "second uninstall call must succeed",
     );
     if uninstall_outcome.is_ok() {
         let installed = db::get_installed(db_path, &recipe.id).ok().flatten();
@@ -841,6 +1004,37 @@ fn drive_flow(
                 format!("package={}", package.package),
             );
         }
+    }
+    if let Some(stub) = stub {
+        let log = fs::read_to_string(&stub.log).unwrap_or_default();
+        let manager = method
+            .package
+            .as_ref()
+            .map(|package| package.manager.as_str())
+            .unwrap_or("");
+        let package_name = method
+            .package
+            .as_ref()
+            .map(|package| package.package.as_str())
+            .unwrap_or("");
+        let invoked = |verbs: &[&str]| {
+            log.lines().any(|line| {
+                let mut parts = line.split_whitespace();
+                let program = parts.next().unwrap_or("");
+                let subcommand = parts.next().unwrap_or("");
+                program == manager && verbs.contains(&subcommand) && line.contains(package_name)
+            })
+        };
+        rec.check(
+            "package_manager.install_command",
+            invoked(&["install", "add"]),
+            format!("package={package_name}"),
+        );
+        rec.check(
+            "package_manager.uninstall_command",
+            invoked(&["uninstall", "remove"]),
+            format!("package={package_name}"),
+        );
     }
     if method.kind == MethodKind::Container {
         let container = format!("container:easyai-{}", recipe.id);
@@ -995,6 +1189,10 @@ mod tests {
             .assertions
             .iter()
             .any(|assertion| assertion.name == "uninstall.keep_paths_preserved"));
+        assert!(result
+            .assertions
+            .iter()
+            .any(|assertion| assertion.name == "uninstall.repeat_ok" && assertion.pass));
         assert!(result.verified_scope.contains("host"));
         assert!(root.join("result").join("result.json").exists());
         let _ = fs::remove_dir_all(&root);

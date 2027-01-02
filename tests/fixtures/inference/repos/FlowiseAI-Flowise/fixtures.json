@@ -1,0 +1,88 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/FlowiseAI/Flowise/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/FlowiseAI/Flowise/releases/latest",
+      "file": "FlowiseAI-Flowise-releases-latest.json",
+      "sha256": "97c4f21d7ad986ba9fd49b60a6aaa73ffeb4ffcdec081faf4e421c280a91aac1"
+    },
+    {
+      "url": "https://api.github.com/repos/FlowiseAI/Flowise",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/FlowiseAI/Flowise",
+      "file": "repo.json",
+      "sha256": "490d42939e646104d110e8c9d4dc8841263b53d69788c1d233ddbcfc4a0017ff"
+    },
+    {
+      "url": "https://api.github.com/repos/FlowiseAI/Flowise/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/FlowiseAI/Flowise/readme",
+      "file": "readme.txt",
+      "sha256": "21b4384ec2e295295dee10992fd9ee7ef4b0a0c9cb77a493bca39174a1c09a51"
+    },
+    {
+      "url": "https://api.github.com/repos/FlowiseAI/Flowise/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/FlowiseAI/Flowise/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "3a5995345699d6a5f6e4543369be01dbf1ad65ff60936fc90cfe84461304b4da"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/package.json",
+      "file": "file-package.json",
+      "sha256": "c580a7cc4d9a04101c53fd6acccf868775fb7c03ba86f169872ff1d1a6d92624"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/packages/agentflow/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/packages/agentflow/package.json",
+      "file": "file-packages__agentflow__package.json",
+      "sha256": "a58b05d15b9f3557ea6ee7e044330be9c70bdd925986002322ef093d61c484aa"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/packages/api-documentation/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/packages/api-documentation/package.json",
+      "file": "file-packages__api-documentation__package.json",
+      "sha256": "50a71a838b0935f19cfea0236b6ac0e69959df57013fb443269618402a66ca77"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/packages/components/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/packages/components/package.json",
+      "file": "file-packages__components__package.json",
+      "sha256": "2f8e3274c998385c6c5ac8bae5fe4344ef201461926cac23fc6773745600ed26"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/packages/observe/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/packages/observe/package.json",
+      "file": "file-packages__observe__package.json",
+      "sha256": "cbabda19ab2f52f230aa104e176b74c4b2407ae54146376654dc0dd804ba6646"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/packages/server/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/packages/server/package.json",
+      "file": "file-packages__server__package.json",
+      "sha256": "8a55f8e78e16aefc2d04af5ab80c5c79966af5d226154a461776c115ee40303a"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/packages/ui/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/packages/ui/package.json",
+      "file": "file-packages__ui__package.json",
+      "sha256": "f2e6005a4daffd63a75c1b0fbd71302d20f11b2bc097d278f97847870788d4bd"
+    },
+    {
+      "url": "https://api.github.com/repos/FlowiseAI/Flowise/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/FlowiseAI/Flowise/commits/main",
+      "file": "commit.json",
+      "sha256": "97c47ff927552ea69c998bec48c1911fd783b31f34dbf382082bafee26af83dd"
+    }
+  ]
+}

@@ -45,6 +45,12 @@ pub struct JobManager {
     active: Mutex<HashMap<String, Phase>>,
 }
 
+impl Default for JobManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl JobManager {
     pub fn new() -> Self {
         Self {
@@ -217,6 +223,7 @@ pub struct JobLogger {
 }
 
 impl JobLogger {
+    #[allow(clippy::too_many_arguments)]
     pub fn create(
         sink: Arc<dyn EventSink>,
         db_path: &Path,

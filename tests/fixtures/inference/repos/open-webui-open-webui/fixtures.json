@@ -1,0 +1,46 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/open-webui/open-webui/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/open-webui/open-webui/releases/latest",
+      "file": "open-webui-open-webui-releases-latest.json",
+      "sha256": "de7a23817b5f933e2af29e306a82af6333f274ca15256a50fe45165cad34e526"
+    },
+    {
+      "url": "https://api.github.com/repos/open-webui/open-webui",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/open-webui/open-webui",
+      "file": "repo.json",
+      "sha256": "7f0202fc321fa6ff2991169a31c97b34c8b9f246f701b18f9a36aad0d9b754f5"
+    },
+    {
+      "url": "https://api.github.com/repos/open-webui/open-webui/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/open-webui/open-webui/readme",
+      "file": "readme.txt",
+      "sha256": "6891c3cba2687f1e79a0b5a40395943afc702b6c4e6a61473db15d6a2de7f6a8"
+    },
+    {
+      "url": "https://api.github.com/repos/open-webui/open-webui/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/open-webui/open-webui/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "7d66ae5b9f8895d194b7e3ac9d8fd838e72b4623a8a7067e593808fa984cd848"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/open-webui/open-webui/main/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/open-webui/open-webui/main/package.json",
+      "file": "file-package.json",
+      "sha256": "e8f10b6632dd47fe9b7c55d338541bb0c5a5cb5c4cb9515689c47f2278f6b857"
+    },
+    {
+      "url": "https://api.github.com/repos/open-webui/open-webui/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/open-webui/open-webui/commits/main",
+      "file": "commit.json",
+      "sha256": "212ebacc36df58c09b51ca1d04b9b0cc7caf68067a6a9cd94629c281469c95e5"
+    }
+  ]
+}

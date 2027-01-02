@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/BerriAI/litellm/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/BerriAI/litellm/releases/latest",
+      "file": "BerriAI-litellm-releases-latest.json",
+      "sha256": "9d6f336adbf9828bb0654e6f9b7f5ecdf7a58b8ca1d46e5e2e005caedf70c1bf"
+    },
+    {
+      "url": "https://api.github.com/repos/BerriAI/litellm",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/BerriAI/litellm",
+      "file": "repo.json",
+      "sha256": "41eb3f20782421445cac9786d539dd4d9822b7917b206bb8ed748da882ba244d"
+    },
+    {
+      "url": "https://api.github.com/repos/BerriAI/litellm/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/BerriAI/litellm/readme",
+      "file": "readme.txt",
+      "sha256": "07e6b78e08e2780d39328b14bb4807836bdba117e42f350fa6aea23d3f5081bd"
+    },
+    {
+      "url": "https://api.github.com/repos/BerriAI/litellm/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/BerriAI/litellm/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "466936836ffc6fb04c8a4c8db03e461e8e03cb6fc4f599036c733c905d0ef91e"
+    },
+    {
+      "url": "https://api.github.com/repos/BerriAI/litellm/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/BerriAI/litellm/commits/main",
+      "file": "commit.json",
+      "sha256": "d01b2a7933b4749b9573aff46d492230f4021cf13df047b0c76b95e411a7d95c"
+    }
+  ]
+}

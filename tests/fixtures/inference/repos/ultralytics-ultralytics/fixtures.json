@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/ultralytics/ultralytics/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/ultralytics/ultralytics/releases/latest",
+      "file": "ultralytics-ultralytics-releases-latest.json",
+      "sha256": "20e5847f5deeefc14a1a9d29059e3c939b099ae3bb1e4788ebe060e33cf8c7ef"
+    },
+    {
+      "url": "https://api.github.com/repos/ultralytics/ultralytics",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/ultralytics/ultralytics",
+      "file": "repo.json",
+      "sha256": "22ee54a9e591d29c518cff99ff9e5400e3e645c6f9bce264134fa5f208cd1874"
+    },
+    {
+      "url": "https://api.github.com/repos/ultralytics/ultralytics/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/ultralytics/ultralytics/readme",
+      "file": "readme.txt",
+      "sha256": "985e6a011d7f13339c9d3b4b0c4f65626f4ab51cd71899e1eb340d4827b1df62"
+    },
+    {
+      "url": "https://api.github.com/repos/ultralytics/ultralytics/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/ultralytics/ultralytics/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "9f0b376a28d368347df9626aa74f2e4a547e94dda96eb97c226526616e102eb2"
+    }
+  ]
+}

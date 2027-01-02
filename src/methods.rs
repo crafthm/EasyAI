@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read};
 use std::net::TcpStream;
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
@@ -16,6 +15,7 @@ use crate::catalog::{
 use crate::db::InstalledApp;
 use crate::jobs::JobLogger;
 use crate::logging;
+use crate::platform;
 use crate::probe;
 
 /// A service log is rotated once it exceeds this size.
@@ -156,25 +156,16 @@ pub fn start(
         .stdin(Stdio::null())
         .stdout(stdout)
         .stderr(stderr);
-    unsafe {
-        cmd.pre_exec(|| {
-            if libc::setsid() == -1 {
-                return Err(io::Error::last_os_error());
-            }
-            Ok(())
-        });
-    }
+    platform::detach_process_group(&mut cmd);
     let mut child = cmd
         .spawn()
-        .map_err(|err| format!("Failed to start {}: {err}", ctx.recipe.name))?;
+        .map_err(|err| command_error(&command[0], &err))?;
     let pid = child.id() as i32;
     if let Err(err) = wait_until_ready(ctx, record, log, &mut child, &service_log) {
         // A failed start must not leave a stray process group behind. Only
         // signal a live child, so a reused PID can never be targeted.
         if child.try_wait().ok().flatten().is_none() {
-            unsafe {
-                libc::kill(-pid, libc::SIGKILL);
-            }
+            platform::terminate_process_group(pid, true);
         }
         let _ = child.wait();
         clear_pid_if_matches(ctx.app_data, &ctx.recipe.id, pid);
@@ -223,10 +214,18 @@ fn resolve_start_command(
         .as_ref()
         .and_then(|language| language.executable.as_ref())
     {
-        return Ok(expand_command(&[executable.clone()], record, &app_dir));
+        return Ok(expand_command(
+            std::slice::from_ref(executable),
+            record,
+            &app_dir,
+        ));
     }
     if let Some(executable) = ctx.method.package_executable() {
-        return Ok(expand_command(&[executable.clone()], record, &app_dir));
+        return Ok(expand_command(
+            std::slice::from_ref(executable),
+            record,
+            &app_dir,
+        ));
     }
     if ctx.method.is_appimage() {
         return Ok(vec![locate_appimage(ctx, &app_dir)?
@@ -482,18 +481,8 @@ fn walk_executables(dir: &Path, depth: usize, visit: &mut impl FnMut(&Path)) {
                 continue;
             }
             walk_executables(&path, depth + 1, visit);
-        } else if file_type.is_file() {
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                if entry
-                    .metadata()
-                    .map(|meta| meta.permissions().mode() & 0o111 != 0)
-                    .unwrap_or(false)
-                {
-                    visit(&path);
-                }
-            }
+        } else if file_type.is_file() && platform::is_executable_file(&path) {
+            visit(&path);
         }
     }
 }
@@ -537,17 +526,13 @@ pub fn stop(
     } else if let Some(pid) = read_pid(ctx.app_data, &ctx.recipe.id) {
         if process_alive(pid) {
             log.log(format!("Stopping process {pid}."));
-            unsafe {
-                libc::kill(-pid, libc::SIGTERM);
-            }
+            platform::terminate_process_group(pid, false);
             let deadline = Instant::now() + Duration::from_secs(10);
             while Instant::now() < deadline && process_alive(pid) {
                 std::thread::sleep(Duration::from_millis(100));
             }
             if process_alive(pid) {
-                unsafe {
-                    libc::kill(-pid, libc::SIGKILL);
-                }
+                platform::terminate_process_group(pid, true);
             }
         }
     }
@@ -578,9 +563,16 @@ pub fn uninstall(
         MethodKind::Container => uninstall_container(ctx, &uninstall.keep_paths, log)?,
         MethodKind::PackageManager => {
             if let Some(package) = &ctx.method.package {
-                let command =
-                    manager_uninstall(&package.manager, &package.package, ctx.method.elevation);
-                run_command(&command, None, &HashMap::new(), log)?;
+                if package_is_present(&package.manager, &package.package, log)? {
+                    let command =
+                        manager_uninstall(&package.manager, &package.package, ctx.method.elevation);
+                    run_command(&command, None, &HashMap::new(), log)?;
+                } else {
+                    log.log(format!(
+                        "Package '{}' is already absent; skipping uninstall.",
+                        package.package
+                    ));
+                }
             }
         }
         MethodKind::Universal => uninstall_universal(ctx, &identity, log)?,
@@ -771,6 +763,57 @@ fn newly_installed(before: &[String], after: &[String]) -> Option<String> {
         .cloned()
 }
 
+fn manager_program(manager: &str) -> &str {
+    match manager {
+        "apt" | "apt-get" => "apt-get",
+        "rpm" | "dnf" => "dnf",
+        other => other,
+    }
+}
+
+/// Returns whether a package manager reports the package as installed. When
+/// the manager binary itself is missing, returns true so the actual uninstall
+/// command reports the actionable missing-command error.
+fn package_is_present(manager: &str, package: &str, _log: &mut JobLogger) -> Result<bool, String> {
+    if probe::find_in_path(manager_program(manager)).is_none() {
+        return Ok(true);
+    }
+    Ok(manager_version(manager, package).is_some())
+}
+
+fn query_present(program: &str, args: &[String], contains: Option<&str>) -> Result<bool, String> {
+    let output = Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|err| command_error(program, &err))?;
+    if !output.status.success() {
+        return Ok(false);
+    }
+    if let Some(needle) = contains {
+        return Ok(String::from_utf8_lossy(&output.stdout).contains(needle));
+    }
+    Ok(true)
+}
+
+/// Reason an uninstall must be performed manually instead of by EasyAI.
+pub fn manual_uninstall_reason(method: &Method) -> Option<String> {
+    let universal = method.universal.as_ref()?;
+    if method
+        .uninstall
+        .as_ref()
+        .and_then(|uninstall| uninstall.command.as_ref())
+        .is_some()
+    {
+        return None;
+    }
+    match universal.format.as_str() {
+        "flatpak" | "snap" | "deb" | "rpm" | "nix" | "appimage" => None,
+        other => Some(format!(
+            "Uninstalling '{other}' packages is manual. Remove it with the operating system's uninstaller or the application's own uninstaller."
+        )),
+    }
+}
+
 fn uninstall_container(
     ctx: &MethodContext<'_>,
     keep_paths: &[String],
@@ -863,7 +906,7 @@ fn container_exists(runtime: &str, name: &str) -> Result<bool, String> {
     let output = Command::new(runtime)
         .args(["inspect", name])
         .output()
-        .map_err(|err| format!("Failed to query {runtime}: {err}"))?;
+        .map_err(|err| command_error(runtime, &err))?;
     if output.status.success() {
         return Ok(true);
     }
@@ -921,27 +964,39 @@ fn uninstall_universal(
                 "Flatpak app id was not recorded; reinstall the app before uninstalling."
                     .to_string()
             })?;
-            let mut command = vec!["flatpak".to_string(), "uninstall".to_string()];
-            if universal.scope == Some(UniversalScope::User) {
-                command.push("--user".to_string());
+            if !query_present("flatpak", &["info".to_string(), app_id.clone()], None)? {
+                log.log(format!(
+                    "Flatpak app '{app_id}' is already absent; skipping uninstall."
+                ));
+            } else {
+                let mut command = vec!["flatpak".to_string(), "uninstall".to_string()];
+                if universal.scope == Some(UniversalScope::User) {
+                    command.push("--user".to_string());
+                }
+                command.push("-y".to_string());
+                command.push(app_id);
+                run_command(&command, None, &HashMap::new(), log)?;
             }
-            command.push("-y".to_string());
-            command.push(app_id);
-            run_command(&command, None, &HashMap::new(), log)?;
         }
         "snap" => {
             let name = identity.app_id.clone().or(fallback).ok_or_else(|| {
                 "Snap name was not recorded; reinstall the app before uninstalling.".to_string()
             })?;
-            run_command(
-                &elevate(
-                    vec!["snap".to_string(), "remove".to_string(), name],
-                    ctx.method.elevation,
-                ),
-                None,
-                &HashMap::new(),
-                log,
-            )?;
+            if !query_present("snap", &["list".to_string(), name.clone()], None)? {
+                log.log(format!(
+                    "Snap '{name}' is already absent; skipping uninstall."
+                ));
+            } else {
+                run_command(
+                    &elevate(
+                        vec!["snap".to_string(), "remove".to_string(), name],
+                        ctx.method.elevation,
+                    ),
+                    None,
+                    &HashMap::new(),
+                    log,
+                )?;
+            }
         }
         "deb" | "rpm" => {
             let package = identity.package.clone().ok_or_else(|| {
@@ -955,28 +1010,62 @@ fn uninstall_universal(
                 } else {
                     "dnf"
                 });
-            let command = manager_uninstall(manager, &package, ctx.method.elevation);
-            run_command(&command, None, &HashMap::new(), log)?;
+            if package_is_present(manager, &package, log)? {
+                let command = manager_uninstall(manager, &package, ctx.method.elevation);
+                run_command(&command, None, &HashMap::new(), log)?;
+            } else {
+                log.log(format!(
+                    "Package '{package}' is already absent; skipping uninstall."
+                ));
+            }
         }
         "nix" => {
             let target = identity.app_id.clone().or(fallback).ok_or_else(|| {
                 "Nix profile element was not recorded; reinstall the app before uninstalling."
                     .to_string()
             })?;
-            run_command(
-                &[
-                    "nix".to_string(),
-                    "profile".to_string(),
-                    "remove".to_string(),
-                    target,
-                ],
-                None,
-                &HashMap::new(),
-                log,
-            )?;
+            if !query_present(
+                "nix",
+                &["profile".to_string(), "list".to_string()],
+                Some(&target),
+            )? {
+                log.log(format!(
+                    "Nix profile element '{target}' is already absent; skipping uninstall."
+                ));
+            } else {
+                run_command(
+                    &[
+                        "nix".to_string(),
+                        "profile".to_string(),
+                        "remove".to_string(),
+                        target,
+                    ],
+                    None,
+                    &HashMap::new(),
+                    log,
+                )?;
+            }
         }
         "appimage" => {}
-        other => return Err(format!("Unsupported universal format '{other}'.")),
+        other => {
+            if ctx
+                .method
+                .uninstall
+                .as_ref()
+                .and_then(|uninstall| uninstall.command.as_ref())
+                .is_some()
+            {
+                log.log(format!(
+                    "No automatic removal exists for '{other}' packages; the declared uninstall command was used."
+                ));
+            } else {
+                return Err(manual_uninstall_reason(ctx.method).unwrap_or_else(|| {
+                    format!(
+                        "Uninstalling '{other}' packages is manual. Remove it with the operating system's uninstaller or the application's own uninstaller."
+                    )
+                }));
+            }
+        }
     }
     Ok(())
 }
@@ -1307,10 +1396,43 @@ fn install_container(
     );
     let command = container_run_command(ctx.method, &runtime, &name, &image_ref);
     run_command(&command, None, &HashMap::new(), log)?;
-    let app = installed(ctx, image_ref.clone(), name.clone());
+    // Record the resolved image digest rather than the mutable tag, so update
+    // checks can tell whether a newer image was published under the same tag.
+    let version =
+        container_installed_version(&runtime, &image_ref).unwrap_or_else(|| image_ref.clone());
+    let app = installed(ctx, version, name.clone());
     wait_for_health(ctx, Some(&app), log, Duration::from_secs(30))?;
     log.log(format!("Started container {name}."));
     Ok(app)
+}
+
+fn parse_inspect_digest(text: &str) -> Option<String> {
+    let text = text.trim();
+    if let Some((_, digest)) = text.split_once('@') {
+        if digest.starts_with("sha256:") {
+            return Some(digest.to_string());
+        }
+    }
+    text.starts_with("sha256:").then(|| text.to_string())
+}
+
+fn container_installed_version(runtime: &str, image_ref: &str) -> Option<String> {
+    for format in ["{{index .RepoDigests 0}}", "{{.Id}}"] {
+        let Ok(output) = Command::new(runtime)
+            .args(["image", "inspect", "--format", format, image_ref])
+            .output()
+        else {
+            continue;
+        };
+        if !output.status.success() {
+            continue;
+        }
+        let text = String::from_utf8_lossy(&output.stdout);
+        if let Some(digest) = parse_inspect_digest(&text) {
+            return Some(digest);
+        }
+    }
+    None
 }
 
 fn checkout_container_source(
@@ -1338,47 +1460,9 @@ fn checkout_container_source(
         fs::remove_dir_all(&checkout)
             .map_err(|err| format!("Failed to clear the previous checkout: {err}"))?;
     }
-    let cloned = run_command(
-        &[
-            "git".to_string(),
-            "clone".to_string(),
-            "--depth".to_string(),
-            "1".to_string(),
-            "--branch".to_string(),
-            git_ref.to_string(),
-            git.to_string(),
-            checkout.to_string_lossy().to_string(),
-        ],
-        None,
-        &HashMap::new(),
-        log,
-    );
-    if cloned.is_err() {
-        let _ = fs::remove_dir_all(&checkout);
-        run_command(
-            &[
-                "git".to_string(),
-                "clone".to_string(),
-                git.to_string(),
-                checkout.to_string_lossy().to_string(),
-            ],
-            None,
-            &HashMap::new(),
-            log,
-        )?;
-        run_command(
-            &[
-                "git".to_string(),
-                "-C".to_string(),
-                checkout.to_string_lossy().to_string(),
-                "checkout".to_string(),
-                git_ref.to_string(),
-            ],
-            None,
-            &HashMap::new(),
-            log,
-        )?;
-    }
+    git_clone_with_fallback(git, git_ref, &checkout, &mut |args| {
+        run_command(args, None, &HashMap::new(), log)
+    })?;
     Ok(checkout)
 }
 
@@ -1682,7 +1766,7 @@ fn integrated_appimage_for(entries_dir: &Path, ctx: &MethodContext<'_>) -> Optio
             .unwrap_or(std::time::UNIX_EPOCH);
         candidates.push((modified, target));
     }
-    candidates.sort_by(|left, right| right.0.cmp(&left.0));
+    candidates.sort_by_key(|candidate| std::cmp::Reverse(candidate.0));
     candidates.into_iter().next().map(|(_, path)| path)
 }
 
@@ -1791,47 +1875,9 @@ fn install_source(
     fs::create_dir_all(app_dir)
         .map_err(|err| format!("Failed to create the source directory: {err}"))?;
     let checkout = app_dir.join("src");
-    let cloned = run_command(
-        &[
-            "git".to_string(),
-            "clone".to_string(),
-            "--depth".to_string(),
-            "1".to_string(),
-            "--branch".to_string(),
-            reference.clone(),
-            git.clone(),
-            checkout.to_string_lossy().to_string(),
-        ],
-        None,
-        &HashMap::new(),
-        log,
-    );
-    if cloned.is_err() {
-        let _ = fs::remove_dir_all(&checkout);
-        run_command(
-            &[
-                "git".to_string(),
-                "clone".to_string(),
-                git.clone(),
-                checkout.to_string_lossy().to_string(),
-            ],
-            None,
-            &HashMap::new(),
-            log,
-        )?;
-        run_command(
-            &[
-                "git".to_string(),
-                "-C".to_string(),
-                checkout.to_string_lossy().to_string(),
-                "checkout".to_string(),
-                reference.clone(),
-            ],
-            None,
-            &HashMap::new(),
-            log,
-        )?;
-    }
+    git_clone_with_fallback(git, reference, &checkout, &mut |args| {
+        run_command(args, None, &HashMap::new(), log)
+    })?;
     let prefix = build.prefix.as_deref().map(|prefix| {
         prefix
             .replace("{app_dir}", &app_dir.to_string_lossy())
@@ -1900,21 +1946,7 @@ fn install_vcs(
                 )?;
             }
             "cargo" => {
-                let command = vec![
-                    "cargo".to_string(),
-                    "install".to_string(),
-                    "--root".to_string(),
-                    app_dir.to_string_lossy().to_string(),
-                    "--git".to_string(),
-                    git.clone(),
-                    if git_ref_is_commit(reference) {
-                        "--rev".to_string()
-                    } else {
-                        "--tag".to_string()
-                    },
-                    reference.clone(),
-                    language.package.clone(),
-                ];
+                let command = cargo_install_git_command(app_dir, git, reference, &language.package);
                 run_command(&command, None, &HashMap::new(), log)?;
             }
             "npm" => {
@@ -2023,6 +2055,80 @@ fn install_vcs(
     ))
 }
 
+fn git_clone_commands(
+    git: &str,
+    reference: &str,
+    checkout: &Path,
+) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let checkout = checkout.to_string_lossy().to_string();
+    let shallow = vec![
+        "git".to_string(),
+        "clone".to_string(),
+        "--depth".to_string(),
+        "1".to_string(),
+        "--branch".to_string(),
+        reference.to_string(),
+        git.to_string(),
+        checkout.clone(),
+    ];
+    let full = vec![
+        "git".to_string(),
+        "clone".to_string(),
+        git.to_string(),
+        checkout.clone(),
+    ];
+    let checkout_ref = vec![
+        "git".to_string(),
+        "-C".to_string(),
+        checkout,
+        "checkout".to_string(),
+        reference.to_string(),
+    ];
+    (shallow, full, checkout_ref)
+}
+
+/// Clones a repository at `reference`. A shallow clone fails for commit SHAs
+/// and for servers that reject `--branch`; in that case the partial checkout
+/// is removed and a full clone plus explicit checkout is used.
+fn git_clone_with_fallback(
+    git: &str,
+    reference: &str,
+    checkout: &Path,
+    run: &mut dyn FnMut(&[String]) -> Result<String, String>,
+) -> Result<(), String> {
+    let (shallow, full, checkout_ref) = git_clone_commands(git, reference, checkout);
+    if run(&shallow).is_ok() {
+        return Ok(());
+    }
+    let _ = fs::remove_dir_all(checkout);
+    run(&full)?;
+    run(&checkout_ref)?;
+    Ok(())
+}
+
+fn cargo_install_git_command(
+    app_dir: &Path,
+    git: &str,
+    reference: &str,
+    package: &str,
+) -> Vec<String> {
+    vec![
+        "cargo".to_string(),
+        "install".to_string(),
+        "--root".to_string(),
+        app_dir.to_string_lossy().to_string(),
+        "--git".to_string(),
+        git.to_string(),
+        if git_ref_is_commit(reference) {
+            "--rev".to_string()
+        } else {
+            "--tag".to_string()
+        },
+        reference.to_string(),
+        package.to_string(),
+    ]
+}
+
 fn git_ref_is_commit(reference: &str) -> bool {
     (7..=40).contains(&reference.len()) && reference.chars().all(|ch| ch.is_ascii_hexdigit())
 }
@@ -2111,13 +2217,7 @@ fn install_universal(
             let path = app_dir.join(APPIMAGE_FILE);
             ensure_archive(&source, &path, None, log)?;
             log.progress("Installing", "Making AppImage executable…", None, None);
-            let mut permissions = fs::metadata(&path)
-                .map_err(|err| format!("Failed to read AppImage metadata: {err}"))?
-                .permissions();
-            use std::os::unix::fs::PermissionsExt;
-            permissions.set_mode(0o755);
-            fs::set_permissions(&path, permissions)
-                .map_err(|err| format!("Failed to make AppImage executable: {err}"))?;
+            platform::make_executable(&path)?;
             log.progress("Installing", "AppImage ready", None, None);
         }
         "flatpak" => {
@@ -2262,7 +2362,7 @@ fn download_universal(
 }
 
 fn elevate(mut command: Vec<String>, elevation: bool) -> Vec<String> {
-    if elevation && unsafe { libc::geteuid() } != 0 {
+    if platform::needs_sudo_prefix(elevation) {
         command.insert(0, "sudo".to_string());
         command.insert(1, "-n".to_string());
     }
@@ -2567,7 +2667,7 @@ fn clear_pid_if_matches(app_data: &Path, app_id: &str, pid: i32) {
 }
 
 fn process_alive(pid: i32) -> bool {
-    pid > 0 && unsafe { libc::kill(pid, 0) == 0 }
+    platform::process_alive(pid)
 }
 
 pub fn read_bom(app_data: &Path, app_id: &str) -> Result<Bom, String> {
@@ -2589,7 +2689,190 @@ fn write_bom(app_data: &Path, bom: &Bom) -> Result<String, String> {
     Ok(path.to_string_lossy().to_string())
 }
 
-fn container_runtime(method: &Method) -> Result<String, String> {
+/// Commands that will run with elevation for this install method, rendered
+/// for display in the install plan. Empty when the method does not request
+/// elevation.
+pub fn planned_elevation_commands(method: &Method) -> Vec<String> {
+    if !method.elevation {
+        return Vec::new();
+    }
+    let mut commands: Vec<Vec<String>> = Vec::new();
+    match method.kind {
+        MethodKind::PackageManager => {
+            if let Some(package) = &method.package {
+                commands.push(manager_install(
+                    &package.manager,
+                    &package.package,
+                    package.version.as_deref(),
+                    method.elevation,
+                ));
+            }
+        }
+        MethodKind::Universal => {
+            if let Some(universal) = &method.universal {
+                match universal.format.as_str() {
+                    "snap" => commands.push(elevate(
+                        vec![
+                            "snap".to_string(),
+                            "install".to_string(),
+                            universal.reference.clone(),
+                        ],
+                        method.elevation,
+                    )),
+                    "deb" => commands.push(manager_install(
+                        "apt-get",
+                        "<downloaded .deb package>",
+                        None,
+                        method.elevation,
+                    )),
+                    "rpm" => commands.push(manager_install(
+                        "dnf",
+                        "<downloaded .rpm package>",
+                        None,
+                        method.elevation,
+                    )),
+                    _ => {}
+                }
+            }
+        }
+        MethodKind::Script => {
+            if let Some(script) = &method.script {
+                let shell = script.shell.as_deref().unwrap_or("sh");
+                if let Ok(command) = script_command(shell, Path::new("<downloaded install script>"))
+                {
+                    commands.push(elevate(command, method.elevation));
+                }
+            }
+        }
+        _ => {}
+    }
+    commands
+        .into_iter()
+        .map(|command| command.join(" "))
+        .collect()
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContainerDiagnostics {
+    pub runtime: String,
+    pub container: String,
+    pub status: String,
+    pub running: bool,
+    pub logs: String,
+    pub diagnosis: String,
+}
+
+fn capture_command(program: &str, args: &[String]) -> Result<(bool, String, String), String> {
+    let output = Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|err| command_error(program, &err))?;
+    Ok((
+        output.status.success(),
+        String::from_utf8_lossy(&output.stdout).trim().to_string(),
+        String::from_utf8_lossy(&output.stderr).trim().to_string(),
+    ))
+}
+
+/// Collects container status and the most recent logs so the detail page can
+/// explain start failures without requiring the user to run docker/podman by
+/// hand.
+pub fn container_diagnostics(
+    app_data: &Path,
+    install_root: Option<&Path>,
+    recipe_id: &str,
+    method: &Method,
+) -> Result<ContainerDiagnostics, String> {
+    if method.kind != MethodKind::Container {
+        return Err("This application does not use a container install method.".to_string());
+    }
+    let runtime = container_runtime(method)?;
+    let (container, status, logs) = if method.compose.is_some() {
+        let app_dir = probe::app_dir(app_data, install_root, recipe_id);
+        let file = compose_file_for_app_dir(method, &app_dir)?;
+        let base = compose_base_command(&runtime, method, recipe_id, &file);
+        let container = compose_project(method, recipe_id);
+        let (ps_ok, ps_out, ps_err) = capture_command(
+            &runtime,
+            &base[1..]
+                .iter()
+                .cloned()
+                .chain(["ps".to_string()])
+                .collect::<Vec<_>>(),
+        )?;
+        let status = if ps_ok && !ps_out.is_empty() {
+            ps_out
+        } else if !ps_ok {
+            format!("unavailable ({ps_err})")
+        } else {
+            "not running".to_string()
+        };
+        let logs = capture_command(
+            &runtime,
+            &base[1..]
+                .iter()
+                .cloned()
+                .chain(["logs".to_string(), "--tail".to_string(), "200".to_string()])
+                .collect::<Vec<_>>(),
+        )
+        .map(|(_, out, err)| if out.is_empty() { err } else { out })
+        .unwrap_or_default();
+        (container, status, logs)
+    } else {
+        let name = container_name(recipe_id);
+        let (inspect_ok, status, inspect_err) = capture_command(
+            &runtime,
+            &[
+                "inspect".to_string(),
+                "-f".to_string(),
+                "{{.State.Status}}".to_string(),
+                name.clone(),
+            ],
+        )?;
+        let status = if inspect_ok {
+            status
+        } else {
+            format!("not found ({inspect_err})")
+        };
+        let (_, out, err) = capture_command(
+            &runtime,
+            &[
+                "logs".to_string(),
+                "--tail".to_string(),
+                "200".to_string(),
+                name.clone(),
+            ],
+        )?;
+        let logs = if out.is_empty() { err } else { out };
+        (name, status, logs)
+    };
+    let running = status.eq_ignore_ascii_case("running");
+    let diagnosis = if status.starts_with("not found") || status.starts_with("unavailable") {
+        format!(
+            "Container '{container}' is not available through {runtime}. Check the install job log for pull/run failures."
+        )
+    } else if !running {
+        format!(
+            "Container '{container}' is not running (status: {status}). Check the logs below and the latest start job log."
+        )
+    } else if logs.trim().is_empty() {
+        format!("Container '{container}' is running but has not produced logs yet.")
+    } else {
+        format!("Container '{container}' is running. Showing the last 200 log lines.")
+    };
+    Ok(ContainerDiagnostics {
+        runtime,
+        container,
+        status,
+        running,
+        logs,
+        diagnosis,
+    })
+}
+
+pub(crate) fn container_runtime(method: &Method) -> Result<String, String> {
     let requested = method
         .image
         .as_ref()
@@ -2612,7 +2895,7 @@ fn container_runtime(method: &Method) -> Result<String, String> {
     Err("No container runtime (docker or podman) is available.".to_string())
 }
 
-fn container_name(app_id: &str) -> String {
+pub(crate) fn container_name(app_id: &str) -> String {
     format!("easyai-{app_id}")
 }
 
@@ -2744,7 +3027,7 @@ fn manager_install(
             command[2] = format!("{package}@{version}");
         }
     }
-    if elevation && unsafe { libc::geteuid() } != 0 {
+    if platform::needs_sudo_prefix(elevation) {
         command.insert(0, "sudo".to_string());
         command.insert(1, "-n".to_string());
     }
@@ -2808,7 +3091,7 @@ fn manager_uninstall(manager: &str, package: &str, elevation: bool) -> Vec<Strin
             package.to_string(),
         ],
     };
-    if elevation && unsafe { libc::geteuid() } != 0 {
+    if platform::needs_sudo_prefix(elevation) {
         command.insert(0, "sudo".to_string());
         command.insert(1, "-n".to_string());
     }
@@ -2902,7 +3185,7 @@ fn run_command(
     }
     let output = command
         .output()
-        .map_err(|err| format!("Failed to run '{}': {err}", args[0]))?;
+        .map_err(|err| command_error(&args[0], &err))?;
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
     for line in stdout.lines().chain(stderr.lines()) {
@@ -2918,13 +3201,42 @@ fn run_command(
         started.elapsed().as_secs_f64()
     ));
     if !output.status.success() {
-        return Err(format!(
-            "Command failed ({}): {}",
-            output.status,
-            args.join(" ")
-        ));
+        return Err(command_failure_message(args, &output.status, &stderr));
     }
     Ok(stdout)
+}
+
+/// Actionable error for a process that could not be started at all, most
+/// commonly a missing package manager or runtime binary on PATH.
+pub fn command_error(program: &str, err: &io::Error) -> String {
+    match err.kind() {
+        io::ErrorKind::NotFound => format!(
+            "Required command '{program}' was not found on PATH. Install it or choose another install method."
+        ),
+        io::ErrorKind::PermissionDenied => format!(
+            "Permission denied while running '{program}'. Check its permissions or choose another install method."
+        ),
+        _ => format!("Failed to run '{program}': {err}"),
+    }
+}
+
+/// Actionable error for a command that started but exited non-zero. The tail
+/// of stderr is included so package-manager failures are diagnosable.
+pub fn command_failure_message(args: &[String], status: &ExitStatus, stderr: &str) -> String {
+    let program = args.first().map(String::as_str).unwrap_or("command");
+    let detail = stderr
+        .lines()
+        .map(str::trim)
+        .rfind(|line| !line.is_empty())
+        .unwrap_or("");
+    if detail.is_empty() {
+        format!("Command '{program}' failed ({status}): {}", args.join(" "))
+    } else {
+        format!(
+            "Command '{program}' failed ({status}): {} — {detail}",
+            args.join(" ")
+        )
+    }
 }
 
 fn ensure_archive(
@@ -2954,7 +3266,7 @@ fn ensure_archive(
             last_report = Instant::now();
             let detail = format_download_progress(downloaded, total);
             log.progress("Downloading", detail.clone(), Some(downloaded), total);
-            if last_logged.is_none_or(|at| at.elapsed() >= Duration::from_secs(5)) {
+            if last_logged.map_or(true, |at| at.elapsed() >= Duration::from_secs(5)) {
                 last_logged = Some(Instant::now());
                 log.log(format!("Downloading: {detail}"));
             }
@@ -3234,13 +3546,16 @@ fn normalize_version(tag: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        classify_early_exit, command_progress_label, container_image, container_run_command,
+        cargo_install_git_command, classify_early_exit, command_error, command_failure_message,
+        command_progress_label, container_diagnostics, container_image, container_run_command,
         exited_during_grace, expand_command, expand_env_vars, expand_paths_in_command,
-        format_bytes, format_download_progress, git_ref_is_commit, launch_executables,
-        manager_install, manager_uninstall, named_volume, preserve_keep_paths, read_bom,
-        release_tag_from_url, resolve_start_command, restore_keep_paths, run_exec_health_output,
-        script_command, set_uninstall_identity, stored_identity, universal_bundle_identity,
-        volume_is_protected, write_bom, Bom, EarlyExitKind, MethodContext, StoredIdentity,
+        format_bytes, format_download_progress, git_clone_commands, git_clone_with_fallback,
+        git_ref_is_commit, launch_executables, manager_install, manager_uninstall,
+        manual_uninstall_reason, named_volume, parse_inspect_digest, planned_elevation_commands,
+        preserve_keep_paths, read_bom, release_tag_from_url, resolve_start_command,
+        restore_keep_paths, run_exec_health_output, script_command, set_uninstall_identity,
+        stored_identity, universal_bundle_identity, volume_is_protected, write_bom, Bom,
+        EarlyExitKind, MethodContext, StoredIdentity,
     };
     use crate::catalog::{ImageSpec, Method, MethodKind, Recipe};
     use crate::db::InstalledApp;
@@ -3611,6 +3926,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn early_exit_diagnosis_is_generic() {
         let ok = std::process::Command::new("true").status().unwrap();
         let failed = std::process::Command::new("sh")
@@ -3635,6 +3951,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn exec_output_health_requires_matching_output() {
         let env = std::collections::HashMap::new();
         let running = vec![
@@ -3652,6 +3969,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn detects_launch_binary_by_app_name() {
         use std::os::unix::fs::PermissionsExt;
 
@@ -3672,6 +3990,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn detects_a_process_that_exits_during_the_grace_period() {
         use std::process::{Command, Stdio};
 
@@ -3687,6 +4006,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn keeps_waiting_when_the_process_is_still_alive() {
         use std::process::{Command, Stdio};
 
@@ -4013,15 +4333,18 @@ mod tests {
             std::fs::read_to_string(zip_out.join("hello.txt")).unwrap(),
             "hello"
         );
-        use std::os::unix::fs::PermissionsExt;
-        assert!(
-            std::fs::metadata(zip_out.join("bin/app"))
-                .unwrap()
-                .permissions()
-                .mode()
-                & 0o111
-                != 0
-        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert!(
+                std::fs::metadata(zip_out.join("bin/app"))
+                    .unwrap()
+                    .permissions()
+                    .mode()
+                    & 0o111
+                    != 0
+            );
+        }
 
         let tar_path = directory.join("bundle.tar.gz");
         {
@@ -4067,5 +4390,298 @@ mod tests {
         assert_eq!(parsed.method_id, "release");
         assert_eq!(parsed.paths, vec!["/tmp/demo"]);
         std::fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn command_errors_distinguish_missing_manager_from_failed_command() {
+        let missing = command_error(
+            "winget",
+            &std::io::Error::new(std::io::ErrorKind::NotFound, "no such file"),
+        );
+        assert!(
+            missing.contains("Required command 'winget' was not found"),
+            "{missing}"
+        );
+        assert!(
+            missing.contains("choose another install method"),
+            "{missing}"
+        );
+        let denied = command_error(
+            "brew",
+            &std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied"),
+        );
+        assert!(
+            denied.contains("Permission denied while running 'brew'"),
+            "{denied}"
+        );
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn command_failure_message_includes_status_and_stderr_tail() {
+        let status = std::process::Command::new("sh")
+            .args(["-c", "echo first >&2; echo last-line >&2; exit 7"])
+            .status()
+            .unwrap();
+        let message = command_failure_message(
+            &[
+                "apt-get".to_string(),
+                "install".to_string(),
+                "demo".to_string(),
+            ],
+            &status,
+            "first\nlast-line\n",
+        );
+        assert!(message.contains("apt-get"), "{message}");
+        assert!(message.contains("install demo"), "{message}");
+        assert!(message.contains("last-line"), "{message}");
+        assert!(message.contains("7"), "{message}");
+    }
+
+    #[test]
+    fn parses_image_inspect_digests() {
+        assert_eq!(
+            parse_inspect_digest("ollama/ollama@sha256:abc123"),
+            Some("sha256:abc123".to_string())
+        );
+        assert_eq!(
+            parse_inspect_digest("sha256:def456"),
+            Some("sha256:def456".to_string())
+        );
+        assert_eq!(parse_inspect_digest("not-a-digest"), None);
+    }
+
+    #[test]
+    fn plans_elevated_commands_for_display() {
+        let method: Method = serde_json::from_value(json!({
+            "id": "apt",
+            "kind": "package-manager",
+            "elevation": true,
+            "package": { "manager": "apt-get", "package": "demo" }
+        }))
+        .unwrap();
+        let commands = planned_elevation_commands(&method);
+        assert_eq!(commands.len(), 1);
+        assert!(
+            commands[0].contains("apt-get install -y demo"),
+            "{commands:?}"
+        );
+        #[cfg(unix)]
+        if !crate::platform::is_elevated() {
+            assert!(commands[0].starts_with("sudo -n "), "{commands:?}");
+        }
+
+        let script: Method = serde_json::from_value(json!({
+            "id": "script",
+            "kind": "script",
+            "elevation": true,
+            "script": { "url": "https://example.com/install.sh", "shell": "sh" }
+        }))
+        .unwrap();
+        let commands = planned_elevation_commands(&script);
+        assert_eq!(commands.len(), 1);
+        assert!(
+            commands[0].contains("sh <downloaded install script>"),
+            "{commands:?}"
+        );
+
+        let plain: Method = serde_json::from_value(json!({
+            "id": "winget",
+            "kind": "package-manager",
+            "elevation": false,
+            "package": { "manager": "winget", "package": "Demo.App" }
+        }))
+        .unwrap();
+        assert!(planned_elevation_commands(&plain).is_empty());
+    }
+
+    #[test]
+    fn marks_desktop_installers_as_manual_uninstall() {
+        let dmg: Method = serde_json::from_value(json!({
+            "id": "dmg",
+            "kind": "universal",
+            "universal": { "format": "dmg", "ref": "Demo.dmg" }
+        }))
+        .unwrap();
+        let reason = manual_uninstall_reason(&dmg).unwrap();
+        assert!(reason.contains("manual"), "{reason}");
+        assert!(reason.contains("dmg"), "{reason}");
+
+        let msi: Method = serde_json::from_value(json!({
+            "id": "msi",
+            "kind": "universal",
+            "uninstall": { "command": ["msiexec", "/x", "Demo.msi"] },
+            "universal": { "format": "msi", "ref": "Demo.msi" }
+        }))
+        .unwrap();
+        assert!(manual_uninstall_reason(&msi).is_none());
+
+        let appimage: Method = serde_json::from_value(json!({
+            "id": "appimage",
+            "kind": "universal",
+            "universal": { "format": "appimage", "ref": "Demo.AppImage" }
+        }))
+        .unwrap();
+        assert!(manual_uninstall_reason(&appimage).is_none());
+    }
+
+    #[test]
+    fn winget_and_choco_uninstall_commands_are_supported() {
+        let winget = manager_uninstall("winget", "Anthropic.Claude", false);
+        assert_eq!(
+            winget,
+            vec![
+                "winget",
+                "uninstall",
+                "--id",
+                "Anthropic.Claude",
+                "--exact",
+                "--silent"
+            ]
+        );
+        let choco = manager_uninstall("choco", "nodejs", false);
+        assert_eq!(choco, vec!["choco", "uninstall", "nodejs", "-y"]);
+        #[cfg(unix)]
+        {
+            let elevated = manager_uninstall("choco", "nodejs", true);
+            if !crate::platform::is_elevated() {
+                assert_eq!(elevated[0], "sudo");
+            }
+        }
+    }
+
+    #[test]
+    fn cargo_install_uses_tag_for_tags_and_rev_for_commits() {
+        let app_dir = std::path::Path::new("/tmp/demo");
+        let tag =
+            cargo_install_git_command(app_dir, "https://example.com/repo.git", "v1.2.3", "demo");
+        assert!(tag.contains(&"--tag".to_string()));
+        assert!(!tag.contains(&"--rev".to_string()));
+        assert!(tag.contains(&"v1.2.3".to_string()));
+        let commit =
+            cargo_install_git_command(app_dir, "https://example.com/repo.git", "0123abc", "demo");
+        assert!(commit.contains(&"--rev".to_string()));
+        assert!(!commit.contains(&"--tag".to_string()));
+    }
+
+    #[test]
+    fn shallow_clone_failure_falls_back_to_full_clone_and_checkout() {
+        let dir =
+            std::env::temp_dir().join(format!("easyai-git-fallback-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let checkout = dir.join("src");
+        let calls = std::cell::RefCell::new(Vec::new());
+        let mut run = |args: &[String]| {
+            calls.borrow_mut().push(args.to_vec());
+            if args.iter().any(|arg| arg == "--depth") {
+                std::fs::create_dir_all(&checkout).unwrap();
+                std::fs::write(checkout.join("partial"), "partial").unwrap();
+                return Err("shallow clone failed".to_string());
+            }
+            Ok(String::new())
+        };
+        git_clone_with_fallback(
+            "https://example.com/repo.git",
+            "0123abc",
+            &checkout,
+            &mut run,
+        )
+        .unwrap();
+        let calls = calls.borrow();
+        assert_eq!(calls.len(), 3, "{calls:?}");
+        assert!(calls[0].contains(&"--depth".to_string()));
+        assert_eq!(calls[1][1], "clone");
+        assert!(!calls[1].contains(&"--depth".to_string()));
+        assert_eq!(calls[2][1], "-C");
+        assert_eq!(calls[2].last().unwrap(), "0123abc");
+        assert!(!checkout.join("partial").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn successful_shallow_clone_does_not_fall_back() {
+        let dir =
+            std::env::temp_dir().join(format!("easyai-git-shallow-test-{}", std::process::id()));
+        let checkout = dir.join("src");
+        let mut count = 0;
+        let mut run = |_: &[String]| {
+            count += 1;
+            Ok(String::new())
+        };
+        git_clone_with_fallback(
+            "https://example.com/repo.git",
+            "v1.0.0",
+            &checkout,
+            &mut run,
+        )
+        .unwrap();
+        assert_eq!(count, 1);
+        let (shallow, full, checkout_ref) =
+            git_clone_commands("https://example.com/repo.git", "v1.0.0", &checkout);
+        assert!(shallow.contains(&"--branch".to_string()));
+        assert_eq!(full[1], "clone");
+        assert_eq!(checkout_ref[3], "checkout");
+    }
+
+    #[test]
+    fn container_diagnostics_requires_a_container_method() {
+        let method: Method = serde_json::from_value(json!({
+            "id": "release",
+            "kind": "release"
+        }))
+        .unwrap();
+        let error =
+            container_diagnostics(std::path::Path::new("/tmp"), None, "demo", &method).unwrap_err();
+        assert!(error.contains("container"), "{error}");
+    }
+
+    #[test]
+    fn container_diagnostics_reports_missing_runtime() {
+        let method: Method = serde_json::from_value(json!({
+            "id": "container",
+            "kind": "container",
+            "image": { "image": "demo/demo", "tag": "latest", "runtime": "easyai-missing-runtime" }
+        }))
+        .unwrap();
+        let error =
+            container_diagnostics(std::path::Path::new("/tmp"), None, "demo", &method).unwrap_err();
+        assert!(
+            error.contains("Required command 'easyai-missing-runtime' was not found"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn container_diagnostics_reads_status_and_logs() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir =
+            std::env::temp_dir().join(format!("easyai-container-diag-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let runtime = dir.join("fake-docker");
+        std::fs::write(
+            &runtime,
+            b"#!/bin/sh\nif [ \"$1\" = inspect ]; then echo running; exit 0; fi\nif [ \"$1\" = logs ]; then echo hello-from-container; exit 0; fi\nexit 1\n",
+        )
+        .unwrap();
+        let mut permissions = std::fs::metadata(&runtime).unwrap().permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(&runtime, permissions).unwrap();
+        let method: Method = serde_json::from_value(json!({
+            "id": "container",
+            "kind": "container",
+            "image": { "image": "demo/demo", "tag": "latest", "runtime": runtime.to_string_lossy() }
+        }))
+        .unwrap();
+        let diagnostics = container_diagnostics(&dir, None, "demo", &method).unwrap();
+        assert_eq!(diagnostics.container, "easyai-demo");
+        assert_eq!(diagnostics.status, "running");
+        assert!(diagnostics.running);
+        assert!(diagnostics.logs.contains("hello-from-container"));
+        assert!(diagnostics.diagnosis.contains("running"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

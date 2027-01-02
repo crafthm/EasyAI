@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/binary-husky/gpt_academic/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/binary-husky/gpt_academic/releases/latest",
+      "file": "binary-husky-gpt_academic-releases-latest.json",
+      "sha256": "f3287a4821fb28a824030cfb03fe59031d1b06d2145134861a597ed0fbf31672"
+    },
+    {
+      "url": "https://api.github.com/repos/binary-husky/gpt_academic",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/binary-husky/gpt_academic",
+      "file": "repo.json",
+      "sha256": "924e2407c773fbd4d4007000fcf66e6b85bc3d219fc9493f505d426bb40d127f"
+    },
+    {
+      "url": "https://api.github.com/repos/binary-husky/gpt_academic/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/binary-husky/gpt_academic/readme",
+      "file": "readme.txt",
+      "sha256": "cc3b11351aeae0a82e3eec84c947fdca1a112c3fce3c25a97e22c046c4b818cd"
+    },
+    {
+      "url": "https://api.github.com/repos/binary-husky/gpt_academic/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/binary-husky/gpt_academic/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "f81f97cd235b4d2a28416448f287eb895d0d66aaff5659afbafd5b7a8d82895e"
+    },
+    {
+      "url": "https://api.github.com/repos/binary-husky/gpt_academic/commits/master",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/binary-husky/gpt_academic/commits/master",
+      "file": "commit.json",
+      "sha256": "b361ea240c01c643559d37c9d6b6fac5f174094cefafdb057110e4069c0971d2"
+    }
+  ]
+}

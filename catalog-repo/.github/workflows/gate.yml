@@ -1,0 +1,60 @@
+name: Catalog gate
+
+on:
+  pull_request:
+    paths:
+      - "recipes/**"
+      - "index.json"
+      - "index.json.sig"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install smoke harness from EasyAI
+        env:
+          EASYAI_REPO_URL: ${{ vars.EASYAI_REPO_URL }}
+        run: |
+          test -n "$EASYAI_REPO_URL"
+          cargo install --git "$EASYAI_REPO_URL" --no-default-features --features smoke --bin smoke
+      - name: Lint all catalog recipes
+        run: smoke lint recipes
+      - name: Smoke changed recipes (pinned fixtures when available, otherwise live)
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch origin "${{ github.base_ref }}" --depth=1
+            mapfile -t files < <(git diff --name-only FETCH_HEAD...HEAD -- 'recipes/*.json')
+          else
+            mapfile -t files < <(find recipes -name '*.json' | sort)
+          fi
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No recipe changes to smoke."
+            exit 0
+          fi
+          mkdir -p smoke-report
+          for file in "${files[@]}"; do
+            id="$(basename "$file" .json)"
+            fixtures="fixtures/$id"
+            if [ -d "$fixtures" ]; then
+              smoke run "$file" --image ubuntu:24.04 --mode pinned --fixtures "$fixtures" \
+                --report "smoke-report/$id.md"
+            else
+              smoke run "$file" --image ubuntu:24.04 --mode live --report "smoke-report/$id.md"
+            fi
+          done
+      - name: Upload smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog-smoke-report
+          path: smoke-report/

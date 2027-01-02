@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/tesseract-ocr/tesseract/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/tesseract-ocr/tesseract/releases/latest",
+      "file": "tesseract-ocr-tesseract-releases-latest.json",
+      "sha256": "950fb7fbc851b79ab656a65517b6778aaa82db563f90a7eabcdb8be6b957b64e"
+    },
+    {
+      "url": "https://api.github.com/repos/tesseract-ocr/tesseract",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/tesseract-ocr/tesseract",
+      "file": "repo.json",
+      "sha256": "8131007cb7beae57b2f00ffae8201919adb1a8843000bcdbc92476c4233760c0"
+    },
+    {
+      "url": "https://api.github.com/repos/tesseract-ocr/tesseract/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/tesseract-ocr/tesseract/readme",
+      "file": "readme.txt",
+      "sha256": "f24f6a6b1bd315034f69862c2fe3a5728569eed133bc1d82c0703286ed0e6f4a"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "url": "https://catalog.test/index.json",
+      "status": 200,
+      "file": "index.json",
+      "sha256": "b4e58de4249dfc1d3b119183a647abddb3ec09e1d6a0b936f64337038d766a2b"
+    },
+    {
+      "url": "https://catalog.test/index.json.sig",
+      "status": 200,
+      "file": "index.json.sig",
+      "sha256": "048ab496786edb2a016a31d7c70b606da1ffcf3d161a2c57dc762c1374578665"
+    },
+    {
+      "url": "https://catalog.test/recipes/demo.json",
+      "status": 200,
+      "file": "recipes/demo.json",
+      "sha256": "0e6d529bdd005375eabdaede120ae842ca31a09b07f5e45f63f27fc2ae847c35"
+    }
+  ]
+}

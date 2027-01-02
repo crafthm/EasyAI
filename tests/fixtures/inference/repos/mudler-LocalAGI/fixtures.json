@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/mudler/LocalAGI/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/mudler/LocalAGI/releases/latest",
+      "file": "mudler-LocalAGI-releases-latest.json",
+      "sha256": "46f86e50054b31d74382ac2fa9fde97e1f6c6fb9245e651bffae7c83120f0082"
+    },
+    {
+      "url": "https://api.github.com/repos/mudler/LocalAGI",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/mudler/LocalAGI",
+      "file": "repo.json",
+      "sha256": "aef040c9f299d4fdd4d5a6dfc0305d7d14fd239ef9dbb9466ab7caf21b1dca1d"
+    },
+    {
+      "url": "https://api.github.com/repos/mudler/LocalAGI/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/mudler/LocalAGI/readme",
+      "file": "readme.txt",
+      "sha256": "02d42594d391dbb84306d31059488af1d7d1d6f8e09e22129364a78edbd94376"
+    },
+    {
+      "url": "https://api.github.com/repos/mudler/LocalAGI/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/mudler/LocalAGI/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "fbc7673f5139db1ce1fe9781b084211336f16607d7cc8603201c1d335fb7769f"
+    },
+    {
+      "url": "https://api.github.com/repos/mudler/LocalAGI/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/mudler/LocalAGI/commits/main",
+      "file": "commit.json",
+      "sha256": "d98ef318918173f4e35ddb1d9ddfbb3edea6b0ea817f0d3d0cab2d43cdb82fbb"
+    }
+  ]
+}

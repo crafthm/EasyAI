@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/k8sgpt-ai/k8sgpt/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/k8sgpt-ai/k8sgpt/releases/latest",
+      "file": "k8sgpt-ai-k8sgpt-releases-latest.json",
+      "sha256": "48688a1a454f207d8184b9155ef10eae8899c4d0c0473f845198d7e470594c64"
+    },
+    {
+      "url": "https://api.github.com/repos/k8sgpt-ai/k8sgpt",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/k8sgpt-ai/k8sgpt",
+      "file": "repo.json",
+      "sha256": "4b373c5a79ac3886d5c2116bd2d608112012df139a9151481a1ce2ce6b9740fd"
+    },
+    {
+      "url": "https://api.github.com/repos/k8sgpt-ai/k8sgpt/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/k8sgpt-ai/k8sgpt/readme",
+      "file": "readme.txt",
+      "sha256": "50be782ca395555d0ea7ad623722b4f3ba98d3d82226fc99dc297627d67ec258"
+    }
+  ]
+}

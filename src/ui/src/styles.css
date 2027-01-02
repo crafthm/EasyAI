@@ -421,6 +421,22 @@ body {
   pointer-events: none;
 }
 
+.app-tile-badge {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.14);
+  color: #6366f1;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.app-tile-badge--unverified {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
 .app-tile-name {
   max-width: 100%;
   overflow: hidden;
@@ -1406,4 +1422,17 @@ body {
   .app-tile-button:active .app-tile-art {
     transform: none;
   }
+}
+
+.start-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.start-candidates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }

@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/vllm-project/vllm/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/vllm-project/vllm/releases/latest",
+      "file": "vllm-project-vllm-releases-latest.json",
+      "sha256": "6a5a74c522091e343171f3a2eb77d32375e49bfca4d081dac0c5a9ce0068e20c"
+    },
+    {
+      "url": "https://api.github.com/repos/vllm-project/vllm",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/vllm-project/vllm",
+      "file": "repo.json",
+      "sha256": "96afcc55d71d912bbe10f1bdf072357888c5c055b70afde630f2fb080b384079"
+    },
+    {
+      "url": "https://api.github.com/repos/vllm-project/vllm/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/vllm-project/vllm/readme",
+      "file": "readme.txt",
+      "sha256": "ba4998a8520051250ec81c60187203745e6bc0b9c197af6e1b6a73143f5e575e"
+    }
+  ]
+}

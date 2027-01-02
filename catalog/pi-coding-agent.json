@@ -1,0 +1,86 @@
+{
+  "id": "pi-coding-agent",
+  "name": "Pi Coding Agent",
+  "description": "Minimal terminal coding harness",
+  "glyph": "P",
+  "color": "linear-gradient(135deg, #10b981, #0d9488)",
+  "icon": "",
+  "draft": false,
+  "platforms": [
+    "windows-aarch64",
+    "windows-x86_64"
+  ],
+  "category": null,
+  "methods": [
+    {
+      "id": "scoop",
+      "kind": "package-manager",
+      "label": "Scoop",
+      "when": {
+        "os": [
+          "windows"
+        ],
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "gpu": [],
+        "runtime": [],
+        "manager": [
+          "scoop"
+        ],
+        "toolchain": [],
+        "min_ram_mb": null,
+        "min_disk_mb": null
+      },
+      "prefer": 70,
+      "advanced": false,
+      "elevation": false,
+      "version": {
+        "type": "registry",
+        "repo": null,
+        "command": null,
+        "package": "pi-coding-agent",
+        "image": null
+      },
+      "service": null,
+      "uninstall": {
+        "keep_paths": [],
+        "remove_paths": [],
+        "command": null,
+        "native": true
+      },
+      "size": null,
+      "source": null,
+      "image": null,
+      "package": {
+        "manager": "scoop",
+        "package": "pi-coding-agent",
+        "tap": "main",
+        "version": null
+      },
+      "language": null,
+      "script": null,
+      "universal": null,
+      "usage": null
+    }
+  ],
+  "usage": {
+    "ui_url": null,
+    "website": "https://pi.dev",
+    "api": null,
+    "docs_url": null,
+    "cli": [
+      {
+        "id": null,
+        "label": "Run pi",
+        "command": "pi"
+      }
+    ],
+    "launch": null,
+    "inferred": false,
+    "source": null,
+    "confidence": null,
+    "notes": null
+  }
+}

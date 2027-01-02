@@ -1,0 +1,46 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/Mintplex-Labs/anything-llm/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/Mintplex-Labs/anything-llm/releases/latest",
+      "file": "Mintplex-Labs-anything-llm-releases-latest.json",
+      "sha256": "bc49bf136e7a38916586c730cce44d3689b358f9af16726a3171d1e5da4540f1"
+    },
+    {
+      "url": "https://api.github.com/repos/Mintplex-Labs/anything-llm",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/Mintplex-Labs/anything-llm",
+      "file": "repo.json",
+      "sha256": "cb6f31ecae01d1757d1c51492a8efcb78355eebf34feaa3cbd2bfd9d0dafe803"
+    },
+    {
+      "url": "https://api.github.com/repos/Mintplex-Labs/anything-llm/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/Mintplex-Labs/anything-llm/readme",
+      "file": "readme.txt",
+      "sha256": "685e952f5ff12a08893b4ba00d81a4093c060c1f7e6159ab20f721d31fa4fcf8"
+    },
+    {
+      "url": "https://api.github.com/repos/Mintplex-Labs/anything-llm/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/Mintplex-Labs/anything-llm/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "5b13491948c26b7c8e3c103fc572e7ff31647e84c6a49f2525812093b1cff86f"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/Mintplex-Labs/anything-llm/master/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/Mintplex-Labs/anything-llm/master/package.json",
+      "file": "file-package.json",
+      "sha256": "88989f21096a01ff8e6ec05e89b3c7d8840bdb120a8b40fd553dbb8af0387211"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/Mintplex-Labs/anything-llm/master/server/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/Mintplex-Labs/anything-llm/master/server/package.json",
+      "file": "file-server__package.json",
+      "sha256": "3951d3df5e1338c4fd49a7aa8be47ff3d81e649e0f9fb6932279f90f9fdb0b12"
+    }
+  ]
+}

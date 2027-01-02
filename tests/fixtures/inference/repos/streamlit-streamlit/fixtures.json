@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/streamlit/streamlit/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/streamlit/streamlit/releases/latest",
+      "file": "streamlit-streamlit-releases-latest.json",
+      "sha256": "f65a8033216dfc634f0619692f56f40677017ad29d2a9fe80f483dbb91c67082"
+    },
+    {
+      "url": "https://api.github.com/repos/streamlit/streamlit",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/streamlit/streamlit",
+      "file": "repo.json",
+      "sha256": "ae4e9a1a1dcedb4f59c239c201262de51aefaf74e84f7f7b3fc0be541d45f761"
+    },
+    {
+      "url": "https://api.github.com/repos/streamlit/streamlit/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/streamlit/streamlit/readme",
+      "file": "readme.txt",
+      "sha256": "abcbd614c8aec49865c7fb38a91dafcf423b24e7681f9bba6b82ab8160905005"
+    },
+    {
+      "url": "https://api.github.com/repos/streamlit/streamlit/git/trees/develop?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/streamlit/streamlit/git/trees/develop?recursive=1",
+      "file": "tree.json",
+      "sha256": "430495ff7669eb7725f0a69f24bb3aaa99bb418bc9bdb522ac9549773996832f"
+    }
+  ]
+}

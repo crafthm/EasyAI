@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/qdrant/qdrant/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/qdrant/qdrant/releases/latest",
+      "file": "qdrant-qdrant-releases-latest.json",
+      "sha256": "23069152cf9613a5430e285940e4be265d7456433c28a8a77cfb05224db1d5cb"
+    },
+    {
+      "url": "https://api.github.com/repos/qdrant/qdrant",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/qdrant/qdrant",
+      "file": "repo.json",
+      "sha256": "499f9bce17dd9ad5feb7bd0d94a7b89dca61066409833afe019318800ba96068"
+    },
+    {
+      "url": "https://api.github.com/repos/qdrant/qdrant/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/qdrant/qdrant/readme",
+      "file": "readme.txt",
+      "sha256": "f1455d12252bf40235ad0128d8e98b2cd6d42583e441ac832b01f4daf08df2e4"
+    },
+    {
+      "url": "https://api.github.com/repos/qdrant/qdrant/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/qdrant/qdrant/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "4047ef98d674589812e8829162738cf9043ce166b0801ddcc738fc6cd054f016"
+    }
+  ]
+}

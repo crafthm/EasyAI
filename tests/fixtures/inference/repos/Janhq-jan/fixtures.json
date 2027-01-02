@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/Janhq/jan/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/Janhq/jan/releases/latest",
+      "file": "Janhq-jan-releases-latest.json",
+      "sha256": "eabead86ee2121cad0108ea2664926473c8e85245eddcc91bff72edf492cd18d"
+    },
+    {
+      "url": "https://api.github.com/repos/Janhq/jan",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/Janhq/jan",
+      "file": "repo.json",
+      "sha256": "4025e2da4b1aba2f706834d7b8b31b8d698c31539975251680c9d4b3ea007450"
+    },
+    {
+      "url": "https://api.github.com/repos/Janhq/jan/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/Janhq/jan/readme",
+      "file": "readme.txt",
+      "sha256": "297a156f1747488b907a98fb9182027ba3c535386b6827195528925abba80998"
+    }
+  ]
+}

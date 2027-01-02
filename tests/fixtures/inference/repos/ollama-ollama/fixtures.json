@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/ollama/ollama/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/ollama/ollama/releases/latest",
+      "file": "ollama-ollama-releases-latest.json",
+      "sha256": "1d026f3d563133d93e6f2066472991cf8af26889e456b02c1b5dc2f4b626e220"
+    },
+    {
+      "url": "https://api.github.com/repos/ollama/ollama",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/ollama/ollama",
+      "file": "repo.json",
+      "sha256": "cdeee95566fa09b049fda498465b65f4b149095acd9072c295d47dfadbcf553b"
+    },
+    {
+      "url": "https://api.github.com/repos/ollama/ollama/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/ollama/ollama/readme",
+      "file": "readme.txt",
+      "sha256": "02904cdfc8865b25f7f9946af07e45acb3d257a11ec2730d75c3e4f3b5c793f5"
+    },
+    {
+      "url": "https://api.github.com/repos/ollama/ollama/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/ollama/ollama/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "5d30879a8489aee6a906b50ec66280e91172a12ee68a240ced112ce58490fc6d"
+    }
+  ]
+}

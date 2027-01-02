@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/go-skynet/LocalAI/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/615869301/releases/latest",
+      "file": "go-skynet-LocalAI-releases-latest.json",
+      "sha256": "7a6b4e58cc4d506b43341f3d0e8fa20022f7530a6095f50a3c9fb8ea638b149a"
+    },
+    {
+      "url": "https://api.github.com/repos/go-skynet/LocalAI",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/615869301",
+      "file": "repo.json",
+      "sha256": "4cf13d9924a403d5b7f5c6cbca4fda04be28d2e44984f46397adbe45c79a4ae2"
+    },
+    {
+      "url": "https://api.github.com/repos/go-skynet/LocalAI/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/615869301/readme",
+      "file": "readme.txt",
+      "sha256": "a146a611ceef728cbf8bfece9953cb53f103043ffae038c1734964b1814d66ab"
+    },
+    {
+      "url": "https://api.github.com/repos/go-skynet/LocalAI/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/615869301/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "1f87bd66724c3d5433c0442e481c1268cbe173f47efd55791832cfe16d2ad74e"
+    },
+    {
+      "url": "https://api.github.com/repos/go-skynet/LocalAI/commits/master",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/615869301/commits/master",
+      "file": "commit.json",
+      "sha256": "3773e4b6becb8beff168eee436ca217bcd91cca25acfd019ce16c4485057aae2"
+    }
+  ]
+}

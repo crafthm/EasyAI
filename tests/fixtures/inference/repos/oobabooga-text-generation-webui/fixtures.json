@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/oobabooga/text-generation-webui/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/580642043/releases/latest",
+      "file": "oobabooga-text-generation-webui-releases-latest.json",
+      "sha256": "9e919933e203ca90d025d4f18f8b537706a2b803c71cb307e9783cbe56c04d7f"
+    },
+    {
+      "url": "https://api.github.com/repos/oobabooga/text-generation-webui",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/580642043",
+      "file": "repo.json",
+      "sha256": "f90fffa20e2b60768b7f457d3c95fb12c7a214b1f1de134ec8baa140a56de56b"
+    },
+    {
+      "url": "https://api.github.com/repos/oobabooga/textgen/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/oobabooga/textgen/readme",
+      "file": "readme.txt",
+      "sha256": "af5861e3628130552b39519a92a735f8149cc5d577ad2549bf7a65c858a1d910"
+    },
+    {
+      "url": "https://api.github.com/repos/oobabooga/textgen/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/oobabooga/textgen/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "dc8fdf74752e9910ddee9fdff961f31193ed91e9ea189d465bee3da6e66579d4"
+    },
+    {
+      "url": "https://api.github.com/repos/oobabooga/textgen/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/oobabooga/textgen/commits/main",
+      "file": "commit.json",
+      "sha256": "15282952ead8468892f81f8eb33ecbdc060f387ed8aae87c99d611067fb1053f"
+    }
+  ]
+}

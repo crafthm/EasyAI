@@ -4,6 +4,7 @@ import {
   getMethodSettings,
   saveInstallRoot,
   saveMethodSettings,
+  syncCommunityCatalog,
   type InstallRootInfo,
   type MethodSettings,
 } from '../api/apps'
@@ -12,11 +13,12 @@ type Props = {
   onClose: () => void
 }
 
-type Tab = 'method' | 'storage'
+type Tab = 'method' | 'storage' | 'catalog'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'method', label: 'Install method' },
   { id: 'storage', label: 'Storage' },
+  { id: 'catalog', label: 'Catalog' },
 ]
 
 const DEFAULT_ORDER = ['T0', 'T1', 'T2', 'T3', 'T4']
@@ -148,8 +150,10 @@ export function SettingsPopover({ onClose }: Props) {
       >
         {tab === 'method' ? (
           <MethodTab onError={setError} />
-        ) : (
+        ) : tab === 'storage' ? (
           <StorageTab onError={setError} />
+        ) : (
+          <CatalogTab onError={setError} />
         )}
       </div>
     </div>
@@ -428,6 +432,57 @@ function StorageTab({ onError }: { onError: (message: string | null) => void }) 
           {saving ? 'Saving…' : 'Save'}
         </button>
       </div>
+    </>
+  )
+}
+
+function CatalogTab({ onError }: { onError: (message: string | null) => void }) {
+  const [syncing, setSyncing] = useState(false)
+  const [result, setResult] = useState<{
+    installed: string[]
+    removed: string[]
+    index_sha256: string
+  } | null>(null)
+
+  async function sync() {
+    setSyncing(true)
+    onError(null)
+    setResult(null)
+    try {
+      setResult(await syncCommunityCatalog())
+    } catch (err) {
+      onError(String(err))
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  return (
+    <>
+      <p className="settings-hint">
+        Fetch and verify the signed community catalog. Recipes are cached
+        locally and remain available offline; an invalid signature or checksum
+        leaves the current cache unchanged.
+      </p>
+      <div className="popover-actions">
+        <button
+          type="button"
+          className="popover-button popover-button--primary"
+          disabled={syncing}
+          onClick={() => void sync()}
+        >
+          {syncing ? 'Updating…' : 'Update community catalog'}
+        </button>
+      </div>
+      {result && (
+        <p className="settings-saved">
+          Synced {result.installed.length} recipe(s)
+          {result.removed.length
+            ? `, removed ${result.removed.length}`
+            : ''}{' '}
+          · index {result.index_sha256.slice(0, 12)}…
+        </p>
+      )}
     </>
   )
 }

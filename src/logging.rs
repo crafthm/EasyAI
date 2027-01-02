@@ -158,7 +158,7 @@ fn redact_assignments(word: &str) -> String {
     let mut out = String::with_capacity(word.len());
     let mut rest = word;
     loop {
-        let Some(pos) = rest.find(|c: char| c == '=' || c == ':') else {
+        let Some(pos) = rest.find(['=', ':']) else {
             out.push_str(rest);
             break;
         };
@@ -185,7 +185,7 @@ fn redact_assignments(word: &str) -> String {
         let end = match quote {
             Some(quote) => inner.find(quote).unwrap_or(inner.len()),
             None => inner
-                .find(|c: char| matches!(c, ' ' | '\t' | '&' | ',' | ';' | '"' | '\'' | ')' | ']'))
+                .find([' ', '\t', '&', ',', ';', '"', '\'', ')', ']'])
                 .unwrap_or(inner.len()),
         };
         if end > 0 {

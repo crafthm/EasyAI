@@ -412,6 +412,7 @@ pub fn settings_with_prefix(path: &Path, prefix: &str) -> rusqlite::Result<Vec<(
     Ok(found)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn upsert_usage_check(
     path: &Path,
     app_id: &str,

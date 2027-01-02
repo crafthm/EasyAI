@@ -328,16 +328,12 @@ fn probe_launch(command: &str, install_dir: &str) -> (&'static str, Option<Strin
     let path = Path::new(first);
     match fs::metadata(path) {
         Ok(metadata) if metadata.is_file() => {
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                if metadata.permissions().mode() & 0o111 == 0 {
-                    return (
-                        "failed",
-                        Some(format!("Launch file is not executable: {first}")),
-                        Some(json!({ "path": expanded })),
-                    );
-                }
+            if !crate::platform::is_executable_file(path) {
+                return (
+                    "failed",
+                    Some(format!("Launch file is not executable: {first}")),
+                    Some(json!({ "path": expanded })),
+                );
             }
             ("ok", None, Some(json!({ "path": expanded })))
         }
@@ -382,24 +378,13 @@ fn probe_cli(command: &str, install_dir: &str) -> (&'static str, Option<String>,
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        unsafe {
-            command.pre_exec(|| {
-                if libc::setsid() == -1 {
-                    return Err(std::io::Error::last_os_error());
-                }
-                Ok(())
-            });
-        }
-    }
+    crate::platform::detach_process_group(&mut command);
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(err) => {
             return (
                 "failed",
-                Some(format!("Could not run '{first}': {err}")),
+                Some(crate::methods::command_error(first, &err)),
                 Some(json!({ "error": err.to_string() })),
             )
         }
@@ -425,12 +410,7 @@ fn probe_cli(command: &str, install_dir: &str) -> (&'static str, Option<String>,
                 std::thread::sleep(Duration::from_millis(25));
             }
             _ => {
-                #[cfg(unix)]
-                unsafe {
-                    libc::kill(-pid, libc::SIGKILL);
-                }
-                #[cfg(not(unix))]
-                let _ = child.kill();
+                crate::platform::terminate_process_group(pid, true);
                 let _ = child.wait();
                 return (
                     "failed",
@@ -970,6 +950,7 @@ Options:
     }
 
     #[test]
+    #[cfg(unix)]
     fn verifies_launch_executables() {
         let directory =
             std::env::temp_dir().join(format!("easyai-usage-launch-test-{}", std::process::id()));
@@ -1007,6 +988,7 @@ Options:
     }
 
     #[test]
+    #[cfg(unix)]
     fn detects_cli_usage_from_an_installed_command() {
         let directory =
             std::env::temp_dir().join(format!("easyai-usage-detect-test-{}", std::process::id()));
@@ -1105,6 +1087,7 @@ Options:
     }
 
     #[test]
+    #[cfg(unix)]
     fn detect_cli_usage_returns_empty_when_the_recipe_name_is_not_a_command() {
         let (directory, record) = cli_fixture("no-name", "magpie", "Usage: magpie [OPTIONS]");
         let recipe = cli_recipe("Magpie Desktop");
@@ -1117,6 +1100,7 @@ Options:
     }
 
     #[test]
+    #[cfg(unix)]
     fn detect_cli_usage_returns_empty_for_a_missing_declared_binary() {
         let (directory, record) =
             cli_fixture("missing-declared", "magpie", "Usage: magpie [OPTIONS]");
@@ -1131,6 +1115,7 @@ Options:
     }
 
     #[test]
+    #[cfg(unix)]
     fn detect_cli_usage_rejects_a_non_program_binary_name() {
         let help = "Usage: 1tool [OPTIONS]\n\nCommands:\n  serve  Start\n";
         let (directory, record) = cli_fixture("bad-name", "1tool", help);
@@ -1145,6 +1130,7 @@ Options:
     }
 
     #[test]
+    #[cfg(unix)]
     fn detect_cli_usage_uses_the_package_executable_without_a_launch_command() {
         let help = "Usage: magpie <COMMAND>\n\nCommands:\n  serve  Start the server\n";
         let (directory, record) = cli_fixture("package", "magpie", help);
@@ -1170,6 +1156,7 @@ Options:
     }
 
     #[test]
+    #[cfg(unix)]
     fn detect_cli_usage_falls_back_to_command_help_for_unstructured_output() {
         let (directory, record) =
             cli_fixture("unstructured", "magpie", "magpie 1.0\nsome free-form text");
@@ -1314,6 +1301,7 @@ Commands:
     }
 
     #[test]
+    #[cfg(unix)]
     fn probes_a_cli_help_command() {
         let directory =
             std::env::temp_dir().join(format!("easyai-usage-cli-test-{}", std::process::id()));
@@ -1335,6 +1323,7 @@ Commands:
     }
 
     #[test]
+    #[cfg(unix)]
     fn probes_a_hanging_cli_with_a_timeout() {
         let directory =
             std::env::temp_dir().join(format!("easyai-usage-hang-test-{}", std::process::id()));
@@ -1430,6 +1419,7 @@ Commands:
     }
 
     #[test]
+    #[cfg(unix)]
     fn runs_checks_stores_results_and_marks_stale_versions() {
         let directory =
             std::env::temp_dir().join(format!("easyai-usage-integration-{}", std::process::id()));

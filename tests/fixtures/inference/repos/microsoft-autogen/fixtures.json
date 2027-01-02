@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/microsoft/autogen/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/microsoft/autogen/releases/latest",
+      "file": "microsoft-autogen-releases-latest.json",
+      "sha256": "6add1447dcc9eb9d3ae0d263be8a082832c913ae5a288c1647400825ddcd0af1"
+    },
+    {
+      "url": "https://api.github.com/repos/microsoft/autogen",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/microsoft/autogen",
+      "file": "repo.json",
+      "sha256": "8d0206c15cd75030b6ce0278118eba98eced39e537b9a7560b76684438425f00"
+    },
+    {
+      "url": "https://api.github.com/repos/microsoft/autogen/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/microsoft/autogen/readme",
+      "file": "readme.txt",
+      "sha256": "60fa90168565070a61b0f28296ff590bd6853da2477141f5ed0775007c20d7f2"
+    },
+    {
+      "url": "https://api.github.com/repos/microsoft/autogen/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/microsoft/autogen/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "ec614188f8b2e74cda6fdfbd7bf4e4c5d14f7e9010736c5785ff8f886f8cfdd2"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/zhayujie/chatgpt-on-wechat/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/522158088/releases/latest",
+      "file": "zhayujie-chatgpt-on-wechat-releases-latest.json",
+      "sha256": "2cb4fd222ec32a57b2002a4e788cb3fc1b3de34caa3c8a532a76e408707229bc"
+    },
+    {
+      "url": "https://api.github.com/repos/zhayujie/chatgpt-on-wechat",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/522158088",
+      "file": "repo.json",
+      "sha256": "ed1c18f42e7b5ba93e1d6b1d61f1778a0b5b5fd1940fa847b9243278dfc7d536"
+    },
+    {
+      "url": "https://api.github.com/repos/zhayujie/CowAgent/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/zhayujie/CowAgent/readme",
+      "file": "readme.txt",
+      "sha256": "2ac94e7b58e331a0095e80d1fc2bab6512a630f9766dfdcad878fac21ec7bf84"
+    },
+    {
+      "url": "https://api.github.com/repos/zhayujie/CowAgent/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/zhayujie/CowAgent/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "2e2a1b1cae1e9407ab72ad2c3486ae5984ca02fd6cec6ad7162100aa7070549d"
+    },
+    {
+      "url": "https://api.github.com/repos/zhayujie/CowAgent/commits/master",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/zhayujie/CowAgent/commits/master",
+      "file": "commit.json",
+      "sha256": "c20e8cc6255b5573e5f6ee4f75b0e0cf830c6870931b306a4a97a35b8c066090"
+    }
+  ]
+}

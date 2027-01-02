@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/deepseek-ai/DeepSeek-V3/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/deepseek-ai/DeepSeek-V3/releases/latest",
+      "file": "deepseek-ai-DeepSeek-V3-releases-latest.json",
+      "sha256": "f92553a65d7ac64f34dffe283e70f29d61e78b9e320a1f77e9d17337cae1f06b"
+    },
+    {
+      "url": "https://api.github.com/repos/deepseek-ai/DeepSeek-V3",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/deepseek-ai/DeepSeek-V3",
+      "file": "repo.json",
+      "sha256": "3b81e43fb2813d022f78adf6e3062e5534be922305e5368db45f9337521c2b53"
+    },
+    {
+      "url": "https://api.github.com/repos/deepseek-ai/DeepSeek-V3/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/deepseek-ai/DeepSeek-V3/readme",
+      "file": "readme.txt",
+      "sha256": "1f766f151bb4d501b18c9d1e229ac25682c68c75893d6d3bc9734e2a60125c0e"
+    },
+    {
+      "url": "https://api.github.com/repos/deepseek-ai/DeepSeek-V3/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/deepseek-ai/DeepSeek-V3/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "c31e58a139d82048fe3209bccda5b423fed28e098203f34cf58777bcb3f78a72"
+    }
+  ]
+}

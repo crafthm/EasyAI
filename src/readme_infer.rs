@@ -270,7 +270,7 @@ fn looks_like_install_command(command: &str) -> bool {
             download.split_whitespace().next(),
             Some("curl") | Some("wget")
         ) && matches!(
-            pipe.trim().split_whitespace().next(),
+            pipe.split_whitespace().next(),
             Some("sh") | Some("bash") | Some("dash") | Some("zsh")
         )
     }) {
@@ -383,7 +383,7 @@ fn parse_install_script(
     context: &Context<'_>,
     warnings: &mut Vec<String>,
 ) -> Option<Method> {
-    let shell = pipe.trim().split_whitespace().next()?.to_ascii_lowercase();
+    let shell = pipe.split_whitespace().next()?.to_ascii_lowercase();
     if !matches!(shell.as_str(), "sh" | "bash" | "dash" | "zsh") {
         return None;
     }
@@ -465,6 +465,7 @@ fn strip_privilege(tokens: &[String]) -> (bool, Vec<String>) {
     (true, tokens[index..].to_vec())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn base_method(
     id: String,
     kind: MethodKind,
@@ -845,10 +846,8 @@ fn parse_docker_run(
                         }
                     }
                 }
-                other if long_flag_takes_value(other) => {
-                    if inline.is_none() {
-                        index += 1;
-                    }
+                other if long_flag_takes_value(other) && inline.is_none() => {
+                    index += 1;
                 }
                 _ => {}
             }
@@ -1428,9 +1427,7 @@ fn split_image_ref(raw: &str) -> Option<(String, Option<String>, Option<String>)
     }
     let slash = raw.rfind('/');
     let colon = raw.rfind(':');
-    let Some(colon) = colon.filter(|colon| slash.is_none_or(|slash| *colon > slash)) else {
-        return None;
-    };
+    let colon = colon.filter(|colon| slash.map_or(true, |slash| *colon > slash))?;
     let name = &raw[..colon];
     let tag = &raw[colon + 1..];
     if valid_image_name(name) && valid_flag_value(tag) {

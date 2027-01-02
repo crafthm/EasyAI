@@ -26,6 +26,11 @@ pub struct AppSummary {
     pub version: Option<String>,
     pub managed: bool,
     pub source_url: Option<String>,
+    /// Recipe was imported or came from the community catalog rather than
+    /// bundled with the app.
+    pub inferred: bool,
+    /// Inferred recipe without a passing smoke verification scope.
+    pub unverified: bool,
     pub method_id: Option<String>,
     pub method_kind: Option<String>,
     /// Whether a verified long-running start command is available.
@@ -64,6 +69,11 @@ pub struct AppDetail {
     pub health_ok: bool,
     pub health_monitored: bool,
     pub source_url: Option<String>,
+    /// Recipe was imported or came from the community catalog rather than
+    /// bundled with the app.
+    pub inferred: bool,
+    /// Inferred recipe without a passing smoke verification scope.
+    pub unverified: bool,
     pub provenance_json: Option<String>,
     pub bom_path: Option<String>,
     pub usage: Option<crate::catalog::Usage>,
@@ -163,6 +173,7 @@ fn list_apps_with(
         .filter(|entry| !removed.contains(&entry.recipe.id))
         .map(|entry| {
             let recipe = entry.recipe;
+            let inferred = entry.source.is_some();
             let source_url = entry.source.map(|source| source.url);
             let record = installed.get(&recipe.id);
             let (startable, start_reason) = start_status(db_path, &recipe, record);
@@ -197,6 +208,7 @@ fn list_apps_with(
             let draft = recipe.draft;
             let verification_scopes = recipe.verification_scopes();
             let verification_stale = recipe.verification_stale();
+            let unverified = inferred && verification_scopes.is_empty();
             // Compared against the installed version rather than the cached
             // `available` flag, so the badge disappears as soon as the upgrade
             // lands and the recorded version catches up.
@@ -220,6 +232,8 @@ fn list_apps_with(
                 version,
                 managed,
                 source_url,
+                inferred,
+                unverified,
                 method_id,
                 method_kind,
                 startable,
@@ -239,6 +253,7 @@ pub fn get_app_detail(
     app_id: &str,
 ) -> Result<AppDetail, String> {
     let entry = crate::catalog::find(app_data, app_id)?;
+    let inferred = entry.source.is_some();
     let source_url = entry.source.map(|source| source.url);
     let recipe = entry.recipe;
     let record = db::get_installed(db_path, app_id)
@@ -294,6 +309,7 @@ pub fn get_app_detail(
     let appimage = selected_method.is_some_and(Method::is_appimage);
     let verification_scopes = recipe.verification_scopes();
     let verification_stale = recipe.verification_stale();
+    let unverified = inferred && verification_scopes.is_empty();
 
     Ok(AppDetail {
         id: recipe.id,
@@ -315,6 +331,8 @@ pub fn get_app_detail(
         health_ok: healthy.unwrap_or(false),
         health_monitored,
         source_url,
+        inferred,
+        unverified,
         provenance_json: record.as_ref().and_then(|app| app.provenance_json.clone()),
         bom_path: record.as_ref().and_then(|app| app.bom_path.clone()),
         usage,
@@ -500,9 +518,16 @@ pub fn uninstall(
     method: &Method,
     log: &mut JobLogger,
 ) -> Result<(), String> {
-    let record = db::get_installed(db_path, &recipe.id)
+    let Some(record) = db::get_installed(db_path, &recipe.id)
         .map_err(|err| format!("Failed to load application state: {err}"))?
-        .ok_or_else(|| format!("{} is not installed.", recipe.name))?;
+    else {
+        jobs::emit_state(sink, &recipe.id, "not_installed", None, true);
+        log.log(format!(
+            "{} is already uninstalled; nothing to do.",
+            recipe.name
+        ));
+        return Ok(());
+    };
     db::update_installed_state(db_path, &recipe.id, "uninstalling", true)
         .map_err(|err| format!("Failed to update application state: {err}"))?;
     jobs::emit_state(
@@ -547,9 +572,11 @@ pub fn method_for<'a>(recipe: &'a Recipe, record: &InstalledApp) -> Option<&'a M
 
 #[cfg(test)]
 mod tests {
-    use super::{list_apps_with, reconcile, start_status};
+    use super::{list_apps_with, reconcile, start_status, uninstall};
     use crate::db::{self, InstalledApp};
-    use crate::jobs::JobManager;
+    use crate::events::NoopSink;
+    use crate::jobs::{JobLogger, JobManager};
+    use std::sync::Arc;
 
     fn record() -> InstalledApp {
         InstalledApp {
@@ -925,25 +952,27 @@ mod tests {
         std::fs::create_dir_all(&data_dir).unwrap();
         let jobs = JobManager::new();
 
+        let bundled = crate::catalog::bundled().unwrap().len();
         let apps = list_apps_with(&path, &data_dir, &jobs, |_, _| (false, None)).unwrap();
-        assert_eq!(apps.len(), 1);
-        assert_eq!(apps[0].id, "ollama");
-        assert_eq!(apps[0].state, "not_installed");
-        assert!(apps[0].version.is_none());
+        assert_eq!(apps.len(), bundled);
+        let ollama = apps.iter().find(|app| app.id == "ollama").unwrap();
+        assert_eq!(ollama.state, "not_installed");
+        assert!(ollama.version.is_none());
 
         db::upsert_installed(&path, &record()).unwrap();
         let apps = list_apps_with(&path, &data_dir, &jobs, |_, _| (false, None)).unwrap();
-        assert_eq!(apps.len(), 1);
-        assert_eq!(apps[0].state, "stopped");
-        assert_eq!(apps[0].version.as_deref(), Some("1.0.0"));
-        assert_eq!(apps[0].method_id.as_deref(), Some("release-linux"));
+        assert_eq!(apps.len(), bundled);
+        let ollama = apps.iter().find(|app| app.id == "ollama").unwrap();
+        assert_eq!(ollama.state, "stopped");
+        assert_eq!(ollama.version.as_deref(), Some("1.0.0"));
+        assert_eq!(ollama.method_id.as_deref(), Some("release-linux"));
 
         let mut ghost = record();
         ghost.app_id = "ghost".to_string();
         db::upsert_installed(&path, &ghost).unwrap();
         let apps = list_apps_with(&path, &data_dir, &jobs, |_, _| (false, None)).unwrap();
-        assert_eq!(apps.len(), 1);
-        assert_eq!(apps[0].id, "ollama");
+        assert_eq!(apps.len(), bundled);
+        assert!(apps.iter().any(|app| app.id == "ollama"));
 
         std::fs::remove_dir_all(&data_dir).unwrap();
         std::fs::remove_file(&path).unwrap();
@@ -1009,18 +1038,76 @@ mod tests {
 
         // No cached check yet.
         let apps = list_apps_with(&path, &data_dir, &jobs, |_, _| (false, None)).unwrap();
-        assert!(apps[0].update_available.is_none());
+        assert!(apps
+            .iter()
+            .find(|app| app.id == "ollama")
+            .unwrap()
+            .update_available
+            .is_none());
 
         cache("1.2.0", true);
         let apps = list_apps_with(&path, &data_dir, &jobs, |_, _| (false, None)).unwrap();
-        assert_eq!(apps[0].update_available.as_deref(), Some("1.2.0"));
+        assert_eq!(
+            apps.iter()
+                .find(|app| app.id == "ollama")
+                .unwrap()
+                .update_available
+                .as_deref(),
+            Some("1.2.0")
+        );
 
         // A stale cache entry must not raise a badge once the versions match.
         cache("1.0.0", true);
         let apps = list_apps_with(&path, &data_dir, &jobs, |_, _| (false, None)).unwrap();
-        assert!(apps[0].update_available.is_none());
+        assert!(apps
+            .iter()
+            .find(|app| app.id == "ollama")
+            .unwrap()
+            .update_available
+            .is_none());
 
         std::fs::remove_dir_all(&data_dir).unwrap();
         std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn repeated_uninstall_is_a_noop_without_an_installed_record() {
+        let dir = std::env::temp_dir().join(format!(
+            "easyai-lifecycle-uninstall-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("state.db");
+        db::init(&db_path).unwrap();
+        let recipe: crate::catalog::Recipe = serde_json::from_value(serde_json::json!({
+            "id": "demo",
+            "name": "Demo",
+            "platforms": ["linux-x86_64"],
+            "methods": [{
+                "id": "release",
+                "kind": "release",
+                "source": { "repo": "owner/repo", "asset": { "linux-x86_64": "demo.tar.gz" } },
+                "version": { "type": "github-release", "repo": "owner/repo" },
+                "uninstall": { "remove_paths": ["{app_dir}"] }
+            }]
+        }))
+        .unwrap();
+        let method = recipe.method("release").unwrap().clone();
+        let mut log = JobLogger::create(
+            Arc::new(NoopSink),
+            &db_path,
+            &dir.join("logs"),
+            "demo",
+            "uninstall",
+            "ui",
+            Some("release"),
+            None,
+        )
+        .unwrap();
+        let sink = NoopSink;
+        uninstall(&sink, &db_path, &dir, None, &recipe, &method, &mut log).unwrap();
+        assert!(db::get_installed(&db_path, "demo").unwrap().is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/owner/demo",
+      "status": 200,
+      "file": "repo.json",
+      "sha256": "e2d2836bc87580e55797a344867fb8658e3728c26bd48b80b78f6930b1b08ad3"
+    },
+    {
+      "url": "https://api.github.com/repos/owner/demo/releases/latest",
+      "status": 200,
+      "file": "release.json",
+      "sha256": "32b075e9a55f5971a2ff30ef2023c9cd333da0a3af02d99224669d3bf22e097d"
+    },
+    {
+      "url": "https://api.github.com/repos/owner/demo/readme",
+      "status": 200,
+      "file": "README.md",
+      "sha256": "4834e96c8e37cfe03f4ec0c85f0e25f8cef2bab8b08fbeb7da9129285607f51f"
+    },
+    {
+      "url": "https://api.github.com/repos/owner/demo/git/trees/main?recursive=1",
+      "status": 200,
+      "file": "tree.json",
+      "sha256": "dba65cdb7bd84641b85b319edec80f2abc00c48b3a88c650b31595022d5f7475"
+    }
+  ]
+}

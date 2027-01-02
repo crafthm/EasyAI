@@ -1,0 +1,86 @@
+{
+  "id": "pytorch",
+  "name": "Pytorch",
+  "description": "Tensors and dynamic neural networks",
+  "glyph": "P",
+  "color": "linear-gradient(135deg, #f59e0b, #ea580c)",
+  "icon": "",
+  "draft": false,
+  "platforms": [
+    "macos-aarch64",
+    "macos-x86_64"
+  ],
+  "category": null,
+  "methods": [
+    {
+      "id": "brew",
+      "kind": "package-manager",
+      "label": "Homebrew",
+      "when": {
+        "os": [
+          "macos"
+        ],
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "gpu": [],
+        "runtime": [],
+        "manager": [
+          "brew"
+        ],
+        "toolchain": [],
+        "min_ram_mb": null,
+        "min_disk_mb": null
+      },
+      "prefer": 70,
+      "advanced": false,
+      "elevation": false,
+      "version": {
+        "type": "registry",
+        "repo": null,
+        "command": null,
+        "package": "pytorch",
+        "image": null
+      },
+      "service": null,
+      "uninstall": {
+        "keep_paths": [],
+        "remove_paths": [],
+        "command": null,
+        "native": true
+      },
+      "size": null,
+      "source": null,
+      "image": null,
+      "package": {
+        "manager": "brew",
+        "package": "pytorch",
+        "tap": null,
+        "version": null
+      },
+      "language": null,
+      "script": null,
+      "universal": null,
+      "usage": null
+    }
+  ],
+  "usage": {
+    "ui_url": null,
+    "website": "https://pytorch.org/",
+    "api": null,
+    "docs_url": null,
+    "cli": [
+      {
+        "id": null,
+        "label": "Run pytorch",
+        "command": "pytorch"
+      }
+    ],
+    "launch": null,
+    "inferred": false,
+    "source": null,
+    "confidence": null,
+    "notes": null
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/EricLBuehler/mistral.rs/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/EricLBuehler/mistral.rs/releases/latest",
+      "file": "EricLBuehler-mistral.rs-releases-latest.json",
+      "sha256": "72fe62426f51c63afca3161e2a71d99d7686597ac53a10910fd0618a640d286d"
+    },
+    {
+      "url": "https://api.github.com/repos/EricLBuehler/mistral.rs",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/EricLBuehler/mistral.rs",
+      "file": "repo.json",
+      "sha256": "528b9f7a8650f45699198e3b302375e5ca26653b1d9942a711e17754b710d051"
+    },
+    {
+      "url": "https://api.github.com/repos/EricLBuehler/mistral.rs/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/EricLBuehler/mistral.rs/readme",
+      "file": "readme.txt",
+      "sha256": "5a28374d38e8277d210039d7dbdf1f25fe28b496dac01813cfb2dceb63989be2"
+    },
+    {
+      "url": "https://api.github.com/repos/EricLBuehler/mistral.rs/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/EricLBuehler/mistral.rs/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "91298d67b9f93de57ead4fd35144439384a9271c1874a45f1531157cf629e03f"
+    }
+  ]
+}

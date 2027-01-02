@@ -23,6 +23,10 @@ export type AppSummary = {
   version: string | null
   managed: boolean
   sourceUrl: string | null
+  /** Recipe came from a repository import or the signed community catalog. */
+  inferred: boolean
+  /** Inferred recipe without a passing smoke verification scope. */
+  unverified: boolean
   methodId: string | null
   methodKind: string | null
   /** Whether a verified long-running start command is available. */
@@ -160,6 +164,7 @@ export type InstallPlan = {
   rejected: InstallPlanRejection[]
   estimatedSize: number | null
   needsElevation: boolean
+  elevationCommands: string[]
   advanced: boolean
   existing: ExistingInstall[]
   action: string
@@ -366,6 +371,8 @@ export type UninstallPreview = {
   container: string | null
   image: string | null
   volumes: string[]
+  manualUninstall: string | null
+  needsElevation: boolean
 }
 
 export function uninstallPreview(appId: string): Promise<UninstallPreview> {
@@ -384,6 +391,19 @@ export function getJobLog(jobId: number): Promise<string> {
   return invoke('get_job_log', { jobId })
 }
 
+export type ContainerDiagnostics = {
+  runtime: string
+  container: string
+  status: string
+  running: boolean
+  logs: string
+  diagnosis: string
+}
+
+export function getContainerDiagnostics(appId: string): Promise<ContainerDiagnostics> {
+  return invoke('get_container_diagnostics', { appId })
+}
+
 // Best-effort: a failure to report must not surface another error.
 export function reportUiError(context: string, err: unknown): void {
   invoke('log_ui_error', { context, message: String(err) }).catch(() => {})
@@ -395,6 +415,16 @@ export function previewRecipe(url: string): Promise<RecipePreview> {
 
 export function appMethodOptions(appId: string): Promise<InstallOptions> {
   return invoke('app_method_options', { appId })
+}
+
+export type CatalogSyncReport = {
+  index_sha256: string
+  installed: string[]
+  removed: string[]
+}
+
+export function syncCommunityCatalog(): Promise<CatalogSyncReport> {
+  return invoke('sync_community_catalog')
 }
 
 export function importRecipe(
@@ -435,6 +465,18 @@ export function applyStartContract(
     health,
     detach,
     stopCommand,
+    origin: 'ui',
+    confirmed: true,
+  })
+}
+
+export function saveStartCommand(
+  appId: string,
+  command: string[],
+): Promise<void> {
+  return invoke('save_start_command', {
+    appId,
+    command,
     origin: 'ui',
     confirmed: true,
   })

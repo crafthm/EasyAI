@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/openai/whisper/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/openai/whisper/releases/latest",
+      "file": "openai-whisper-releases-latest.json",
+      "sha256": "10a1e38a3be204f2d0b68e4ffd7aa041a12ea5b54fdfeaa84349fdadb5f6a64f"
+    },
+    {
+      "url": "https://api.github.com/repos/openai/whisper",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/openai/whisper",
+      "file": "repo.json",
+      "sha256": "a9e85e3604c79b3fd340492ff0ba25d3c33ac490c974af54bd3371d52736b7fa"
+    },
+    {
+      "url": "https://api.github.com/repos/openai/whisper/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/openai/whisper/readme",
+      "file": "readme.txt",
+      "sha256": "38c180c2a8d8ba628a3e131ad42bf06c8a51bb681efb30fbe28d5a0f4b65f288"
+    },
+    {
+      "url": "https://api.github.com/repos/openai/whisper/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/openai/whisper/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "4d436ac1b8d9f24aec7cb93e34568b9e9296611661f2c095e6b085cfd185d9d9"
+    }
+  ]
+}

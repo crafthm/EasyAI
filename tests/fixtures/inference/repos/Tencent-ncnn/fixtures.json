@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/Tencent/ncnn/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/Tencent/ncnn/releases/latest",
+      "file": "Tencent-ncnn-releases-latest.json",
+      "sha256": "6497eb7e9e2659377e0a2d7a88f3b285f99bae794d51dc4a801c85009b46278b"
+    },
+    {
+      "url": "https://api.github.com/repos/Tencent/ncnn",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/Tencent/ncnn",
+      "file": "repo.json",
+      "sha256": "f9894b2d8677a5596a1b5ead79ac679f06d4892282a1d79d45b2b8de42163c56"
+    },
+    {
+      "url": "https://api.github.com/repos/Tencent/ncnn/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/Tencent/ncnn/readme",
+      "file": "readme.txt",
+      "sha256": "87b25f4da3a33a27d14234a6747c3bf584a04b27a644c7caee5f26b85a7fc01a"
+    }
+  ]
+}

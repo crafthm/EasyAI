@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/fishaudio/fish-speech/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/fishaudio/fish-speech/releases/latest",
+      "file": "fishaudio-fish-speech-releases-latest.json",
+      "sha256": "bab60454389b0032008c34c51a5738ac465bedb2e1843c1dd84e0d4b03236a66"
+    },
+    {
+      "url": "https://api.github.com/repos/fishaudio/fish-speech",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/fishaudio/fish-speech",
+      "file": "repo.json",
+      "sha256": "c26f52e112a80eea242ea2e45670bbc9f64a0fd34f4b63f1aa8925de2e0a144e"
+    },
+    {
+      "url": "https://api.github.com/repos/fishaudio/fish-speech/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/fishaudio/fish-speech/readme",
+      "file": "readme.txt",
+      "sha256": "baa129fac0b9d32c55b3972bf8ccabeab3ebba1ca435e313e20c0adea5a7088d"
+    },
+    {
+      "url": "https://api.github.com/repos/fishaudio/fish-speech/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/fishaudio/fish-speech/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "e916afb8630643d217b19be3b9c90ecc105e8d35237cd8e68d616788c54101ec"
+    }
+  ]
+}

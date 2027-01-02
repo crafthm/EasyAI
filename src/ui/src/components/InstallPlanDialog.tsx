@@ -231,6 +231,19 @@ export function InstallPlanDialog({
               <dd>{plan.action}</dd>
             </dl>
 
+            {plan.elevationCommands.length > 0 && (
+              <div className="plan-section">
+                <h3 className="detail-section-title">Elevation commands</h3>
+                <ul className="plan-list">
+                  {plan.elevationCommands.map((command) => (
+                    <li key={command}>
+                      <code>{command}</code>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <div className="plan-section">
               <h3 className="detail-section-title">Why this method</h3>
               <ul className="plan-list">

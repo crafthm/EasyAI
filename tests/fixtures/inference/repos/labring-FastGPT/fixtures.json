@@ -1,0 +1,95 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/labring/FastGPT/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/labring/FastGPT/releases/latest",
+      "file": "labring-FastGPT-releases-latest.json",
+      "sha256": "c5f343f54f2c5451a16c1c3eb885c71e6081260cf6e6919a6884d8898200736b"
+    },
+    {
+      "url": "https://api.github.com/repos/labring/FastGPT",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/labring/FastGPT",
+      "file": "repo.json",
+      "sha256": "de0bbc1f9f8c90721f451b413fce82e04a44712187231ebe4e19ce99b94654b5"
+    },
+    {
+      "url": "https://api.github.com/repos/labring/FastGPT/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/labring/FastGPT/readme",
+      "file": "readme.txt",
+      "sha256": "00646e5db5bd7a3f979654f36e4f158d5e2963cf18f466c555ff273c9f2ee48b"
+    },
+    {
+      "url": "https://api.github.com/repos/labring/FastGPT/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/labring/FastGPT/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "e3b5a2aa6dc28db4afc7361c57105c875e1f20b30068cc0a577d69ddcd95a770"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/labring/FastGPT/main/cli/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/labring/FastGPT/main/cli/package.json",
+      "file": "file-cli__package.json",
+      "sha256": "49a60907cff236f683ed9a2d1a057603bd498a9f29a72cd9681becda57406990"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/labring/FastGPT/main/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/labring/FastGPT/main/package.json",
+      "file": "file-package.json",
+      "sha256": "8a513e2360a74ad888fa997821d36fed2352feeae10795cce65fd70aa59adecb"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/labring/FastGPT/main/packages/dal/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/labring/FastGPT/main/packages/dal/package.json",
+      "file": "file-packages__dal__package.json",
+      "sha256": "2ad3045fe15467fbfb288eae428f92379b30a35fdd30f3e3acbf0f340fff8c83"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/labring/FastGPT/main/packages/global/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/labring/FastGPT/main/packages/global/package.json",
+      "file": "file-packages__global__package.json",
+      "sha256": "8f6a5bb185aa023039f2c57ae60ddf3ddea23767fd28e3be4b88fd8e645bb9e0"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/labring/FastGPT/main/packages/next/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/labring/FastGPT/main/packages/next/package.json",
+      "file": "file-packages__next__package.json",
+      "sha256": "db5c5940f5415738e7a5d794abff65c13765a50c49e44f88461f416ff5c49e3b"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/labring/FastGPT/main/packages/service/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/labring/FastGPT/main/packages/service/package.json",
+      "file": "file-packages__service__package.json",
+      "sha256": "e78de2b1f856605b2dc64ff515ff02dbb1098fd93a15783c9b5d46cbd661c80b"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/labring/FastGPT/main/packages/web/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/labring/FastGPT/main/packages/web/package.json",
+      "file": "file-packages__web__package.json",
+      "sha256": "15e506fcd0f0e7cf0fa046fc1a831b25b1afb5dd4302e49d687de24dc9c7187f"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/labring/FastGPT/main/packages/workflow-core/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/labring/FastGPT/main/packages/workflow-core/package.json",
+      "file": "file-packages__workflow-core__package.json",
+      "sha256": "c99fcc21988ba00ac02ab6d381e64bba6983e69f1d3faadd6ae78f8262667283"
+    },
+    {
+      "url": "https://api.github.com/repos/labring/FastGPT/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/labring/FastGPT/commits/main",
+      "file": "commit.json",
+      "sha256": "1f8f51b44df5024357dc40348534ce8a1763697c4582da11dab8efeca808fa6c"
+    }
+  ]
+}

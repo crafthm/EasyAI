@@ -10,8 +10,69 @@ use sha2::{Digest, Sha256};
 use crate::events::EventSink;
 use crate::resolve::MethodOption;
 
-const BUNDLED_RECIPES: &[&str] = &[include_str!("../catalog/ollama.json")];
+const BUNDLED_RECIPES: &[&str] = &[
+    include_str!("../catalog/ollama.json"),
+    include_str!("../catalog/aichat.json"),
+    include_str!("../catalog/aider-desk.json"),
+    include_str!("../catalog/antigravity.json"),
+    include_str!("../catalog/anythingllm.json"),
+    include_str!("../catalog/chatall.json"),
+    include_str!("../catalog/chatboxai.json"),
+    include_str!("../catalog/chatgpt.json"),
+    include_str!("../catalog/cherry-studio.json"),
+    include_str!("../catalog/claude-code.json"),
+    include_str!("../catalog/claude.json"),
+    include_str!("../catalog/codex-monitor.json"),
+    include_str!("../catalog/codex.json"),
+    include_str!("../catalog/copilot-cli.json"),
+    include_str!("../catalog/cursor-cli.json"),
+    include_str!("../catalog/cursor.json"),
+    include_str!("../catalog/fabric-ai.json"),
+    include_str!("../catalog/gemini-api-cli.json"),
+    include_str!("../catalog/github-copilot.json"),
+    include_str!("../catalog/goose-cli.json"),
+    include_str!("../catalog/gptscript.json"),
+    include_str!("../catalog/hf.json"),
+    include_str!("../catalog/jan.json"),
+    include_str!("../catalog/kirocrew.json"),
+    include_str!("../catalog/llama-cpp.json"),
+    include_str!("../catalog/llama-swap.json"),
+    include_str!("../catalog/llamafile.json"),
+    include_str!("../catalog/llm.json"),
+    include_str!("../catalog/llmfit.json"),
+    include_str!("../catalog/lmstudio.json"),
+    include_str!("../catalog/lobehub.json"),
+    include_str!("../catalog/localai.json"),
+    include_str!("../catalog/mlx-lm.json"),
+    include_str!("../catalog/mlx.json"),
+    include_str!("../catalog/mods.json"),
+    include_str!("../catalog/ncnn.json"),
+    include_str!("../catalog/nextai-translator.json"),
+    include_str!("../catalog/nextchat.json"),
+    include_str!("../catalog/onnxruntime.json"),
+    include_str!("../catalog/openai-cli.json"),
+    include_str!("../catalog/openai-whisper.json"),
+    include_str!("../catalog/opencode-desktop.json"),
+    include_str!("../catalog/opencode.json"),
+    include_str!("../catalog/opencodex.json"),
+    include_str!("../catalog/openwebui.json"),
+    include_str!("../catalog/oterm.json"),
+    include_str!("../catalog/pi-coding-agent.json"),
+    include_str!("../catalog/pytorch.json"),
+    include_str!("../catalog/qwen-code.json"),
+    include_str!("../catalog/tabby-agent.json"),
+    include_str!("../catalog/tesseract.json"),
+    include_str!("../catalog/tgpt.json"),
+    include_str!("../catalog/umi-ocr-paddle.json"),
+    include_str!("../catalog/umi-ocr.json"),
+    include_str!("../catalog/weaviate.json"),
+    include_str!("../catalog/whisper-cpp.json"),
+    include_str!("../catalog/win-codexbar.json"),
+    include_str!("../catalog/windsurf.json"),
+    include_str!("../catalog/zed.json"),
+];
 const IMPORT_SUBDIR: &str = "catalog/imported";
+const COMMUNITY_SUBDIR: &str = "catalog/community";
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Recipe {
@@ -559,17 +620,14 @@ pub enum DetachMode {
     Daemonize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum StopSpec {
+    #[default]
     ProcessGroup,
-    Command { command: Vec<String> },
-}
-
-impl Default for StopSpec {
-    fn default() -> Self {
-        StopSpec::ProcessGroup
-    }
+    Command {
+        command: Vec<String>,
+    },
 }
 
 /// Where a start contract came from, so an inferred guess is never treated as
@@ -1587,6 +1645,15 @@ impl Method {
                 commands.push(probe);
             }
         }
+        if let Some(universal) = &self.universal {
+            if let Some(command) = universal
+                .command
+                .as_ref()
+                .filter(|command| !command.is_empty())
+            {
+                commands.push(command);
+            }
+        }
         commands
     }
 }
@@ -1634,14 +1701,16 @@ pub fn entries(app_data: &Path) -> Result<Vec<CatalogEntry>, String> {
         })
         .collect();
 
-    let directory = imported_dir(app_data);
-    if directory.is_dir() {
-        let mut imported = Vec::new();
+    for directory in [imported_dir(app_data), community_dir(app_data)] {
+        if !directory.is_dir() {
+            continue;
+        }
+        let mut loaded = Vec::new();
         for item in fs::read_dir(&directory)
-            .map_err(|err| format!("Failed to read the imported catalog: {err}"))?
+            .map_err(|err| format!("Failed to read the local catalog: {err}"))?
         {
             let path = item
-                .map_err(|err| format!("Failed to read an imported recipe: {err}"))?
+                .map_err(|err| format!("Failed to read a local recipe: {err}"))?
                 .path();
             if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
                 continue;
@@ -1658,20 +1727,23 @@ pub fn entries(app_data: &Path) -> Result<Vec<CatalogEntry>, String> {
             if entries
                 .iter()
                 .any(|entry| entry.recipe.id == stored.recipe.id)
+                || loaded
+                    .iter()
+                    .any(|entry: &CatalogEntry| entry.recipe.id == stored.recipe.id)
             {
                 continue;
             }
-            imported.push(CatalogEntry {
+            loaded.push(CatalogEntry {
                 recipe: stored.recipe,
                 source: Some(stored.source),
             });
         }
-        imported.sort_by(|left, right| {
+        loaded.sort_by(|left, right| {
             imported_at_secs(left)
                 .cmp(&imported_at_secs(right))
                 .then_with(|| left.recipe.id.cmp(&right.recipe.id))
         });
-        entries.extend(imported);
+        entries.extend(loaded);
     }
 
     Ok(entries)
@@ -1700,7 +1772,19 @@ pub fn preview_recipe(
     app: Option<&dyn EventSink>,
 ) -> Result<RecipePreview, String> {
     let platform = crate::probe::current_platform_id()?;
-    preview_draft(app_data, input, &platform, app)
+    preview_recipe_for_platform(app_data, input, &platform, app)
+}
+
+/// Same as [`preview_recipe`], but for an explicit target platform. Authoring
+/// tools use this to run the inference chain deterministically against fixtures
+/// (ROADMAP Phase 2).
+pub fn preview_recipe_for_platform(
+    app_data: &Path,
+    input: &str,
+    platform: &str,
+    app: Option<&dyn EventSink>,
+) -> Result<RecipePreview, String> {
+    preview_draft(app_data, input, platform, app)
 }
 
 /// Whether the archive usage inference would inspect for `platform` is small
@@ -1989,6 +2073,32 @@ pub(crate) fn store_imported(
 
 fn imported_dir(app_data: &Path) -> PathBuf {
     app_data.join(IMPORT_SUBDIR)
+}
+
+pub(crate) fn community_dir(app_data: &Path) -> PathBuf {
+    app_data.join(COMMUNITY_SUBDIR)
+}
+
+pub(crate) fn store_community_recipe(
+    app_data: &Path,
+    recipe: &Recipe,
+    source: &RecipeSource,
+) -> Result<(), String> {
+    let directory = community_dir(app_data);
+    fs::create_dir_all(&directory)
+        .map_err(|err| format!("Failed to create the catalog directory: {err}"))?;
+    let stored = StoredRecipe {
+        recipe: recipe.clone(),
+        source: source.clone(),
+    };
+    let content = serde_json::to_vec_pretty(&stored)
+        .map_err(|err| format!("Failed to serialize the recipe: {err}"))?;
+    let path = directory.join(format!("{}.json", recipe.id));
+    let temporary = directory.join(format!(".{}.tmp", recipe.id));
+    fs::write(&temporary, content)
+        .map_err(|err| format!("Failed to write the community recipe: {err}"))?;
+    fs::rename(&temporary, &path)
+        .map_err(|err| format!("Failed to activate the community recipe: {err}"))
 }
 
 fn imported_path(app_data: &Path, app_id: &str) -> PathBuf {
@@ -3090,27 +3200,24 @@ mod tests {
     #[test]
     fn bundled_recipe_loads_and_validates() {
         let recipes = super::bundled().unwrap();
-        assert_eq!(recipes.len(), 1);
-        assert_eq!(recipes[0].id, "ollama");
-        assert!(recipes[0]
-            .methods
-            .iter()
-            .any(|m| m.kind == MethodKind::Release));
-        assert!(recipes[0]
+        assert!(recipes.len() >= 51);
+        let ollama = recipes.iter().find(|recipe| recipe.id == "ollama").unwrap();
+        assert!(ollama.methods.iter().any(|m| m.kind == MethodKind::Release));
+        assert!(ollama
             .methods
             .iter()
             .any(|m| m.kind == MethodKind::Container));
         assert_eq!(
-            recipes[0].icon_url(None).as_deref(),
+            ollama.icon_url(None).as_deref(),
             Some("https://github.com/ollama.png?size=200")
         );
-        let usage = recipes[0].usage.as_ref().unwrap();
+        let usage = ollama.usage.as_ref().unwrap();
         assert!(usage.declares("http://127.0.0.1:11434"));
         assert!(usage.declares("http://127.0.0.1:11434/v1"));
         assert_eq!(usage.cli.len(), 3);
-        assert_eq!(recipes[0].category, Some(super::Category::LlmRuntime));
-        let container = recipes[0].method("container").unwrap();
-        let container_usage = recipes[0].effective_usage(container).unwrap();
+        assert_eq!(ollama.category, Some(super::Category::LlmRuntime));
+        let container = ollama.method("container").unwrap();
+        let container_usage = ollama.effective_usage(container).unwrap();
         assert!(container_usage.cli.is_empty());
         assert_eq!(
             container_usage.api.unwrap().base_url.as_deref(),
@@ -4010,7 +4117,10 @@ mod tests {
         )
         .unwrap();
         assert!(find(&directory, "legacy").is_err());
-        assert_eq!(entries(&directory).unwrap().len(), 1);
+        assert_eq!(
+            entries(&directory).unwrap().len(),
+            super::bundled().unwrap().len()
+        );
         std::fs::remove_dir_all(&directory).unwrap();
     }
 
@@ -4182,7 +4292,9 @@ mod tests {
             .into_iter()
             .map(|entry| entry.recipe.id)
             .collect();
-        assert_eq!(ids, vec!["ollama", "zzz-older", "aaa-newer"]);
+        let bundled = super::bundled().unwrap().len();
+        assert_eq!(ids.len(), bundled + 2);
+        assert_eq!(&ids[bundled..], &["zzz-older", "aaa-newer"]);
         std::fs::remove_dir_all(&directory).unwrap();
     }
 
@@ -4421,7 +4533,10 @@ mod tests {
             imported_at: "0".to_string(),
         };
         store_imported(&directory, &recipe, &source).unwrap();
-        assert_eq!(entries(&directory).unwrap().len(), 2);
+        assert_eq!(
+            entries(&directory).unwrap().len(),
+            super::bundled().unwrap().len() + 1
+        );
         let imported = find(&directory, "demo").unwrap();
         assert_eq!(
             imported.source.as_ref().unwrap().url,

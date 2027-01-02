@@ -10,6 +10,7 @@ use crate::db::{self, RepoInfo};
 use crate::AppState;
 
 #[derive(Deserialize)]
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 struct GithubRepo {
     id: i64,
     full_name: String,
@@ -35,11 +36,13 @@ struct GithubRepo {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 struct GithubOwner {
     login: String,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 struct GithubLicense {
     spdx_id: Option<String>,
 }
@@ -53,6 +56,7 @@ pub async fn add_repo(state: State<'_, AppState>, url: String) -> Result<String,
         .map_err(|err| format!("Failed to add repository: {err}"))?
 }
 
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 fn add_repo_blocking(db_path: &Path, url: &str) -> Result<String, String> {
     let (owner, name) = parse_repo_url(url)?;
     let destination = download_dir()?.join(&owner).join(&name);
@@ -104,6 +108,7 @@ fn add_repo_blocking(db_path: &Path, url: &str) -> Result<String, String> {
 
 /// Accepts `https://github.com/{owner}/{repo}` with an optional `.git` suffix
 /// or trailing slash, and returns `(owner, repo)`.
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 fn parse_repo_url(input: &str) -> Result<(String, String), String> {
     let invalid =
         || "Enter a valid GitHub repository URL, e.g. https://github.com/owner/repo.".to_string();
@@ -134,6 +139,7 @@ fn parse_repo_url(input: &str) -> Result<(String, String), String> {
     Ok((owner.to_string(), name.to_string()))
 }
 
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 fn is_valid_name(name: &str) -> bool {
     !name.is_empty()
         && name != "."
@@ -144,6 +150,7 @@ fn is_valid_name(name: &str) -> bool {
 }
 
 /// Repositories are saved next to the running executable and are not configurable.
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 fn download_dir() -> Result<std::path::PathBuf, String> {
     let exe = std::env::current_exe()
         .map_err(|err| format!("Failed to locate the application: {err}"))?;
@@ -297,9 +304,7 @@ fn release_assets_from_html(html: &str, owner: &str, name: &str, tag: &str) -> V
     let mut rest = html;
     while let Some(index) = rest.find(&prefix) {
         rest = &rest[index + prefix.len()..];
-        let end = rest
-            .find(|ch: char| matches!(ch, '"' | '\'' | '<' | ' '))
-            .unwrap_or(rest.len());
+        let end = rest.find(['"', '\'', '<', ' ']).unwrap_or(rest.len());
         let file = &rest[..end];
         // GitHub appends query strings to download links (`?download=1`).
         let file = file.split(['?', '#']).next().unwrap_or("");
@@ -758,9 +763,11 @@ fn logo_score(path: &str) -> Option<u32> {
         || lower.starts_with("static/")
     {
         0
-    } else if lower.starts_with(".codex-plugin/") || lower.starts_with(".claude-plugin/") {
-        2
-    } else if lower.starts_with("dist/") || lower.starts_with("build/") || lower.contains("/build/")
+    } else if lower.starts_with(".codex-plugin/")
+        || lower.starts_with(".claude-plugin/")
+        || lower.starts_with("dist/")
+        || lower.starts_with("build/")
+        || lower.contains("/build/")
     {
         2
     } else {
@@ -812,6 +819,7 @@ fn fetch_readme_bytes(owner: &str, name: &str) -> Result<Option<Vec<u8>>, String
     Ok(Some(response.body))
 }
 
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 fn fetch_readme(owner: &str, name: &str) -> Result<Vec<u8>, String> {
     fetch_readme_bytes(owner, name)?
         .ok_or_else(|| "This repository has no README at its root.".to_string())

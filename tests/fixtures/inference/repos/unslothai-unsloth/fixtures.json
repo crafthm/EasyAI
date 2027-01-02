@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/unslothai/unsloth/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/unslothai/unsloth/releases/latest",
+      "file": "unslothai-unsloth-releases-latest.json",
+      "sha256": "fe09c10833a70cab85a53d6d01bab214be4acfb97908dd71f4215ded96e0642f"
+    },
+    {
+      "url": "https://api.github.com/repos/unslothai/unsloth",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/unslothai/unsloth",
+      "file": "repo.json",
+      "sha256": "a38a98728cf4377fc1274640c6feabe6b56619040d101cd0cc6d87e2bc7c4c54"
+    },
+    {
+      "url": "https://api.github.com/repos/unslothai/unsloth/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/unslothai/unsloth/readme",
+      "file": "readme.txt",
+      "sha256": "422cbef72dbc5b3a6e47a095b65c9894ca1c759541617bf67306f91ca1f84991"
+    },
+    {
+      "url": "https://api.github.com/repos/unslothai/unsloth/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/unslothai/unsloth/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "754042fe5b6e466c59ceb88c81e4754effc5ffb00681b044d78765d05f4f1c48"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/crewAIInc/crewAI/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/crewAIInc/crewAI/releases/latest",
+      "file": "crewAIInc-crewAI-releases-latest.json",
+      "sha256": "140cd1de063bb4938d3b5f7f926c8ae1c66f51d9d48216b87338ea0f0fa0f7ea"
+    },
+    {
+      "url": "https://api.github.com/repos/crewAIInc/crewAI",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/crewAIInc/crewAI",
+      "file": "repo.json",
+      "sha256": "f9d427fe6ee7e94d107b5fd4a3cfa7b76e8247e9752aa37489596b74e8bed5d0"
+    },
+    {
+      "url": "https://api.github.com/repos/crewAIInc/crewAI/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/crewAIInc/crewAI/readme",
+      "file": "readme.txt",
+      "sha256": "3b866b40b1b23058e4fc3cc8ee6194a96bfa9b1d18c82724f8990fd0dd2814cf"
+    },
+    {
+      "url": "https://api.github.com/repos/crewAIInc/crewAI/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/crewAIInc/crewAI/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "357cc5eb0844409da333d7df0f9c181623a47bad59fe069c1d7b64071c2aa680"
+    }
+  ]
+}

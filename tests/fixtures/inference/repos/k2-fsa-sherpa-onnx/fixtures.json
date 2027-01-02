@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest",
+      "file": "k2-fsa-sherpa-onnx-releases-latest.json",
+      "sha256": "95caaff07ad7e4e4304e36bcbf290efb2cc864b9a7be87754447cad6358b9719"
+    },
+    {
+      "url": "https://api.github.com/repos/k2-fsa/sherpa-onnx",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/k2-fsa/sherpa-onnx",
+      "file": "repo.json",
+      "sha256": "66cbf086f47a8a5ae4d5f7b57f12fd59ca1a3df76ca635f8640060bb33f6aa0c"
+    },
+    {
+      "url": "https://api.github.com/repos/k2-fsa/sherpa-onnx/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/k2-fsa/sherpa-onnx/readme",
+      "file": "readme.txt",
+      "sha256": "ac1fc6b8ae73532c702c2265c50167b1519010e4dd56241bc78d4c369664148a"
+    },
+    {
+      "url": "https://api.github.com/repos/k2-fsa/sherpa-onnx/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/k2-fsa/sherpa-onnx/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "8e71ef6acb6db4c42317236f46c231647654480808c1edf601e7917fdd7f3b07"
+    }
+  ]
+}

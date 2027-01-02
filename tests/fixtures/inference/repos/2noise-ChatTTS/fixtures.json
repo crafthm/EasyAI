@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/2noise/ChatTTS/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/2noise/ChatTTS/releases/latest",
+      "file": "2noise-ChatTTS-releases-latest.json",
+      "sha256": "c62df5c3877f956c8963919c435e93e813cb0f86eb7f364819651276b8128a46"
+    },
+    {
+      "url": "https://api.github.com/repos/2noise/ChatTTS",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/2noise/ChatTTS",
+      "file": "repo.json",
+      "sha256": "dc82c53123eff64d19f455856306ce6baf990d744c056a9f6179aae8c0e1966e"
+    },
+    {
+      "url": "https://api.github.com/repos/2noise/ChatTTS/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/2noise/ChatTTS/readme",
+      "file": "readme.txt",
+      "sha256": "3447fe17c72a3250bd2dc55e2188247f3d52e1cac1a7f69fac955d022ff1ce01"
+    },
+    {
+      "url": "https://api.github.com/repos/2noise/ChatTTS/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/2noise/ChatTTS/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "d37f047d8763abd510108d4b777cb57f20173d3b85d88522af8d155bddb99785"
+    }
+  ]
+}

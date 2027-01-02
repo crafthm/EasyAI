@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/nomic-ai/gpt4all/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/nomic-ai/gpt4all/releases/latest",
+      "file": "nomic-ai-gpt4all-releases-latest.json",
+      "sha256": "875cd4e697ce4a4eec716c944182cc5eb0829183114f01cdfa8d5da79cd0c0aa"
+    },
+    {
+      "url": "https://api.github.com/repos/nomic-ai/gpt4all",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/nomic-ai/gpt4all",
+      "file": "repo.json",
+      "sha256": "2aa9d5047f4d35b32c6ca5e893d5159806374ed3b875e7473d5b5b02b6b79c4d"
+    },
+    {
+      "url": "https://api.github.com/repos/nomic-ai/gpt4all/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/nomic-ai/gpt4all/readme",
+      "file": "readme.txt",
+      "sha256": "7d4c9cbb1d20ffb1becbdef7b50ec47a3e45568fee76d5ff9da490018d685d04"
+    },
+    {
+      "url": "https://api.github.com/repos/nomic-ai/gpt4all/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/nomic-ai/gpt4all/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "629eb990bfa091cff991da03b71ccd574e04bf66e49cb0658c97c8eb5251842c"
+    }
+  ]
+}

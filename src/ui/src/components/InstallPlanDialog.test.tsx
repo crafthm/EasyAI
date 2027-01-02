@@ -27,6 +27,8 @@ const app: AppSummary = {
   version: null,
   managed: false,
   sourceUrl: 'https://github.com/yetone/magpie',
+  inferred: false,
+  unverified: false,
   methodId: null,
   methodKind: null,
   startable: false,
@@ -57,6 +59,7 @@ const plan: InstallPlan = {
   rejected: [],
   estimatedSize: null,
   needsElevation: false,
+  elevationCommands: [],
   advanced: true,
   existing: [],
   action: 'install',
@@ -156,4 +159,17 @@ describe('advanced opt-in visibility', () => {
       screen.queryByRole('checkbox', { name: /Allow advanced methods/ }),
     ).toBeNull()
   })
+
+  it('shows the elevated commands that will run', async () => {
+    vi.mocked(planInstall).mockResolvedValue({
+      ...plan,
+      needsElevation: true,
+      elevationCommands: ['sudo -n apt-get install -y demo'],
+    })
+    renderDialog()
+
+    expect(await screen.findByText('Elevation commands')).toBeTruthy()
+    expect(screen.getByText('sudo -n apt-get install -y demo')).toBeTruthy()
+  })
+
 })

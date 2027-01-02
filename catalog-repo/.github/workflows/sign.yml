@@ -1,0 +1,39 @@
+name: Sign catalog index
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install smoke harness from EasyAI
+        env:
+          EASYAI_REPO_URL: ${{ vars.EASYAI_REPO_URL }}
+        run: |
+          test -n "$EASYAI_REPO_URL"
+          cargo install --git "$EASYAI_REPO_URL" --no-default-features --features smoke --bin smoke
+      - name: Validate before signing
+        run: smoke lint recipes
+      - name: Build and sign index
+        env:
+          EASYAI_CATALOG_SIGNING_KEY: ${{ secrets.EASYAI_CATALOG_SIGNING_KEY }}
+        run: |
+          smoke catalog-index --recipes recipes --out index.json --signature index.json.sig
+          smoke catalog-verify index.json index.json.sig
+      - name: Commit signed index
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.json index.json.sig
+          if git diff --cached --quiet; then
+            echo "Index unchanged."
+          else
+            git commit -m "Update signed catalog index"
+            git push
+          fi

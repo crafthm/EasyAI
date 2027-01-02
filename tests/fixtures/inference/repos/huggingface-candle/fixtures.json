@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/huggingface/candle/releases/latest",
+      "status": 404,
+      "final_url": "https://api.github.com/repos/huggingface/candle/releases/latest",
+      "file": "huggingface-candle-releases-latest.json",
+      "sha256": "d9e37600354c1839f6b22cebde497e9d14750d2401a06c9a51b1619baf991613"
+    },
+    {
+      "url": "https://api.github.com/repos/huggingface/candle",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/candle",
+      "file": "repo.json",
+      "sha256": "28bf0f86a1d1a3133f7daa930d284e154baf93a358b1df7592492f4c8514dac0"
+    },
+    {
+      "url": "https://api.github.com/repos/huggingface/candle/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/candle/readme",
+      "file": "readme.txt",
+      "sha256": "415c1196c5964dde4eaa27764bc42a812bc20a8dc423c1266d60b51a42837fd5"
+    },
+    {
+      "url": "https://api.github.com/repos/huggingface/candle/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/candle/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "f98ca90182a9b943b28067855a58b437fae886937c617a50618bf4abbd19ad05"
+    },
+    {
+      "url": "https://api.github.com/repos/huggingface/candle/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/candle/commits/main",
+      "file": "commit.json",
+      "sha256": "d6e3c5970248967517c09c48363f0f97cf2109fd88585e5b69570c7f8adcd6eb"
+    }
+  ]
+}

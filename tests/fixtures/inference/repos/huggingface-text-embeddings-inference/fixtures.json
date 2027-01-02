@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/huggingface/text-embeddings-inference/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/text-embeddings-inference/releases/latest",
+      "file": "huggingface-text-embeddings-inference-releases-latest.json",
+      "sha256": "bb307df27a2c79e783f11656afaba3fda5d7e4913b8e62b5addab0c308bac76c"
+    },
+    {
+      "url": "https://api.github.com/repos/huggingface/text-embeddings-inference",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/text-embeddings-inference",
+      "file": "repo.json",
+      "sha256": "a2dc2eb74941ec06c4b2955e5ce6b47ab8515716acda4ec5dda1b9fbf37c4284"
+    },
+    {
+      "url": "https://api.github.com/repos/huggingface/text-embeddings-inference/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/text-embeddings-inference/readme",
+      "file": "readme.txt",
+      "sha256": "0157c6b8c09f04a1a20e2a161b03bece556e82fd43dba371fd22aa369418fd16"
+    },
+    {
+      "url": "https://api.github.com/repos/huggingface/text-embeddings-inference/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/text-embeddings-inference/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "d55707d3e4f0190a5dc235521a66d173a0f446deb06d6355161d1a4866dab570"
+    },
+    {
+      "url": "https://api.github.com/repos/huggingface/text-embeddings-inference/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/text-embeddings-inference/commits/main",
+      "file": "commit.json",
+      "sha256": "4179c0996f9af709263eb03a1bc9e0f57a87a6ee9d46270ea443ebea9b48c6d8"
+    }
+  ]
+}

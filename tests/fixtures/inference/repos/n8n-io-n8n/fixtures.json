@@ -1,0 +1,74 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/n8n-io/n8n/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/n8n-io/n8n/releases/latest",
+      "file": "n8n-io-n8n-releases-latest.json",
+      "sha256": "6c0f6fb0aed28555ab548fa9aa377261750b22916fe4498e713c8d65e7650a66"
+    },
+    {
+      "url": "https://api.github.com/repos/n8n-io/n8n",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/n8n-io/n8n",
+      "file": "repo.json",
+      "sha256": "8320c97b02e524df61dc4180908711c7b9e81fa6ec9891173d0abad36c789d7e"
+    },
+    {
+      "url": "https://api.github.com/repos/n8n-io/n8n/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/n8n-io/n8n/readme",
+      "file": "readme.txt",
+      "sha256": "2883ac16a971679a2b46fbedd2b8361fc3bde58388ac463a707ff66687a34225"
+    },
+    {
+      "url": "https://api.github.com/repos/n8n-io/n8n/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/n8n-io/n8n/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "95177871ea340cd9a35275cc70007efa1179e433a0e5ca41051e40f639fad577"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/n8n-io/n8n/master/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/n8n-io/n8n/master/package.json",
+      "file": "file-package.json",
+      "sha256": "7834748c15805e43abbae29cd09499b199cf7b472e798b7f227afdbe0cdc7b35"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/n8n-io/n8n/master/packages/cli/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/n8n-io/n8n/master/packages/cli/package.json",
+      "file": "file-packages__cli__package.json",
+      "sha256": "966e9e3b23b4edf096916a3f344161f64e440d411a21deaa28105c90496f0583"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/n8n-io/n8n/master/packages/core/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/n8n-io/n8n/master/packages/core/package.json",
+      "file": "file-packages__core__package.json",
+      "sha256": "a31b170976c8d566991312491fa78542d1b48c9de188bb62dcdb3405233e05b1"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/n8n-io/n8n/master/packages/nodes-base/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/n8n-io/n8n/master/packages/nodes-base/package.json",
+      "file": "file-packages__nodes-base__package.json",
+      "sha256": "cb7bcb2eb8f5256f092f6504e2ce711515394b801718b98b1beaae3e2c29d1a4"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/n8n-io/n8n/master/packages/packaging/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/n8n-io/n8n/master/packages/packaging/package.json",
+      "file": "file-packages__packaging__package.json",
+      "sha256": "43cf246f7a70ac2123cd3930144faafbe2b2d9e75ad703fa9d9de749f9fcdd9d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/n8n-io/n8n/master/packages/workflow/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/n8n-io/n8n/master/packages/workflow/package.json",
+      "file": "file-packages__workflow__package.json",
+      "sha256": "c68f5f7010444b70a1cab3dc94c60ae566522f2a1b5a85261bb572fa1d76d2de"
+    }
+  ]
+}

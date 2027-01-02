@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "generated_at": "2027-01-02T00:00:00Z",
+  "recipes": [
+    {
+      "id": "demo",
+      "path": "recipes/demo.json",
+      "sha256": "0e6d529bdd005375eabdaede120ae842ca31a09b07f5e45f63f27fc2ae847c35",
+      "source_url": "https://github.com/owner/demo",
+      "verified_scopes": []
+    }
+  ]
+}

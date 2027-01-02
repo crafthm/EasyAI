@@ -1,0 +1,46 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/OpenBMB/ChatDev/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/OpenBMB/ChatDev/releases/latest",
+      "file": "OpenBMB-ChatDev-releases-latest.json",
+      "sha256": "c305c3ed4f59ce394ab100a5fdc52dbae876d5cb7fa1384e2123fcdb07aed17b"
+    },
+    {
+      "url": "https://api.github.com/repos/OpenBMB/ChatDev",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/OpenBMB/ChatDev",
+      "file": "repo.json",
+      "sha256": "28289189e3378c6a8be5e35325fc04f619392c0fe51f6327559005e79ffe8ca8"
+    },
+    {
+      "url": "https://api.github.com/repos/OpenBMB/ChatDev/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/OpenBMB/ChatDev/readme",
+      "file": "readme.txt",
+      "sha256": "0f1bdd4ad88f9e2be3c05a1dd37670b11caaf8bf433eec1a862d44a872f48daf"
+    },
+    {
+      "url": "https://api.github.com/repos/OpenBMB/ChatDev/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/OpenBMB/ChatDev/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "428aa78e3fac1101b6b8e54556939626438c3fdf55c8825e468406854c93fb09"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenBMB/ChatDev/main/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/OpenBMB/ChatDev/main/package.json",
+      "file": "file-package.json",
+      "sha256": "f3949fe3dfbc571ddeec8b31c60cbfa465c12115197b5ec2149af298202db2e6"
+    },
+    {
+      "url": "https://api.github.com/repos/OpenBMB/ChatDev/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/OpenBMB/ChatDev/commits/main",
+      "file": "commit.json",
+      "sha256": "0fd8c9106e9efd391177298d73a7889e548518ac8af4dea5040898b085128f51"
+    }
+  ]
+}

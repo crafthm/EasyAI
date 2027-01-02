@@ -1,0 +1,72 @@
+{
+    "version": "1.9.6",
+    "description": "High-performance inference of OpenAI's Whisper automatic speech recognition (ASR) model",
+    "homepage": "https://github.com/ggml-org/whisper.cpp",
+    "license": "MIT",
+    "notes": [
+        "Whisper Model files are not included. You can download them here:",
+        "https://huggingface.co/ggerganov/whisper.cpp/tree/main"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip",
+            "hash": "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b",
+            "bin": [
+                "whisper-bench.exe",
+                "whisper-cli.exe",
+                "whisper-command.exe",
+                "whisper-lsp.exe",
+                "whisper-quantize.exe",
+                "whisper-server.exe",
+                "whisper-stream.exe",
+                "whisper-talk-llama.exe",
+                "whisper-vad-speech-segments.exe"
+            ]
+        },
+        "32bit": {
+            "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-Win32.zip",
+            "hash": "6758a64559eaf8a83e74b50040a234fb9a690c6e97190c1576216c90bbd8f7ec",
+            "bin": [
+                "whisper-bench.exe",
+                "whisper-cli.exe",
+                "whisper-command.exe",
+                "whisper-lsp.exe",
+                "whisper-quantize.exe",
+                "whisper-server.exe",
+                "whisper-stream.exe",
+                "whisper-talk-llama.exe",
+                "whisper-vad-speech-segments.exe"
+            ]
+        },
+        "arm64": {
+            "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-win-cpu-arm64.zip",
+            "hash": "4e522946827dcbc517d3cd7ee8d6cfe760e8143076924ac8513622694aa3ccfd",
+            "bin": [
+                "whisper-bench.exe",
+                "whisper-cli.exe",
+                "whisper-quantize.exe",
+                "whisper-server.exe",
+                "whisper-vad-speech-segments.exe"
+            ]
+        }
+    },
+    "extract_dir": "Release",
+    "checkver": {
+        "github": "https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest",
+        "jsonpath": "$..['tag_name', 'body']",
+        "regex": "\"v?(?<version>\\d+(?:\\.\\d+)+)\".*?\\(https://github\\.com/ggml-org/whisper\\.cpp/releases/tag/(?<build>b\\d+)\\)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/ggml-org/whisper.cpp/releases/download/$matchBuild/whisper-bin-x64.zip"
+            },
+            "32bit": {
+                "url": "https://github.com/ggml-org/whisper.cpp/releases/download/$matchBuild/whisper-bin-Win32.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/ggml-org/whisper.cpp/releases/download/$matchBuild/whisper-bin-win-cpu-arm64.zip"
+            }
+        }
+    }
+}

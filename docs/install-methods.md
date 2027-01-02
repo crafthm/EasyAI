@@ -393,7 +393,32 @@ rejected alternatives. The UI should show the method and why it was chosen.
 6. **For AI software specifically**, the highest-value additions are containers and portable
    bundles because they solve the Python/PyTorch/CUDA matrix that makes source installs painful.
 
-## 10. Sources
+## 10. Cross-platform lifecycle and discovery
+
+EasyAI targets Linux, macOS, and Windows. Platform differences are isolated in `src/platform.rs`:
+
+- **Process groups and signals:** Unix starts services in their own session/process group and stops
+  them with `SIGTERM`, escalating to `SIGKILL`; Windows creates a new process group and stops the
+  tree with `taskkill /T` (plus `/F` for a forced stop). PID liveness uses `kill(pid, 0)` on Unix
+  and `OpenProcess`/`GetExitCodeProcess` on Windows. macOS follows the Unix path.
+- **Permissions and elevation:** Unix checks executable permission bits and uses `sudo -n` when a
+  method requires elevation. Windows recognizes `.exe`/`.bat`/`.cmd`/`.com` and resolves bare
+  command names through `PATHEXT`; package managers raise their own UAC prompt, so no `sudo`
+  prefix is added. Unsupported disk-space queries report 0 instead of a wrong value.
+- **Start-command discovery:** Unix discovers executables by permission bit; Windows uses PATHEXT;
+  macOS `.app/Contents/MacOS` bundles are traversed like normal directories. Discovery still uses
+  `--help` subcommand vocabulary first, and keeps the executable itself as a low-confidence
+  candidate for GUI apps or binaries without usable help output. Anything that cannot be verified
+  stays unconfigured and the UI asks the user to supply and test a start command.
+- **Container updates and diagnostics:** Container installs record the resolved image digest;
+  update checks query the registry manifest (including anonymous Docker Hub token flow) and compare
+  digests. The detail page exposes container runtime status and recent logs for failure diagnosis.
+- **Uninstall:** winget and choco use native uninstall commands; flatpak/snap/deb/rpm/nix and
+  container cleanup are idempotent when the target is already absent. Desktop installer packages
+  (`dmg`, `msi`, `pkg`, `exe`, ...) are explicitly marked as manual uninstall in the preview unless
+  the recipe declares an uninstall command. Repeating uninstall after removal is a no-op.
+
+## 11. Sources
 
 - Ollama README (install script, installers, Docker, Homebrew):
   <https://github.com/ollama/ollama>

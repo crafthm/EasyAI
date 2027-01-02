@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/ggerganov/whisper.cpp/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/541269386/releases/latest",
+      "file": "ggerganov-whisper.cpp-releases-latest.json",
+      "sha256": "5edea2d69fb0b76dc9a932c2c4a51eec7524c6c1666772ebb38eb52d7302e67c"
+    },
+    {
+      "url": "https://api.github.com/repos/ggerganov/whisper.cpp",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/541269386",
+      "file": "repo.json",
+      "sha256": "704de32e50f14f3087fbdb9cf8b187c5217b30e0b7b149e7760230faab1e66b5"
+    },
+    {
+      "url": "https://api.github.com/repos/ggerganov/whisper.cpp/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/541269386/readme",
+      "file": "readme.txt",
+      "sha256": "bcfbdb9be1973009221c74a81c016f3707868ceb8cc0d931e49be9478e1600e6"
+    },
+    {
+      "url": "https://api.github.com/repos/ggerganov/whisper.cpp/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/541269386/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "9c7bd4db2d9cedc1ed8a2e4ecca90455d8020d9e44c90f9575c88999a5135c31"
+    }
+  ]
+}

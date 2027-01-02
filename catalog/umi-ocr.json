@@ -1,0 +1,84 @@
+{
+  "id": "umi-ocr",
+  "name": "Umi Ocr",
+  "description": "OCR software, free and offline. (Rapid)",
+  "glyph": "U",
+  "color": "linear-gradient(135deg, #ec4899, #db2777)",
+  "icon": "",
+  "draft": false,
+  "platforms": [
+    "windows-x86_64"
+  ],
+  "category": null,
+  "methods": [
+    {
+      "id": "scoop",
+      "kind": "package-manager",
+      "label": "Scoop",
+      "when": {
+        "os": [
+          "windows"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "gpu": [],
+        "runtime": [],
+        "manager": [
+          "scoop"
+        ],
+        "toolchain": [],
+        "min_ram_mb": null,
+        "min_disk_mb": null
+      },
+      "prefer": 70,
+      "advanced": false,
+      "elevation": false,
+      "version": {
+        "type": "registry",
+        "repo": null,
+        "command": null,
+        "package": "umi-ocr",
+        "image": null
+      },
+      "service": null,
+      "uninstall": {
+        "keep_paths": [],
+        "remove_paths": [],
+        "command": null,
+        "native": true
+      },
+      "size": null,
+      "source": null,
+      "image": null,
+      "package": {
+        "manager": "scoop",
+        "package": "umi-ocr",
+        "tap": "extras",
+        "version": null
+      },
+      "language": null,
+      "script": null,
+      "universal": null,
+      "usage": null
+    }
+  ],
+  "usage": {
+    "ui_url": null,
+    "website": "https://github.com/hiroi-sora/Umi-OCR",
+    "api": null,
+    "docs_url": null,
+    "cli": [
+      {
+        "id": null,
+        "label": "Run Umi-OCR",
+        "command": "Umi-OCR"
+      }
+    ],
+    "launch": null,
+    "inferred": false,
+    "source": null,
+    "confidence": null,
+    "notes": null
+  }
+}

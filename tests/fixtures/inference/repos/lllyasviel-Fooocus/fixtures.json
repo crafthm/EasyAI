@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/lllyasviel/Fooocus/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/lllyasviel/Fooocus/releases/latest",
+      "file": "lllyasviel-Fooocus-releases-latest.json",
+      "sha256": "30d0240e743020b947937b4f2e5317435af8ca1e5a4f3b3d49a7afb579d49e08"
+    },
+    {
+      "url": "https://api.github.com/repos/lllyasviel/Fooocus",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/lllyasviel/Fooocus",
+      "file": "repo.json",
+      "sha256": "08a42b3f41fb023b83c4345e19ce6a7228dbcefe91dd3a697ac985bdaa218f1d"
+    },
+    {
+      "url": "https://api.github.com/repos/lllyasviel/Fooocus/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/lllyasviel/Fooocus/readme",
+      "file": "readme.txt",
+      "sha256": "89e1efb0ef1245a6b2abc4db41d5b76e3179656f875db99675900dc477e067bf"
+    },
+    {
+      "url": "https://api.github.com/repos/lllyasviel/Fooocus/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/lllyasviel/Fooocus/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "93efcbc69d37fd1d1bc2ecd0b9c1ab5282c10d48c96e12676af12bbdcffef496"
+    }
+  ]
+}

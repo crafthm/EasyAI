@@ -1,0 +1,116 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/langgenius/dify/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/langgenius/dify/releases/latest",
+      "file": "langgenius-dify-releases-latest.json",
+      "sha256": "784fe4eedbe443becd8da63cfecd08d68dc4d89559b74434b38d92a86946a1ef"
+    },
+    {
+      "url": "https://api.github.com/repos/langgenius/dify",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/langgenius/dify",
+      "file": "repo.json",
+      "sha256": "7a4c31e08dad00b0cb4318681dc18836c9585fa34ec952cf3f233368e78c3b1e"
+    },
+    {
+      "url": "https://api.github.com/repos/langgenius/dify/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/langgenius/dify/readme",
+      "file": "readme.txt",
+      "sha256": "870c2cf014dfee6a48668bbe9ec640eefab7dfbe43d91065a3e02643b64e051a"
+    },
+    {
+      "url": "https://api.github.com/repos/langgenius/dify/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/langgenius/dify/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "2b2c8a607c0df7c1b4ae6c8c26171329268346bf08848ecfa38aff0eba57ea2d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/langgenius/dify/main/cli/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/langgenius/dify/main/cli/package.json",
+      "file": "file-cli__package.json",
+      "sha256": "c32477a79d3ca093d0d254d86aa80b90e90152c2ec4b1aac34e715368a3faf06"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/langgenius/dify/main/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/langgenius/dify/main/package.json",
+      "file": "file-package.json",
+      "sha256": "bc6c40c144bd1d8d705f5d2b4c375c121186db7d3e2c5efd86a5b4e8721593dc"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/contracts/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/contracts/package.json",
+      "file": "file-packages__contracts__package.json",
+      "sha256": "90eec4502557e97bd974b843cd8cb1f74626ca568079251f0e88074d82db4543"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/dev-proxy/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/dev-proxy/package.json",
+      "file": "file-packages__dev-proxy__package.json",
+      "sha256": "7f3a5ec96da854053fad9a04e6131d5295ae94d3850bcb568e355fa8bd47b80c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/dify-ui-docs/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/dify-ui-docs/package.json",
+      "file": "file-packages__dify-ui-docs__package.json",
+      "sha256": "7250e699302087a5b4184998e669180d3920951d47b223c98045601d61a21660"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/dify-ui/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/dify-ui/package.json",
+      "file": "file-packages__dify-ui__package.json",
+      "sha256": "26387abc9cedff268190d9ff92e4a17f4e129382b04ff1f7bcdf6d0a504cacb7"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/iconify-collections/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/iconify-collections/package.json",
+      "file": "file-packages__iconify-collections__package.json",
+      "sha256": "42cd4be3ad5d7f9db694eb264ae8cd37f28fba030cc6ce56e13992d0c36f8c8f"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/image-resources/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/image-resources/package.json",
+      "file": "file-packages__image-resources__package.json",
+      "sha256": "bda13f6c431e832c99358341d6caa417d7fda89867bd09845275ea45f9655d73"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/nuqs-jotai/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/nuqs-jotai/package.json",
+      "file": "file-packages__nuqs-jotai__package.json",
+      "sha256": "b156bfca7045c0fef1a18fe4232100dc16a425c458e8585d8b107418aeffbf7a"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/tooling/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/tooling/package.json",
+      "file": "file-packages__tooling__package.json",
+      "sha256": "cd8aca7c1a1abf726450338d413199a5190c242a2ec3e084294a2fc76a04823c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/tsconfig/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/langgenius/dify/main/packages/tsconfig/package.json",
+      "file": "file-packages__tsconfig__package.json",
+      "sha256": "defd07d9d32fac18f71fda41808011070b012242fecb283c60d6753ce2c80b68"
+    },
+    {
+      "url": "https://api.github.com/repos/langgenius/dify/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/langgenius/dify/commits/main",
+      "file": "commit.json",
+      "sha256": "6b562c1e45790d38c7d1a1ebfff350cae9be6a7607da37be25c438a58f51018b"
+    }
+  ]
+}

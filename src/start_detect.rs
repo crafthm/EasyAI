@@ -6,8 +6,7 @@
 //! flags), and verifies them in a bounded sandbox before anything is stored.
 
 use std::fs::{self, File};
-use std::io::{self, Read};
-use std::os::unix::process::CommandExt;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -16,6 +15,7 @@ use serde::Serialize;
 
 use crate::catalog::{DetachMode, HealthCheck};
 use crate::methods::{self, classify_early_exit, launch_executables, log_excerpt, EarlyExitKind};
+use crate::platform;
 
 const HELP_TIMEOUT: Duration = Duration::from_secs(2);
 const PROBE_DURATION: Duration = Duration::from_millis(1500);
@@ -126,14 +126,7 @@ pub(crate) fn capture_help(binary: &Path, args: &[String]) -> Option<String> {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    unsafe {
-        cmd.pre_exec(|| {
-            if libc::setsid() == -1 {
-                return Err(io::Error::last_os_error());
-            }
-            Ok(())
-        });
-    }
+    platform::detach_process_group(&mut cmd);
     let mut child = cmd.spawn().ok()?;
     let pid = child.id() as i32;
     let deadline = Instant::now() + HELP_TIMEOUT;
@@ -146,9 +139,7 @@ pub(crate) fn capture_help(binary: &Path, args: &[String]) -> Option<String> {
         }
     };
     if !finished {
-        unsafe {
-            libc::kill(-pid, libc::SIGKILL);
-        }
+        platform::terminate_process_group(pid, true);
         let _ = child.wait();
         return None;
     }
@@ -173,6 +164,16 @@ pub fn detect_candidates(install_dir: &Path, app_name: &str) -> Vec<StartCandida
             .to_string();
         let placeholder = format!("{{install_dir}}/{relative}");
         let Some(top_help) = capture_help(&binary, &[]) else {
+            // GUI apps and single-file binaries often ignore `--help`. Keep the
+            // executable itself as a low-confidence candidate for verification.
+            result.push(StartCandidate {
+                command: vec![placeholder],
+                health: HealthCheck::Process,
+                detach: DetachMode::Foreground,
+                confidence: "low".to_string(),
+                reason: "the executable itself; --help produced no usable output".to_string(),
+                stop_command: None,
+            });
             continue;
         };
         let top_flag = help_foreground_flag(&top_help);
@@ -360,24 +361,15 @@ pub fn verify_command(
         .stdin(Stdio::null())
         .stdout(output)
         .stderr(stderr);
-    unsafe {
-        cmd.pre_exec(|| {
-            if libc::setsid() == -1 {
-                return Err(io::Error::last_os_error());
-            }
-            Ok(())
-        });
-    }
+    platform::detach_process_group(&mut cmd);
     let mut child = cmd
         .spawn()
-        .map_err(|err| format!("Failed to run '{}': {err}", expanded[0]))?;
+        .map_err(|err| methods::command_error(&expanded[0], &err))?;
     let pid = child.id() as i32;
     let exited = methods::exited_during_grace(&mut child, PROBE_DURATION)
         .map_err(|err| format!("Failed to probe the start command: {err}"))?;
     if exited.is_none() {
-        unsafe {
-            libc::kill(-pid, libc::SIGKILL);
-        }
+        platform::terminate_process_group(pid, true);
     }
     let _ = child.wait();
 
@@ -436,6 +428,7 @@ FLAGS
     }
 
     #[test]
+    #[cfg(unix)]
     fn detection_finds_foreground_flags_in_subcommand_help() {
         use std::os::unix::fs::PermissionsExt;
 
@@ -474,6 +467,7 @@ fi\n",
     }
 
     #[test]
+    #[cfg(unix)]
     fn detects_a_multica_style_foreground_daemon() {
         use std::os::unix::fs::PermissionsExt;
 
@@ -541,6 +535,7 @@ esac\n",
     }
 
     #[test]
+    #[cfg(unix)]
     fn verification_explains_a_missing_daemon_prerequisite() {
         let status = std::process::Command::new("sh")
             .args(["-c", "exit 1"])
@@ -555,6 +550,7 @@ esac\n",
     }
 
     #[test]
+    #[cfg(unix)]
     fn verification_rejects_a_one_shot_help_cli() {
         let dir = std::env::temp_dir().join(format!("easyai-probe-cli-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -570,8 +566,7 @@ esac\n",
         permissions.set_mode(0o755);
         fs::set_permissions(&binary, permissions).unwrap();
 
-        let result =
-            verify_command(&vec![binary.to_string_lossy().to_string()], "/tmp", &dir).unwrap();
+        let result = verify_command(&[binary.to_string_lossy().to_string()], "/tmp", &dir).unwrap();
         assert!(!result.ok);
         assert!(result.reason.contains("one-shot"));
 
@@ -579,14 +574,60 @@ esac\n",
     }
 
     #[test]
+    #[cfg(unix)]
     fn verification_accepts_a_long_running_command() {
         let result = verify_command(
-            &vec!["sleep".to_string(), "5".to_string()],
+            &["sleep".to_string(), "5".to_string()],
             "/tmp",
             &std::env::temp_dir(),
         )
         .unwrap();
         assert!(result.ok);
         assert!(result.status.is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn keeps_a_low_confidence_candidate_for_an_executable_without_help() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir =
+            std::env::temp_dir().join(format!("easyai-start-detect-nohelp-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let binary = dir.join("demo");
+        fs::write(&binary, b"#!/bin/sh\nexit 0\n").unwrap();
+        let mut permissions = fs::metadata(&binary).unwrap().permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(&binary, permissions).unwrap();
+
+        let candidates = super::detect_candidates(&dir, "demo");
+        assert!(candidates.iter().any(|candidate| {
+            candidate.command == vec!["{install_dir}/demo".to_string()]
+                && candidate.confidence == "low"
+        }));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn finds_macos_app_bundle_executables() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir =
+            std::env::temp_dir().join(format!("easyai-start-detect-bundle-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("Demo.app/Contents/MacOS")).unwrap();
+        let binary = dir.join("Demo.app/Contents/MacOS/Demo");
+        fs::write(&binary, b"#!/bin/sh\n").unwrap();
+        let mut permissions = fs::metadata(&binary).unwrap().permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(&binary, permissions).unwrap();
+
+        let executables = crate::methods::launch_executables(&dir, "Demo");
+        assert!(executables
+            .iter()
+            .any(|path| path.ends_with("Demo.app/Contents/MacOS/Demo")));
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

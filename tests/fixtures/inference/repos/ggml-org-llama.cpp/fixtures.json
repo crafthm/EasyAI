@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest",
+      "file": "ggml-org-llama.cpp-releases-latest.json",
+      "sha256": "03c4a108c69367a6f2d4557a8f8673c70518f64257e27143766c6f327935d91c"
+    },
+    {
+      "url": "https://api.github.com/repos/ggml-org/llama.cpp",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/ggml-org/llama.cpp",
+      "file": "repo.json",
+      "sha256": "d601e587fd94e77344d8b88adc196d5884f70c94ac8a98b9cf004e60149ba4dd"
+    },
+    {
+      "url": "https://api.github.com/repos/ggml-org/llama.cpp/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/ggml-org/llama.cpp/readme",
+      "file": "readme.txt",
+      "sha256": "be153ae2e59848f7b4c8a61c5756bfb66900a1a397999ea20c4a3a1f815a39ff"
+    },
+    {
+      "url": "https://api.github.com/repos/ggml-org/llama.cpp/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/ggml-org/llama.cpp/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "ce02fde74a65b45e102c65e0900a8bbc896e38d096130c0a214e32cf93e45771"
+    }
+  ]
+}

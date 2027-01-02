@@ -232,6 +232,8 @@ pub struct InstallPlan {
     pub rejected: Vec<Rejection>,
     pub estimated_size: Option<u64>,
     pub needs_elevation: bool,
+    /// Commands that will run with elevation, shown before the user approves.
+    pub elevation_commands: Vec<String>,
     pub advanced: bool,
     pub existing: Vec<ExistingInstall>,
     pub action: String,
@@ -319,6 +321,7 @@ pub fn resolve(
         rejected,
         estimated_size: method.size,
         needs_elevation: method.elevation,
+        elevation_commands: crate::methods::planned_elevation_commands(method),
         advanced: method.advanced,
         existing: existing.to_vec(),
         action: action.to_string(),
@@ -584,6 +587,7 @@ mod tests {
             "rejected",
             "estimatedSize",
             "needsElevation",
+            "elevationCommands",
             "advanced",
             "existing",
             "action",
@@ -962,5 +966,39 @@ mod tests {
         }];
         let plan = resolve(&recipe, &profile(), &Preferences::default(), &existing).unwrap();
         assert_eq!(plan.action, "adopt");
+    }
+
+    #[test]
+    fn elevation_commands_are_shown_for_elevated_methods() {
+        let recipe = recipe(json!([{
+            "id": "apt",
+            "kind": "package-manager",
+            "elevation": true,
+            "prefer": 90,
+            "package": { "manager": "apt-get", "package": "demo" },
+            "version": { "type": "registry", "package": "demo" },
+            "uninstall": { "native": true }
+        }]));
+        let preferences = Preferences {
+            allow_elevation: true,
+            ..Preferences::default()
+        };
+        let plan = resolve(&recipe, &profile(), &preferences, &[]).unwrap();
+        assert!(plan.needs_elevation);
+        assert_eq!(plan.elevation_commands.len(), 1);
+        let command = &plan.elevation_commands[0];
+        assert!(command.contains("apt-get install -y demo"), "{command}");
+        #[cfg(unix)]
+        if !crate::platform::is_elevated() {
+            assert!(command.starts_with("sudo -n "), "{command}");
+        }
+    }
+
+    #[test]
+    fn methods_without_elevation_have_no_elevation_commands() {
+        let recipe = recipe(json!([release("release", 10)]));
+        let plan = resolve(&recipe, &profile(), &Preferences::default(), &[]).unwrap();
+        assert!(!plan.needs_elevation);
+        assert!(plan.elevation_commands.is_empty());
     }
 }

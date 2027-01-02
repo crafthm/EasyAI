@@ -1,0 +1,89 @@
+{
+  "id": "hf",
+  "name": "Hf",
+  "description": "Client library for huggingface.co hub",
+  "glyph": "H",
+  "color": "linear-gradient(135deg, #10b981, #0d9488)",
+  "icon": "",
+  "draft": false,
+  "platforms": [
+    "linux-aarch64",
+    "linux-x86_64",
+    "macos-aarch64",
+    "macos-x86_64"
+  ],
+  "category": null,
+  "methods": [
+    {
+      "id": "brew",
+      "kind": "package-manager",
+      "label": "Homebrew",
+      "when": {
+        "os": [
+          "linux",
+          "macos"
+        ],
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "gpu": [],
+        "runtime": [],
+        "manager": [
+          "brew"
+        ],
+        "toolchain": [],
+        "min_ram_mb": null,
+        "min_disk_mb": null
+      },
+      "prefer": 70,
+      "advanced": false,
+      "elevation": false,
+      "version": {
+        "type": "registry",
+        "repo": null,
+        "command": null,
+        "package": "hf",
+        "image": null
+      },
+      "service": null,
+      "uninstall": {
+        "keep_paths": [],
+        "remove_paths": [],
+        "command": null,
+        "native": true
+      },
+      "size": null,
+      "source": null,
+      "image": null,
+      "package": {
+        "manager": "brew",
+        "package": "hf",
+        "tap": null,
+        "version": null
+      },
+      "language": null,
+      "script": null,
+      "universal": null,
+      "usage": null
+    }
+  ],
+  "usage": {
+    "ui_url": null,
+    "website": "https://huggingface.co/docs/huggingface_hub/guides/cli",
+    "api": null,
+    "docs_url": null,
+    "cli": [
+      {
+        "id": null,
+        "label": "Run hf",
+        "command": "hf"
+      }
+    ],
+    "launch": null,
+    "inferred": false,
+    "source": null,
+    "confidence": null,
+    "notes": null
+  }
+}

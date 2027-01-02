@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/CherryHQ/cherry-studio/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/CherryHQ/cherry-studio/releases/latest",
+      "file": "CherryHQ-cherry-studio-releases-latest.json",
+      "sha256": "3e952d9d2be0239bf7a6be7cab1133101319b87ff44b9f944ff3ae6ff6cbf4c3"
+    },
+    {
+      "url": "https://api.github.com/repos/CherryHQ/cherry-studio",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/CherryHQ/cherry-studio",
+      "file": "repo.json",
+      "sha256": "06f2eb433792be63d98c853e6af34f1b3ce66b773ad865d0d52d3b5ca4a43192"
+    },
+    {
+      "url": "https://api.github.com/repos/CherryHQ/cherry-studio/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/CherryHQ/cherry-studio/readme",
+      "file": "readme.txt",
+      "sha256": "2fb9a7f0aebb5402bfa09a0a825a227857b015c5457e8a94180683b3cfb518de"
+    }
+  ]
+}

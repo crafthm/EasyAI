@@ -1,0 +1,78 @@
+{
+  "id": "nextchat",
+  "name": "NextChat",
+  "description": "Your versatile AI chat companion, compatible with leading LLMs.",
+  "glyph": "N",
+  "color": "linear-gradient(135deg, #8b5cf6, #d946ef)",
+  "icon": "",
+  "draft": false,
+  "platforms": [
+    "windows-x86_64"
+  ],
+  "category": null,
+  "methods": [
+    {
+      "id": "winget",
+      "kind": "package-manager",
+      "label": "WinGet",
+      "when": {
+        "os": [
+          "windows"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "gpu": [],
+        "runtime": [],
+        "manager": [
+          "winget"
+        ],
+        "toolchain": [],
+        "min_ram_mb": null,
+        "min_disk_mb": null
+      },
+      "prefer": 70,
+      "advanced": false,
+      "elevation": false,
+      "version": {
+        "type": "registry",
+        "repo": null,
+        "command": null,
+        "package": "NextChat.NextChat",
+        "image": null
+      },
+      "service": null,
+      "uninstall": {
+        "keep_paths": [],
+        "remove_paths": [],
+        "command": null,
+        "native": true
+      },
+      "size": null,
+      "source": null,
+      "image": null,
+      "package": {
+        "manager": "winget",
+        "package": "NextChat.NextChat",
+        "tap": null,
+        "version": null
+      },
+      "language": null,
+      "script": null,
+      "universal": null,
+      "usage": null
+    }
+  ],
+  "usage": {
+    "ui_url": null,
+    "website": "https://nextchat.dev/",
+    "api": null,
+    "docs_url": null,
+    "cli": [],
+    "launch": null,
+    "inferred": false,
+    "source": null,
+    "confidence": null,
+    "notes": null
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/sigoden/aichat",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/sigoden/aichat",
+      "file": "repo.json",
+      "sha256": "8072b169258abc67d32f45c12fa91fbd492f54a49b68372883b0716e75126b2f"
+    },
+    {
+      "url": "https://api.github.com/repos/sigoden/aichat/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/sigoden/aichat/readme",
+      "file": "readme.txt",
+      "sha256": "e7eecc08a1de568b1903f27bc5b8a7c147ce9f4c84ed3b735416e3dc3716289c"
+    },
+    {
+      "url": "https://api.github.com/repos/sigoden/aichat/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/sigoden/aichat/releases/latest",
+      "file": "sigoden-aichat-releases-latest.json",
+      "sha256": "fc0d9b7d496efb3c405d22eef3d87fe72867713b809b06edf8d5c19f5b2f5da4"
+    },
+    {
+      "url": "https://github.com/sigoden/aichat/releases/download/v0.30.0/aichat-v0.30.0-x86_64-unknown-linux-musl.tar.gz",
+      "file": "aichat-v0.30.0-x86_64-unknown-linux-musl.tar.gz",
+      "sha256": "6b0cc08c5ceb551dc52bfac2221752f82215be5908c70605d655e9b91ab1557c"
+    }
+  ]
+}

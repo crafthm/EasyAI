@@ -1,0 +1,88 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/danny-avila/LibreChat/releases/latest",
+      "status": 404,
+      "final_url": "https://api.github.com/repositories/600596928/releases/latest",
+      "file": "danny-avila-LibreChat-releases-latest.json",
+      "sha256": "d9e37600354c1839f6b22cebde497e9d14750d2401a06c9a51b1619baf991613"
+    },
+    {
+      "url": "https://api.github.com/repos/danny-avila/LibreChat",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/600596928",
+      "file": "repo.json",
+      "sha256": "9abde9213ea41bdc330dbe7b2c9f3f89539ecf555be65ce37379b418a2545059"
+    },
+    {
+      "url": "https://api.github.com/repos/danny-avila/LibreChat/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/600596928/readme",
+      "file": "readme.txt",
+      "sha256": "62357f0b4646a01a6b33d77336f7b61b3443b40076d0b0bf2c298cfec346aa81"
+    },
+    {
+      "url": "https://api.github.com/repos/danny-avila/LibreChat/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/600596928/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "967a249d5010c362c07409ae295d553079085edc33f4fc4d76e6482ab58d3fbb"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/package.json",
+      "file": "file-package.json",
+      "sha256": "2c1796ca76b2d746e29275a3187a387630f015c97e7afa0f22e9c6ba13970e0d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/packages/api/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/packages/api/package.json",
+      "file": "file-packages__api__package.json",
+      "sha256": "e669cf08c6db67338de9c5c0ad8ab92563a631f8067311df8d9b6817a99421cf"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/packages/channel-gateway/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/packages/channel-gateway/package.json",
+      "file": "file-packages__channel-gateway__package.json",
+      "sha256": "4cfa3d322dfe1b118de9ce18be786820d3f862ec7fa0479b42e10353147b8752"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/packages/chat/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/packages/chat/package.json",
+      "file": "file-packages__chat__package.json",
+      "sha256": "cd07087a89cfe3c7cdb7447568c6bf9dd2f328672014a65dcfe05b5aa9df6763"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/packages/client/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/packages/client/package.json",
+      "file": "file-packages__client__package.json",
+      "sha256": "7e43f3f02b112d92daee4c17cf4f5994e485180b0264b9107099d766d3c11772"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/packages/data-provider/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/packages/data-provider/package.json",
+      "file": "file-packages__data-provider__package.json",
+      "sha256": "ba520b183a08dafbabf77d1ec4a70fd8aec1b4d36c5f471eb35d3781a30fc52b"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/packages/data-schemas/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/danny-avila/LibreChat/main/packages/data-schemas/package.json",
+      "file": "file-packages__data-schemas__package.json",
+      "sha256": "4ee87a7f8ca28f6cc68e422d38eea28c08d87d5607f76b37e20562d4b0658bf6"
+    },
+    {
+      "url": "https://api.github.com/repos/danny-avila/LibreChat/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/600596928/commits/main",
+      "file": "commit.json",
+      "sha256": "024943f9e584a344b8dd125e51639e7b1f03f5d7cc5e340468eb16ffec91aac2"
+    }
+  ]
+}

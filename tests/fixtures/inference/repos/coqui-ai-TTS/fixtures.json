@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/coqui-ai/TTS/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/coqui-ai/TTS/releases/latest",
+      "file": "coqui-ai-TTS-releases-latest.json",
+      "sha256": "e27d7c8c48b02f2d2abd0dc45ef5c9455c3ca3fa9fa2c76bd7ac6d5c9eedbd21"
+    },
+    {
+      "url": "https://api.github.com/repos/coqui-ai/TTS",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/coqui-ai/TTS",
+      "file": "repo.json",
+      "sha256": "a1b5f73de25021ec60383a5e3a5303f9b9112108176353ca420c67442310f898"
+    },
+    {
+      "url": "https://api.github.com/repos/coqui-ai/TTS/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/coqui-ai/TTS/readme",
+      "file": "readme.txt",
+      "sha256": "3be56d1fa633aa71947b8f52788ac85a3603f0ad52abad4fe6710d60a5aa8314"
+    },
+    {
+      "url": "https://api.github.com/repos/coqui-ai/TTS/git/trees/dev?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/coqui-ai/TTS/git/trees/dev?recursive=1",
+      "file": "tree.json",
+      "sha256": "861fe9ba5cb11c8b49319b4606d9cd051c2a34abdace5290f3d97962027e2bff"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/hiyouga/LLaMA-Factory/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/646410686/releases/latest",
+      "file": "hiyouga-LLaMA-Factory-releases-latest.json",
+      "sha256": "d0259cb75996d70507101272f3339644bbc4fe27668c192638b368385e6b93fc"
+    },
+    {
+      "url": "https://api.github.com/repos/hiyouga/LLaMA-Factory",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/646410686",
+      "file": "repo.json",
+      "sha256": "1d5063de8dda586acce94cf145da5ad5aef525cf93489ae1389a180ca5985623"
+    },
+    {
+      "url": "https://api.github.com/repos/hiyouga/LlamaFactory/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/hiyouga/LlamaFactory/readme",
+      "file": "readme.txt",
+      "sha256": "19243b1760a480b0f5480373aaebe5043043cfa8f92f13ca6e98bfe36bc5c488"
+    },
+    {
+      "url": "https://api.github.com/repos/hiyouga/LlamaFactory/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/hiyouga/LlamaFactory/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "ae1cd7c321eba659068bdb1bd3a5368f3195318de3b3d387f95e389c818d140a"
+    },
+    {
+      "url": "https://api.github.com/repos/hiyouga/LlamaFactory/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/hiyouga/LlamaFactory/commits/main",
+      "file": "commit.json",
+      "sha256": "a83434477dc651d2a9c3ecbb07ff37e07fa298aac3b6d44816da83f071786a90"
+    }
+  ]
+}

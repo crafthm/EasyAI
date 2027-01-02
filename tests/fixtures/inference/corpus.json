@@ -1,0 +1,1330 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "ollama-ollama",
+      "repo": "ollama/ollama",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "go",
+        "release_format": "release-archive",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-script-https-ollama-com-install-sh",
+          "release-linux-aarch64-tar-zst",
+          "release-linux-aarch64-tar-zst-2",
+          "release-linux-x86_64-tar-zst",
+          "release-linux-x86_64-tar-zst-2",
+          "release-linux-x86_64-tar-zst-3",
+          "release-macos-x86_64-tgz",
+          "release-macos-x86_64-zip",
+          "release-windows-aarch64-zip",
+          "release-windows-x86_64-zip",
+          "release-windows-x86_64-zip-2",
+          "release-windows-x86_64-zip-3"
+        ]
+      }
+    },
+    {
+      "id": "danielmiessler-fabric",
+      "repo": "danielmiessler/fabric",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "go",
+        "release_format": "release-archive",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-brew-fabric-ai",
+          "readme-container-ghcr-io-ksylvan-fabric-v1-4-305",
+          "readme-container-kayvan-fabric-latest",
+          "readme-scoop-fabric-ai",
+          "readme-script-https-raw-githubusercontent-com-danielmiessler-fabric-main-scripts-installer-install-sh",
+          "readme-script-https-raw-githubusercontent-com-danielmiessler-fabric-refs-heads-main-completions-setup-completions-sh",
+          "readme-winget-danielmiessler-fabric",
+          "release-linux-aarch64-tar-gz",
+          "release-linux-x86_64-tar-gz",
+          "release-linux-x86_64-tar-gz-2",
+          "release-macos-aarch64-tar-gz",
+          "release-macos-x86_64-tar-gz",
+          "release-windows-aarch64-zip",
+          "release-windows-x86_64-zip",
+          "release-windows-x86_64-zip-2"
+        ]
+      }
+    },
+    {
+      "id": "k8sgpt-ai-k8sgpt",
+      "repo": "k8sgpt-ai/k8sgpt",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "go",
+        "release_format": "release-archive",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-brew-k8sgpt",
+          "release-linux-aarch64-tar-gz",
+          "release-linux-x86_64-tar-gz",
+          "release-linux-x86_64-tar-gz-2",
+          "release-macos-aarch64-tar-gz",
+          "release-macos-x86_64-tar-gz",
+          "release-windows-aarch64-zip",
+          "release-windows-x86_64-zip",
+          "release-windows-x86_64-zip-2",
+          "universal-linux-aarch64-deb",
+          "universal-linux-aarch64-rpm",
+          "universal-linux-x86_64-deb",
+          "universal-linux-x86_64-rpm"
+        ]
+      }
+    },
+    {
+      "id": "weaviate-weaviate",
+      "repo": "weaviate/weaviate",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "go",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-docker-compose-yml",
+          "readme-pip-weaviate-client",
+          "release-linux-aarch64-tar-gz",
+          "release-linux-x86_64-tar-gz",
+          "release-macos-x86_64-zip"
+        ]
+      }
+    },
+    {
+      "id": "go-skynet-LocalAI",
+      "repo": "go-skynet/LocalAI",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "go",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-docker-compose-yaml",
+          "readme-container-localai-localai-latest-gpu-nvidia-cuda-13",
+          "readme-script-https-localai-io-install-sh",
+          "release-macos-aarch64-zip",
+          "release-windows-x86_64-zip",
+          "universal-linux-aarch64-appimage",
+          "universal-linux-x86_64-appimage"
+        ]
+      }
+    },
+    {
+      "id": "mudler-LocalAGI",
+      "repo": "mudler/LocalAGI",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "go",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-docker-compose-amd-yaml",
+          "readme-compose-docker-compose-intel-yaml",
+          "readme-compose-docker-compose-nvidia-yaml",
+          "readme-compose-docker-compose-yaml"
+        ]
+      }
+    },
+    {
+      "id": "songquanpeng-one-api",
+      "repo": "songquanpeng/one-api",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "go",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-docker-compose-yml"
+        ]
+      }
+    },
+    {
+      "id": "Calcium-Ion-new-api",
+      "repo": "Calcium-Ion/new-api",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "go",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-docker-compose-yml",
+          "readme-container-calciumion-new-api-latest"
+        ]
+      }
+    },
+    {
+      "id": "ggml-org-llama.cpp",
+      "repo": "ggml-org/llama.cpp",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "cpp",
+        "release_format": "release-archive",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-script-https-llama-app-install-sh"
+        ]
+      }
+    },
+    {
+      "id": "ggerganov-whisper.cpp",
+      "repo": "ggerganov/whisper.cpp",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "cpp",
+        "release_format": "release-archive",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-container-ghcr-io-ggml-org-whisper-cpp-main-vulkan"
+        ]
+      }
+    },
+    {
+      "id": "Mozilla-Ocho-llamafile",
+      "repo": "Mozilla-Ocho/llamafile",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "cpp",
+        "release_format": "release-binary",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "nomic-ai-gpt4all",
+      "repo": "nomic-ai/gpt4all",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "cpp",
+        "release_format": "release-installer",
+        "service_shape": "gui",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-gpt4all"
+        ]
+      }
+    },
+    {
+      "id": "rhasspy-piper",
+      "repo": "rhasspy/piper",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "cpp",
+        "release_format": "release-archive",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "release-linux-aarch64-tar-gz",
+          "release-linux-x86_64-tar-gz",
+          "release-linux-x86_64-tar-gz-2",
+          "release-macos-aarch64-tar-gz",
+          "release-macos-x86_64-tar-gz",
+          "release-windows-x86_64-zip"
+        ]
+      }
+    },
+    {
+      "id": "k2-fsa-sherpa-onnx",
+      "repo": "k2-fsa/sherpa-onnx",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "cpp",
+        "release_format": "release-archive",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "Tencent-ncnn",
+      "repo": "Tencent/ncnn",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "cpp",
+        "release_format": "release-archive",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-pnnx",
+          "release-macos-x86_64-zip",
+          "release-macos-x86_64-zip-2",
+          "release-macos-x86_64-zip-3",
+          "release-macos-x86_64-zip-4",
+          "release-macos-x86_64-zip-5",
+          "release-macos-x86_64-zip-6",
+          "release-windows-x86_64-zip",
+          "release-windows-x86_64-zip-10",
+          "release-windows-x86_64-zip-2",
+          "release-windows-x86_64-zip-3",
+          "release-windows-x86_64-zip-4",
+          "release-windows-x86_64-zip-5",
+          "release-windows-x86_64-zip-6",
+          "release-windows-x86_64-zip-7",
+          "release-windows-x86_64-zip-8",
+          "release-windows-x86_64-zip-9"
+        ]
+      }
+    },
+    {
+      "id": "alibaba-MNN",
+      "repo": "alibaba/MNN",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "cpp",
+        "release_format": "release-archive",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "release-linux-x86_64-zip",
+          "release-macos-x86_64-zip",
+          "release-windows-x86_64-zip"
+        ]
+      }
+    },
+    {
+      "id": "tesseract-ocr-tesseract",
+      "repo": "tesseract-ocr/tesseract",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "cpp",
+        "release_format": "pure-source",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "sigoden-aichat",
+      "repo": "sigoden/aichat",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "rust",
+        "release_format": "release-archive",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-brew-aichat",
+          "readme-scoop-aichat",
+          "release-linux-aarch64-tar-gz",
+          "release-linux-x86_64-tar-gz",
+          "release-linux-x86_64-tar-gz-2",
+          "release-macos-aarch64-tar-gz",
+          "release-macos-x86_64-tar-gz",
+          "release-windows-aarch64-zip",
+          "release-windows-x86_64-zip",
+          "release-windows-x86_64-zip-2"
+        ],
+        "launch": "{install_dir}/aichat"
+      }
+    },
+    {
+      "id": "EricLBuehler-mistral.rs",
+      "repo": "EricLBuehler/mistral.rs",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "rust",
+        "release_format": "pure-source",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-script-https-mistralrs-dev-install-sh",
+          "release-linux-aarch64-tar-gz",
+          "release-linux-aarch64-tar-gz-10",
+          "release-linux-aarch64-tar-gz-11",
+          "release-linux-aarch64-tar-gz-12",
+          "release-linux-aarch64-tar-gz-13",
+          "release-linux-aarch64-tar-gz-14",
+          "release-linux-aarch64-tar-gz-2",
+          "release-linux-aarch64-tar-gz-3",
+          "release-linux-aarch64-tar-gz-4",
+          "release-linux-aarch64-tar-gz-5",
+          "release-linux-aarch64-tar-gz-6",
+          "release-linux-aarch64-tar-gz-7",
+          "release-linux-aarch64-tar-gz-8",
+          "release-linux-aarch64-tar-gz-9",
+          "release-linux-x86_64-tar-gz",
+          "release-linux-x86_64-tar-gz-10",
+          "release-linux-x86_64-tar-gz-11",
+          "release-linux-x86_64-tar-gz-12",
+          "release-linux-x86_64-tar-gz-13",
+          "release-linux-x86_64-tar-gz-14",
+          "release-linux-x86_64-tar-gz-15",
+          "release-linux-x86_64-tar-gz-16",
+          "release-linux-x86_64-tar-gz-17",
+          "release-linux-x86_64-tar-gz-18",
+          "release-linux-x86_64-tar-gz-19",
+          "release-linux-x86_64-tar-gz-2",
+          "release-linux-x86_64-tar-gz-20",
+          "release-linux-x86_64-tar-gz-21",
+          "release-linux-x86_64-tar-gz-22",
+          "release-linux-x86_64-tar-gz-23",
+          "release-linux-x86_64-tar-gz-24",
+          "release-linux-x86_64-tar-gz-25",
+          "release-linux-x86_64-tar-gz-3",
+          "release-linux-x86_64-tar-gz-4",
+          "release-linux-x86_64-tar-gz-5",
+          "release-linux-x86_64-tar-gz-6",
+          "release-linux-x86_64-tar-gz-7",
+          "release-linux-x86_64-tar-gz-8",
+          "release-linux-x86_64-tar-gz-9",
+          "release-macos-aarch64-tar-gz",
+          "release-windows-x86_64-zip"
+        ]
+      }
+    },
+    {
+      "id": "huggingface-text-embeddings-inference",
+      "repo": "huggingface/text-embeddings-inference",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "rust",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-brew-text-embeddings-inference",
+          "readme-container-build",
+          "readme-container-ghcr-io-huggingface-text-embeddings-inference-cuda-1-10"
+        ]
+      }
+    },
+    {
+      "id": "qdrant-qdrant",
+      "repo": "qdrant/qdrant",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "rust",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "release-linux-aarch64-tar-gz",
+          "release-linux-x86_64-tar-gz",
+          "release-linux-x86_64-tar-gz-2",
+          "release-macos-aarch64-tar-gz",
+          "release-macos-x86_64-tar-gz",
+          "release-windows-x86_64-zip",
+          "universal-linux-x86_64-appimage",
+          "universal-linux-x86_64-deb"
+        ]
+      }
+    },
+    {
+      "id": "huggingface-candle",
+      "repo": "huggingface/candle",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "rust",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "rustformers-llm",
+      "repo": "rustformers/llm",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "rust",
+        "release_format": "release-archive",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "release-windows-x86_64-zip"
+        ]
+      }
+    },
+    {
+      "id": "chroma-core-chroma",
+      "repo": "chroma-core/chroma",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "rust",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-chromadb"
+        ]
+      }
+    },
+    {
+      "id": "comfyanonymous-ComfyUI",
+      "repo": "comfyanonymous/ComfyUI",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "release-installer",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "portable-windows-aarch64-7z",
+          "portable-windows-x86_64-7z",
+          "portable-windows-x86_64-7z-2",
+          "portable-windows-x86_64-7z-3",
+          "portable-windows-x86_64-7z-4",
+          "readme-pip-comfy-cli"
+        ]
+      }
+    },
+    {
+      "id": "AUTOMATIC1111-stable-diffusion-webui",
+      "repo": "AUTOMATIC1111/stable-diffusion-webui",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "vllm-project-vllm",
+      "repo": "vllm-project/vllm",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "BerriAI-litellm",
+      "repo": "BerriAI/litellm",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "oobabooga-text-generation-webui",
+      "repo": "oobabooga/text-generation-webui",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "portable-linux-aarch64-tar-gz",
+          "portable-linux-x86_64-tar-gz",
+          "portable-linux-x86_64-tar-gz-2",
+          "portable-linux-x86_64-tar-gz-3",
+          "portable-linux-x86_64-tar-gz-4",
+          "portable-linux-x86_64-tar-gz-5",
+          "portable-linux-x86_64-tar-gz-6",
+          "portable-linux-x86_64-tar-gz-7",
+          "portable-linux-x86_64-tar-gz-8",
+          "portable-macos-aarch64-tar-gz",
+          "portable-macos-x86_64-tar-gz",
+          "portable-windows-x86_64-zip",
+          "portable-windows-x86_64-zip-2",
+          "portable-windows-x86_64-zip-3",
+          "portable-windows-x86_64-zip-4",
+          "portable-windows-x86_64-zip-5",
+          "portable-windows-x86_64-zip-6",
+          "portable-windows-x86_64-zip-7",
+          "portable-windows-x86_64-zip-8",
+          "readme-compose-docker-amd-docker-compose-yml",
+          "readme-pip-torch"
+        ]
+      }
+    },
+    {
+      "id": "lllyasviel-Fooocus",
+      "repo": "lllyasviel/Fooocus",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-torch"
+        ]
+      }
+    },
+    {
+      "id": "invoke-ai-InvokeAI",
+      "repo": "invoke-ai/InvokeAI",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "gradio-app-gradio",
+      "repo": "gradio-app/gradio",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-gradio"
+        ]
+      }
+    },
+    {
+      "id": "streamlit-streamlit",
+      "repo": "streamlit/streamlit",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "openai-openai-python",
+      "repo": "openai/openai-python",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-openai"
+        ]
+      }
+    },
+    {
+      "id": "microsoft-autogen",
+      "repo": "microsoft/autogen",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-autogen-agentchat",
+          "readme-pip-autogenstudio"
+        ]
+      }
+    },
+    {
+      "id": "stanfordnlp-dspy",
+      "repo": "stanfordnlp/dspy",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-dspy"
+        ]
+      }
+    },
+    {
+      "id": "crewAIInc-crewAI",
+      "repo": "crewAIInc/crewAI",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-npm-skills",
+          "readme-script-https-astral-sh-uv-install-sh",
+          "readme-uv-crewai"
+        ]
+      }
+    },
+    {
+      "id": "unslothai-unsloth",
+      "repo": "unslothai/unsloth",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-script-https-astral-sh-uv-install-sh",
+          "readme-script-https-raw-githubusercontent-com-unslothai-unsloth-main-scripts-uninstall-sh",
+          "readme-script-https-unsloth-ai-install-sh",
+          "readme-winget-astral-sh-uv",
+          "readme-winget-python-python-3-13",
+          "universal-linux-aarch64-deb",
+          "universal-linux-x86_64-appimage",
+          "universal-linux-x86_64-deb"
+        ]
+      }
+    },
+    {
+      "id": "axolotl-ai-cloud-axolotl",
+      "repo": "axolotl-ai-cloud/axolotl",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-container-axolotlai-axolotl-main-latest",
+          "readme-script-https-astral-sh-uv-install-sh"
+        ]
+      }
+    },
+    {
+      "id": "hiyouga-LLaMA-Factory",
+      "repo": "hiyouga/LLaMA-Factory",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "http-service",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-docker-docker-cuda-docker-compose-yml",
+          "readme-container-build",
+          "readme-container-hiyouga-llamafactory-latest",
+          "readme-container-llamafactory-latest",
+          "readme-container-quay-io-ascend-llamafactory-latest-910b-ubuntu",
+          "readme-pip-bitsandbytes",
+          "readme-pip-rocm-bootstrap",
+          "readme-pip-torch"
+        ]
+      }
+    },
+    {
+      "id": "deepseek-ai-DeepSeek-V3",
+      "repo": "deepseek-ai/DeepSeek-V3",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "model",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "QwenLM-Qwen2.5",
+      "repo": "QwenLM/Qwen2.5",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "model",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "2noise-ChatTTS",
+      "repo": "2noise/ChatTTS",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "http-service",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-chattts",
+          "readme-pip-flash-attn",
+          "readme-pip-safetensors"
+        ]
+      }
+    },
+    {
+      "id": "fishaudio-fish-speech",
+      "repo": "fishaudio/fish-speech",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "cli",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "OpenBMB-ChatDev",
+      "repo": "OpenBMB/ChatDev",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "cli",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-compose-yml"
+        ]
+      }
+    },
+    {
+      "id": "modelscope-ms-swift",
+      "repo": "modelscope/ms-swift",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "cli",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": [
+          "readme-npm-modelscope-trainbench"
+        ]
+      }
+    },
+    {
+      "id": "PaddlePaddle-PaddleOCR",
+      "repo": "PaddlePaddle/PaddleOCR",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "release-archive",
+        "service_shape": "cli",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "ultralytics-ultralytics",
+      "repo": "ultralytics/ultralytics",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-ultralytics"
+        ]
+      }
+    },
+    {
+      "id": "FlagOpen-FlagEmbedding",
+      "repo": "FlagOpen/FlagEmbedding",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-flagembedding"
+        ]
+      }
+    },
+    {
+      "id": "binary-husky-gpt_academic",
+      "repo": "binary-husky/gpt_academic",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "http-service",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-docker-compose-yml",
+          "readme-pip-bitsandbyte",
+          "readme-pip-peft"
+        ]
+      }
+    },
+    {
+      "id": "zhayujie-chatgpt-on-wechat",
+      "repo": "zhayujie/chatgpt-on-wechat",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "service",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-docker-docker-compose-yml"
+        ]
+      }
+    },
+    {
+      "id": "coqui-ai-TTS",
+      "repo": "coqui-ai/TTS",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-tts"
+        ]
+      }
+    },
+    {
+      "id": "SYSTRAN-faster-whisper",
+      "repo": "SYSTRAN/faster-whisper",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-faster-whisper",
+          "readme-pip-nvidia-cublas-cu12"
+        ]
+      }
+    },
+    {
+      "id": "openai-whisper",
+      "repo": "openai/whisper",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-brew-ffmpeg",
+          "readme-choco-ffmpeg",
+          "readme-pip-openai-whisper",
+          "readme-pip-setuptools-rust",
+          "readme-scoop-ffmpeg"
+        ]
+      }
+    },
+    {
+      "id": "facebookresearch-segment-anything",
+      "repo": "facebookresearch/segment-anything",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-pip-opencv-python"
+        ]
+      }
+    },
+    {
+      "id": "huggingface-huggingface_hub",
+      "repo": "huggingface/huggingface_hub",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "pure-source",
+        "service_shape": "library",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-script-https-hf-co-cli-install-sh"
+        ]
+      }
+    },
+    {
+      "id": "open-webui-open-webui",
+      "repo": "open-webui/open-webui",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-container-ghcr-io-open-webui-open-webui-main",
+          "readme-pip-open-webui"
+        ]
+      }
+    },
+    {
+      "id": "langgenius-dify",
+      "repo": "langgenius/dify",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "python",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-docker-docker-compose-yaml"
+        ]
+      }
+    },
+    {
+      "id": "FlowiseAI-Flowise",
+      "repo": "FlowiseAI/Flowise",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "node",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-metrics-otel-compose-yaml",
+          "readme-container-build",
+          "readme-npm-flowise"
+        ]
+      }
+    },
+    {
+      "id": "n8n-io-n8n",
+      "repo": "n8n-io/n8n",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "node",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "release-linux-aarch64-tar-gz"
+        ]
+      }
+    },
+    {
+      "id": "lobehub-lobe-chat",
+      "repo": "lobehub/lobe-chat",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "node",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-docker-compose-deploy-docker-compose-yml",
+          "release-macos-aarch64-zip",
+          "release-macos-x86_64-zip",
+          "universal-linux-x86_64-appimage",
+          "universal-linux-x86_64-deb",
+          "universal-linux-x86_64-rpm",
+          "universal-linux-x86_64-snap"
+        ]
+      }
+    },
+    {
+      "id": "danny-avila-LibreChat",
+      "repo": "danny-avila/LibreChat",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "node",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": []
+      }
+    },
+    {
+      "id": "Mintplex-Labs-anything-llm",
+      "repo": "Mintplex-Labs/anything-llm",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "node",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "universal-linux-aarch64-appimage",
+          "universal-linux-x86_64-appimage"
+        ]
+      }
+    },
+    {
+      "id": "labring-FastGPT",
+      "repo": "labring/FastGPT",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "node",
+        "release_format": "container",
+        "service_shape": "http-service",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": [
+          "readme-compose-deploy-dev-docker-compose-yml"
+        ]
+      }
+    },
+    {
+      "id": "Janhq-jan",
+      "repo": "Janhq/jan",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "node",
+        "release_format": "release-installer",
+        "service_shape": "gui",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "release-macos-aarch64-zip",
+          "release-macos-x86_64-zip",
+          "universal-linux-x86_64-appimage",
+          "universal-linux-x86_64-deb"
+        ]
+      }
+    },
+    {
+      "id": "CherryHQ-cherry-studio",
+      "repo": "CherryHQ/cherry-studio",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "node",
+        "release_format": "release-installer",
+        "service_shape": "gui",
+        "readme_style": "chinese"
+      },
+      "expect": {
+        "methods": [
+          "release-macos-aarch64-zip",
+          "release-macos-x86_64-zip",
+          "universal-linux-aarch64-appimage",
+          "universal-linux-aarch64-deb",
+          "universal-linux-aarch64-rpm",
+          "universal-linux-x86_64-appimage",
+          "universal-linux-x86_64-deb",
+          "universal-linux-x86_64-rpm"
+        ]
+      }
+    },
+    {
+      "id": "continuedev-continue",
+      "repo": "continuedev/continue",
+      "platform": "linux-x86_64",
+      "dimensions": {
+        "language": "node",
+        "release_format": "pure-source",
+        "service_shape": "cli",
+        "readme_style": "english"
+      },
+      "expect": {
+        "methods": [
+          "npm"
+        ]
+      }
+    }
+  ],
+  "start_cases": [
+    {
+      "id": "serve-plain",
+      "app_name": "tool",
+      "script": "start/serve_plain.sh",
+      "expect": {
+        "top_command": [
+          "{install_dir}/tool",
+          "serve"
+        ],
+        "health": "process",
+        "detach": "foreground"
+      }
+    },
+    {
+      "id": "serve-foreground",
+      "app_name": "tool",
+      "script": "start/serve_foreground.sh",
+      "expect": {
+        "top_command": [
+          "{install_dir}/tool",
+          "serve",
+          "--foreground"
+        ],
+        "health": "process",
+        "detach": "foreground"
+      }
+    },
+    {
+      "id": "daemon-foreground",
+      "app_name": "tool",
+      "script": "start/daemon_foreground.sh",
+      "expect": {
+        "top_command": [
+          "{install_dir}/tool",
+          "daemon",
+          "start",
+          "--foreground"
+        ],
+        "health": "exec-output",
+        "detach": "foreground"
+      }
+    },
+    {
+      "id": "daemon-detached",
+      "app_name": "tool",
+      "script": "start/daemon_detached.sh",
+      "expect": {
+        "command": [
+          "{install_dir}/tool",
+          "daemon",
+          "start"
+        ],
+        "health": "exec-output",
+        "detach": "daemonize",
+        "stop_command": [
+          "{install_dir}/tool",
+          "daemon",
+          "stop"
+        ]
+      }
+    },
+    {
+      "id": "one-shot",
+      "app_name": "tool",
+      "script": "start/one_shot.sh",
+      "expect": {
+        "top_command": [
+          "{install_dir}/tool"
+        ],
+        "health": "process",
+        "detach": "foreground"
+      }
+    }
+  ]
+}

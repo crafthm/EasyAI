@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/Calcium-Ion/new-api/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/717197250/releases/latest",
+      "file": "Calcium-Ion-new-api-releases-latest.json",
+      "sha256": "c0a720d147c51250b498122024f71ddc12f9a00429dc0212510737a6ae452998"
+    },
+    {
+      "url": "https://api.github.com/repos/Calcium-Ion/new-api",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/717197250",
+      "file": "repo.json",
+      "sha256": "abe996cfc2a5f37e7b129645dd2fc425c64a5889a71c75047200b6fcade74bb7"
+    },
+    {
+      "url": "https://api.github.com/repos/Calcium-Ion/new-api/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/717197250/readme",
+      "file": "readme.txt",
+      "sha256": "27205e1f7eb7e3ba75185044f2d108850bb33a953b4fbd46cf1b5a309dd1758d"
+    },
+    {
+      "url": "https://api.github.com/repos/Calcium-Ion/new-api/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/717197250/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "4fe7dad91b3fdf0c18926ae4d739bc8de9d75079ffad02d755225f21d83bd4a5"
+    },
+    {
+      "url": "https://api.github.com/repos/Calcium-Ion/new-api/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/717197250/commits/main",
+      "file": "commit.json",
+      "sha256": "c78eafae7c54a9b9439fd849f581983e326b9264e2f0d3a80a577434199f41c1"
+    }
+  ]
+}

@@ -39,10 +39,14 @@ jobs:
         run: cargo test --lib
       - name: Smoke harness unit tests
         run: cargo test --no-default-features --features smoke --bin smoke
+      - name: Inference corpus regression
+        run: cargo run --no-default-features --features smoke --bin smoke -- infer
       - name: Smoke harness integration tests
         run: cargo test --no-default-features --features smoke --test '*'
       - name: Recipe schema lint
         run: cargo run --no-default-features --features smoke --bin smoke -- lint catalog
+      - name: Pinned catalog signature fixture
+        run: cargo run --no-default-features --features smoke --bin smoke -- catalog-verify tests/fixtures/signed_catalog/index.json tests/fixtures/signed_catalog/index.json.sig
 
   frontend:
     runs-on: ubuntu-24.04

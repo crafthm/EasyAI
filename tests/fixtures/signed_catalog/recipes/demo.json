@@ -1,0 +1,37 @@
+{
+  "id": "demo",
+  "name": "Demo",
+  "description": "Demo long-tail app",
+  "platforms": [
+    "linux-x86_64"
+  ],
+  "methods": [
+    {
+      "id": "brew",
+      "kind": "package-manager",
+      "when": {
+        "os": [
+          "linux"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "manager": [
+          "brew"
+        ]
+      },
+      "package": {
+        "manager": "brew",
+        "package": "demo",
+        "executable": "demo"
+      },
+      "version": {
+        "type": "brew",
+        "package": "demo"
+      },
+      "uninstall": {
+        "native": true
+      }
+    }
+  ]
+}

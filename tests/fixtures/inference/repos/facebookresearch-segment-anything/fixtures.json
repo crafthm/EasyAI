@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/facebookresearch/segment-anything/releases/latest",
+      "status": 404,
+      "final_url": "https://api.github.com/repos/facebookresearch/segment-anything/releases/latest",
+      "file": "facebookresearch-segment-anything-releases-latest.json",
+      "sha256": "d9e37600354c1839f6b22cebde497e9d14750d2401a06c9a51b1619baf991613"
+    },
+    {
+      "url": "https://api.github.com/repos/facebookresearch/segment-anything",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/facebookresearch/segment-anything",
+      "file": "repo.json",
+      "sha256": "80244ba1e70661093e25e9a5512292d50f8d0d089db434a8289594ea13b4a3e7"
+    },
+    {
+      "url": "https://api.github.com/repos/facebookresearch/segment-anything/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/facebookresearch/segment-anything/readme",
+      "file": "readme.txt",
+      "sha256": "cab2c4900910c9e4afd64833f57d106b8fc1a27fca963d4439ae5b8f94cdbce1"
+    },
+    {
+      "url": "https://api.github.com/repos/facebookresearch/segment-anything/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/facebookresearch/segment-anything/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "1380bb3847ce792a3c3f6e6a51aa5e0f89b1f070589a980eba4a29024afe3c96"
+    }
+  ]
+}

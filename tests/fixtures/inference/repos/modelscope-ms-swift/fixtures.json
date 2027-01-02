@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/modelscope/ms-swift/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/modelscope/ms-swift/releases/latest",
+      "file": "modelscope-ms-swift-releases-latest.json",
+      "sha256": "df90321a905410b6c3c302cf5309b695fc3efe35b1c45424da789b0a56b65691"
+    },
+    {
+      "url": "https://api.github.com/repos/modelscope/ms-swift",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/modelscope/ms-swift",
+      "file": "repo.json",
+      "sha256": "cafcc899e5c2f604a85ba52cabfc0689dd62e9cb5a9774b3c4e46d9b9abdfa32"
+    },
+    {
+      "url": "https://api.github.com/repos/modelscope/ms-swift/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/modelscope/ms-swift/readme",
+      "file": "readme.txt",
+      "sha256": "ae07cececa4d21bf62d7c46c1553faf516d7d36c805fd679b7f2610b8e168d96"
+    },
+    {
+      "url": "https://api.github.com/repos/modelscope/ms-swift/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/modelscope/ms-swift/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "43f8f5c386022ac1c83edcea2c6bbdfde405d6c77392d13f04c3e04519cacb34"
+    }
+  ]
+}

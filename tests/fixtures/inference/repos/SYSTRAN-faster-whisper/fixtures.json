@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/SYSTRAN/faster-whisper/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/SYSTRAN/faster-whisper/releases/latest",
+      "file": "SYSTRAN-faster-whisper-releases-latest.json",
+      "sha256": "c2483f7849436a897e6160aa532dc5f9a041c5626c54c9dc092c0408faecfdbc"
+    },
+    {
+      "url": "https://api.github.com/repos/SYSTRAN/faster-whisper",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/SYSTRAN/faster-whisper",
+      "file": "repo.json",
+      "sha256": "2e01db194b42b92f6039bad2af6bd6dfc857cb13d154e977806fbfa69b83594b"
+    },
+    {
+      "url": "https://api.github.com/repos/SYSTRAN/faster-whisper/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/SYSTRAN/faster-whisper/readme",
+      "file": "readme.txt",
+      "sha256": "665bca3c6a80f05f67efe86dd784077a81d54e4adfddf8a0ad206932d2e85487"
+    },
+    {
+      "url": "https://api.github.com/repos/SYSTRAN/faster-whisper/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/SYSTRAN/faster-whisper/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "a120c07e16be23e5d281640f2138ee5589da656cfadd74c900283b77edeee4ae"
+    }
+  ]
+}

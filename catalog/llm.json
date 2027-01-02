@@ -1,0 +1,89 @@
+{
+  "id": "llm",
+  "name": "Llm",
+  "description": "Access large language models from the command-line",
+  "glyph": "L",
+  "color": "linear-gradient(135deg, #0ea5e9, #2563eb)",
+  "icon": "",
+  "draft": false,
+  "platforms": [
+    "linux-aarch64",
+    "linux-x86_64",
+    "macos-aarch64",
+    "macos-x86_64"
+  ],
+  "category": null,
+  "methods": [
+    {
+      "id": "brew",
+      "kind": "package-manager",
+      "label": "Homebrew",
+      "when": {
+        "os": [
+          "linux",
+          "macos"
+        ],
+        "arch": [
+          "x86_64",
+          "aarch64"
+        ],
+        "gpu": [],
+        "runtime": [],
+        "manager": [
+          "brew"
+        ],
+        "toolchain": [],
+        "min_ram_mb": null,
+        "min_disk_mb": null
+      },
+      "prefer": 70,
+      "advanced": false,
+      "elevation": false,
+      "version": {
+        "type": "registry",
+        "repo": null,
+        "command": null,
+        "package": "llm",
+        "image": null
+      },
+      "service": null,
+      "uninstall": {
+        "keep_paths": [],
+        "remove_paths": [],
+        "command": null,
+        "native": true
+      },
+      "size": null,
+      "source": null,
+      "image": null,
+      "package": {
+        "manager": "brew",
+        "package": "llm",
+        "tap": null,
+        "version": null
+      },
+      "language": null,
+      "script": null,
+      "universal": null,
+      "usage": null
+    }
+  ],
+  "usage": {
+    "ui_url": null,
+    "website": "https://llm.datasette.io/",
+    "api": null,
+    "docs_url": null,
+    "cli": [
+      {
+        "id": null,
+        "label": "Run llm",
+        "command": "llm"
+      }
+    ],
+    "launch": null,
+    "inferred": false,
+    "source": null,
+    "confidence": null,
+    "notes": null
+  }
+}

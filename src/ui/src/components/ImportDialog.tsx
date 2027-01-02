@@ -200,6 +200,11 @@ export function ImportDialog({ onClose, onImported }: Props) {
           <div className="preview-section">
             <h3 className="preview-name">{preview.recipe.name}</h3>
             <p className="preview-description">{preview.recipe.description}</p>
+            <p className="preview-warning">
+              Inferred recipe · unverified. Built from repository metadata and
+              not smoke-verified; if the inferred start command is missing or
+              fails after install, configure and test one manually.
+            </p>
 
             <dl className="preview-grid">
               <dt>Source</dt>

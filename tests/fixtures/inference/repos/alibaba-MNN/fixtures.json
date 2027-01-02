@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/alibaba/MNN/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/alibaba/MNN/releases/latest",
+      "file": "alibaba-MNN-releases-latest.json",
+      "sha256": "97006ec85d3b756524d667fe207a65015b47eced7e3820593c393654dd0d6912"
+    },
+    {
+      "url": "https://api.github.com/repos/alibaba/MNN",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/alibaba/MNN",
+      "file": "repo.json",
+      "sha256": "84f53ae8ea87a16947393644b2673ff7d2ecf0c50559a854b103cbb21e5daa5f"
+    },
+    {
+      "url": "https://api.github.com/repos/alibaba/MNN/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/alibaba/MNN/readme",
+      "file": "readme.txt",
+      "sha256": "db04b64c097988e42ee74a730ff03f294a9283d0f2fd18e79417854374ab1381"
+    }
+  ]
+}

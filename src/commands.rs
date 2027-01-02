@@ -41,6 +41,7 @@ fn load_method_settings(db_path: &Path) -> MethodSettings {
         .unwrap_or_default()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn plan_for(
     db_path: &Path,
     app_data: &Path,
@@ -96,6 +97,7 @@ fn installed_method(
     Ok((recipe, method, method_id))
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_job<F>(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -235,6 +237,7 @@ pub async fn plan_install(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn install_app(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -358,6 +361,8 @@ pub struct UninstallPreview {
     pub container: Option<String>,
     pub image: Option<String>,
     pub volumes: Vec<String>,
+    pub manual_uninstall: Option<String>,
+    pub needs_elevation: bool,
 }
 
 #[tauri::command]
@@ -423,6 +428,8 @@ pub async fn uninstall_preview(
                 .as_ref()
                 .map(|image| image.volumes.clone())
                 .unwrap_or_default(),
+            manual_uninstall: crate::methods::manual_uninstall_reason(method),
+            needs_elevation: method.elevation,
         })
     })
     .await
@@ -437,6 +444,12 @@ pub async fn uninstall_app(
     origin: Option<String>,
     confirmed: Option<bool>,
 ) -> Result<(), String> {
+    let record = db::get_installed(&state.db_path, &app_id)
+        .map_err(|err| format!("Failed to load application state: {err}"))?;
+    if record.is_none() {
+        jobs::emit_state(&app, &app_id, "not_installed", None, true);
+        return Ok(());
+    }
     let (_, _, method_id) = installed_method(&state.db_path, &state.app_data_dir, &app_id)?;
     run_job(
         app,
@@ -484,6 +497,33 @@ pub async fn get_job_log(state: State<'_, AppState>, job_id: i64) -> Result<Stri
 }
 
 #[tauri::command]
+pub async fn get_container_diagnostics(
+    state: State<'_, AppState>,
+    app_id: String,
+) -> Result<crate::methods::ContainerDiagnostics, String> {
+    let db_path = state.db_path.clone();
+    let app_data = state.app_data_dir.clone();
+    let install_root = state.install_root.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let recipe = catalog::find(&app_data, &app_id)?.recipe;
+        let record = db::get_installed(&db_path, &app_id)
+            .map_err(|err| format!("Failed to load application state: {err}"))?
+            .ok_or_else(|| "The application is not installed.".to_string())?;
+        let method = lifecycle::method_for(&recipe, &record).ok_or_else(|| {
+            "The installed method is no longer present in the recipe.".to_string()
+        })?;
+        crate::methods::container_diagnostics(
+            &app_data,
+            install_root.as_deref(),
+            &recipe.id,
+            method,
+        )
+    })
+    .await
+    .map_err(|err| format!("Failed to load container diagnostics: {err}"))?
+}
+
+#[tauri::command]
 pub async fn preview_recipe(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -526,6 +566,33 @@ pub async fn import_recipe(
         log::warn!(target: "import", "import failed: {err}");
     }
     result
+}
+
+/// Explicitly fetches, verifies and caches the signed community catalog.
+/// Normal catalog listing/installation never touches the network; only this
+/// action does, and a bad signature or checksum leaves the cached catalog
+/// unchanged.
+#[tauri::command]
+pub async fn sync_community_catalog(
+    state: State<'_, AppState>,
+) -> Result<crate::signed_catalog::SyncReport, String> {
+    let app_data = state.app_data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let index_url = std::env::var("EASYAI_CATALOG_INDEX_URL")
+            .unwrap_or_else(|_| crate::signed_catalog::DEFAULT_INDEX_URL.to_string());
+        let signature_url = std::env::var("EASYAI_CATALOG_SIGNATURE_URL")
+            .unwrap_or_else(|_| crate::signed_catalog::DEFAULT_SIGNATURE_URL.to_string());
+        let recipe_base_url = std::env::var("EASYAI_CATALOG_RECIPE_BASE_URL")
+            .unwrap_or_else(|_| crate::signed_catalog::DEFAULT_RECIPE_BASE_URL.to_string());
+        crate::signed_catalog::sync_community_catalog(
+            &app_data,
+            &index_url,
+            &signature_url,
+            &recipe_base_url,
+        )
+    })
+    .await
+    .map_err(|err| format!("Failed to sync the community catalog: {err}"))?
 }
 
 #[tauri::command]
@@ -679,6 +746,7 @@ pub async fn test_start_command(
 /// check, detach mode and provenance travel with the app instead of living in
 /// a UI-only override.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn apply_start_contract(
     state: State<'_, AppState>,
     app_id: String,

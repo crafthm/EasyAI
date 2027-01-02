@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/AUTOMATIC1111/stable-diffusion-webui/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/AUTOMATIC1111/stable-diffusion-webui/releases/latest",
+      "file": "AUTOMATIC1111-stable-diffusion-webui-releases-latest.json",
+      "sha256": "1decaeb49a9bde8131eb28179593ff2c39db29f2868f5f735e3891b1d4896cef"
+    },
+    {
+      "url": "https://api.github.com/repos/AUTOMATIC1111/stable-diffusion-webui",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/AUTOMATIC1111/stable-diffusion-webui",
+      "file": "repo.json",
+      "sha256": "235a3587927916fd0c03afb9faec5b3508f21ccf60528788ff324b6a3aa9975c"
+    },
+    {
+      "url": "https://api.github.com/repos/AUTOMATIC1111/stable-diffusion-webui/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/AUTOMATIC1111/stable-diffusion-webui/readme",
+      "file": "readme.txt",
+      "sha256": "bd853b26858ab8f5065d2e6b90b3552ff8f169977140f3b77a96ed1753bfe916"
+    },
+    {
+      "url": "https://api.github.com/repos/AUTOMATIC1111/stable-diffusion-webui/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/AUTOMATIC1111/stable-diffusion-webui/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "48195943a86f4e25bb75790d2c10e78cd150912f75f14b588317792b4af0e7e9"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/AUTOMATIC1111/stable-diffusion-webui/master/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/AUTOMATIC1111/stable-diffusion-webui/master/package.json",
+      "file": "file-package.json",
+      "sha256": "66672344d9b75a59b368e90e0f029b188dded4f2bc0b825ae7387edbacba19bc"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/rustformers/llm/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/rustformers/llm/releases/latest",
+      "file": "rustformers-llm-releases-latest.json",
+      "sha256": "efba443564ac7c129be33507e91d802a18fae5e1728e6764dac083b10083665a"
+    },
+    {
+      "url": "https://api.github.com/repos/rustformers/llm",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/rustformers/llm",
+      "file": "repo.json",
+      "sha256": "cf56c3c0437bf73367a17b36d2df678c07082f2d2d1ed9ba3e66a8038effea4f"
+    },
+    {
+      "url": "https://api.github.com/repos/rustformers/llm/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/rustformers/llm/readme",
+      "file": "readme.txt",
+      "sha256": "0592efaa7a71f95bde1839abc090555e4ab7a61cce3a6d23d384c4a29f77b3e6"
+    },
+    {
+      "url": "https://api.github.com/repos/rustformers/llm/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/rustformers/llm/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "b147c4e14c14baf6789bd797c6a0068f203f8a3b8036433f255025b95d941b2c"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/comfyanonymous/ComfyUI/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/589831718/releases/latest",
+      "file": "comfyanonymous-ComfyUI-releases-latest.json",
+      "sha256": "e761c6a168e87c9c3beda47a83703d51c2926508f28c163c785e61598bba16b1"
+    },
+    {
+      "url": "https://api.github.com/repos/comfyanonymous/ComfyUI",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/589831718",
+      "file": "repo.json",
+      "sha256": "fa67de60b8fd0582345187238ab4d782ecd52deed7713e82c43cae27f1059ced"
+    },
+    {
+      "url": "https://api.github.com/repos/comfyanonymous/ComfyUI/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/589831718/readme",
+      "file": "readme.txt",
+      "sha256": "1b874b1ab25c31ebb1ef8e3b7cee31388e23b3560ea6bde8537d27ee4d2a3121"
+    }
+  ]
+}

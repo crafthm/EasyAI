@@ -298,10 +298,14 @@ pub fn find_in_path(name: &str) -> Option<PathBuf> {
 }
 
 pub fn find_in_path_with(path: &std::ffi::OsStr, name: &str) -> Option<PathBuf> {
+    let pathext = std::env::var("PATHEXT").ok();
+    let names = crate::platform::path_candidate_names(name, pathext.as_deref());
     for directory in std::env::split_paths(path) {
-        let candidate = directory.join(name);
-        if candidate.is_file() {
-            return Some(candidate);
+        for candidate_name in &names {
+            let candidate = directory.join(candidate_name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
         }
     }
     None
@@ -424,18 +428,7 @@ fn total_ram_mb() -> u64 {
 }
 
 fn free_disk_mb(path: &Path) -> u64 {
-    use std::ffi::CString;
-    let Ok(path) = CString::new(path.to_string_lossy().as_bytes()) else {
-        return 0;
-    };
-    let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
-    let result = unsafe { libc::statvfs(path.as_ptr(), &mut stat) };
-    if result != 0 {
-        return 0;
-    }
-    (stat.f_bavail as u64)
-        .saturating_mul(stat.f_frsize as u64)
-        .saturating_div(1024 * 1024)
+    crate::platform::free_disk_mb(path)
 }
 
 #[cfg(test)]

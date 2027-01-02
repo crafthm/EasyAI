@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/stanfordnlp/dspy/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/stanfordnlp/dspy/releases/latest",
+      "file": "stanfordnlp-dspy-releases-latest.json",
+      "sha256": "e1414149640b6027fe632dae8abfa4c54b93ab5d3e172cc79865ac7fdf630b59"
+    },
+    {
+      "url": "https://api.github.com/repos/stanfordnlp/dspy",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/stanfordnlp/dspy",
+      "file": "repo.json",
+      "sha256": "94d455b3f5470a54b2827fc16a83ab9527efcc23f817f0258c05f417c599aa96"
+    },
+    {
+      "url": "https://api.github.com/repos/stanfordnlp/dspy/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/stanfordnlp/dspy/readme",
+      "file": "readme.txt",
+      "sha256": "4bee0c96a98daa5521ef4dc9ead9640fdaafd75fe8d5c8896db383838d5fd76f"
+    },
+    {
+      "url": "https://api.github.com/repos/stanfordnlp/dspy/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/stanfordnlp/dspy/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "4f8234efebb20f202d0af14b80b4e472959e1ac934d85ade1166b4a3ab4f73b5"
+    }
+  ]
+}

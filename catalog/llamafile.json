@@ -1,0 +1,135 @@
+{
+  "id": "llamafile",
+  "name": "Llamafile",
+  "description": "Distribute and run LLMs with a single file.",
+  "glyph": "L",
+  "color": "linear-gradient(135deg, #8b5cf6, #d946ef)",
+  "icon": "",
+  "draft": false,
+  "platforms": [
+    "windows-x86_64"
+  ],
+  "category": null,
+  "methods": [
+    {
+      "id": "scoop",
+      "kind": "package-manager",
+      "label": "Scoop",
+      "when": {
+        "os": [
+          "windows"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "gpu": [],
+        "runtime": [],
+        "manager": [
+          "scoop"
+        ],
+        "toolchain": [],
+        "min_ram_mb": null,
+        "min_disk_mb": null
+      },
+      "prefer": 70,
+      "advanced": false,
+      "elevation": false,
+      "version": {
+        "type": "registry",
+        "repo": null,
+        "command": null,
+        "package": "llamafile",
+        "image": null
+      },
+      "service": null,
+      "uninstall": {
+        "keep_paths": [],
+        "remove_paths": [],
+        "command": null,
+        "native": true
+      },
+      "size": null,
+      "source": null,
+      "image": null,
+      "package": {
+        "manager": "scoop",
+        "package": "llamafile",
+        "tap": "main",
+        "version": null
+      },
+      "language": null,
+      "script": null,
+      "universal": null,
+      "usage": null
+    },
+    {
+      "id": "winget",
+      "kind": "package-manager",
+      "label": "WinGet",
+      "when": {
+        "os": [
+          "windows"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "gpu": [],
+        "runtime": [],
+        "manager": [
+          "winget"
+        ],
+        "toolchain": [],
+        "min_ram_mb": null,
+        "min_disk_mb": null
+      },
+      "prefer": 70,
+      "advanced": false,
+      "elevation": false,
+      "version": {
+        "type": "registry",
+        "repo": null,
+        "command": null,
+        "package": "Mozilla.llamafile",
+        "image": null
+      },
+      "service": null,
+      "uninstall": {
+        "keep_paths": [],
+        "remove_paths": [],
+        "command": null,
+        "native": true
+      },
+      "size": null,
+      "source": null,
+      "image": null,
+      "package": {
+        "manager": "winget",
+        "package": "Mozilla.llamafile",
+        "tap": null,
+        "version": null
+      },
+      "language": null,
+      "script": null,
+      "universal": null,
+      "usage": null
+    }
+  ],
+  "usage": {
+    "ui_url": null,
+    "website": "https://docs.mozilla.ai/llamafile",
+    "api": null,
+    "docs_url": null,
+    "cli": [
+      {
+        "id": null,
+        "label": "Run llamafile",
+        "command": "llamafile"
+      }
+    ],
+    "launch": null,
+    "inferred": false,
+    "source": null,
+    "confidence": null,
+    "notes": null
+  }
+}

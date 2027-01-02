@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/huggingface/huggingface_hub/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/huggingface_hub/releases/latest",
+      "file": "huggingface-huggingface_hub-releases-latest.json",
+      "sha256": "60cb6535531dacfd51ec9d52d4394964d8b9b9c9ab9ba48d639ceb6f1e1c4e80"
+    },
+    {
+      "url": "https://api.github.com/repos/huggingface/huggingface_hub",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/huggingface_hub",
+      "file": "repo.json",
+      "sha256": "4ff582b372560aeb358591687574740e83fda01a1e86fceebb8ec9821ebb2c4c"
+    },
+    {
+      "url": "https://api.github.com/repos/huggingface/huggingface_hub/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/huggingface_hub/readme",
+      "file": "readme.txt",
+      "sha256": "ef11081839bdea72c6ae7be4832e4d4c94ef76e5888b0ddd935850c675e7d91a"
+    },
+    {
+      "url": "https://api.github.com/repos/huggingface/huggingface_hub/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/huggingface/huggingface_hub/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "e19593b704ecf1170b9e95bd744a48e48408d0d8f4b2e4edc75c4dd0f3c1362d"
+    }
+  ]
+}

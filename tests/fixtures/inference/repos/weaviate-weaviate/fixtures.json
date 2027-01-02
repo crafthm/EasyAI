@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/weaviate/weaviate/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/weaviate/weaviate/releases/latest",
+      "file": "weaviate-weaviate-releases-latest.json",
+      "sha256": "93b3e77d97f2523dacb382f834525a02eefc06adbe020ac4edada5e6e6018b27"
+    },
+    {
+      "url": "https://api.github.com/repos/weaviate/weaviate",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/weaviate/weaviate",
+      "file": "repo.json",
+      "sha256": "3210a9f811e6635cbfa80d9d0138e7a94b65647007665e41125cab732711997f"
+    },
+    {
+      "url": "https://api.github.com/repos/weaviate/weaviate/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/weaviate/weaviate/readme",
+      "file": "readme.txt",
+      "sha256": "5dc6d9435aa7c6a6791d1f240b1b068a4a4edac6769fc958dce2bb058e639870"
+    },
+    {
+      "url": "https://api.github.com/repos/weaviate/weaviate/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/weaviate/weaviate/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "2da0b93d17572671f5d543c8ddd5865d9b7432ceddb4feefb5a9be5af4806f9f"
+    },
+    {
+      "url": "https://api.github.com/repos/weaviate/weaviate/commits/main",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/weaviate/weaviate/commits/main",
+      "file": "commit.json",
+      "sha256": "1dae0c3a571b440c3710b1bd9d80ea72ce0cb874d866ebffd1befbeaf9bb4957"
+    }
+  ]
+}

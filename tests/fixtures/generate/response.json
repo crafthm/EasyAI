@@ -1,0 +1,10 @@
+{
+  "choices": [
+    {
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"id\": \"demo\",\n  \"name\": \"Demo\",\n  \"description\": \"Demo long-tail app\",\n  \"platforms\": [\n    \"linux-x86_64\"\n  ],\n  \"methods\": [\n    {\n      \"id\": \"brew\",\n      \"kind\": \"package-manager\",\n      \"when\": {\n        \"os\": [\n          \"linux\"\n        ],\n        \"arch\": [\n          \"x86_64\"\n        ],\n        \"manager\": [\n          \"brew\"\n        ]\n      },\n      \"package\": {\n        \"manager\": \"brew\",\n        \"package\": \"demo\",\n        \"executable\": \"demo\"\n      },\n      \"version\": {\n        \"type\": \"brew\",\n        \"package\": \"demo\"\n      },\n      \"uninstall\": {\n        \"native\": true\n      }\n    }\n  ]\n}"
+      }
+    }
+  ]
+}

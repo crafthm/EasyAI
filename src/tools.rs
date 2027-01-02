@@ -137,6 +137,12 @@ pub const TOOLS: &[ToolSpec] = &[
         inputs: &["path", "origin", "confirmed"],
     },
     ToolSpec {
+        name: "get_container_diagnostics",
+        description: "Read a container application's runtime status and recent logs.",
+        mutating: false,
+        inputs: &["app_id"],
+    },
+    ToolSpec {
         name: "get_job_log",
         description: "Read the persisted log of a lifecycle job.",
         mutating: false,
@@ -153,6 +159,12 @@ pub const TOOLS: &[ToolSpec] = &[
         description: "Add a reviewed recipe to the local catalog, optionally recording the chosen install method.",
         mutating: true,
         inputs: &["url", "sha256", "method_id", "origin", "confirmed"],
+    },
+    ToolSpec {
+        name: "sync_community_catalog",
+        description: "Fetch, verify and cache the signed community catalog index.",
+        mutating: true,
+        inputs: &[],
     },
     ToolSpec {
         name: "remove_app",
@@ -234,9 +246,11 @@ mod tests {
             "uninstall_app",
             "plan_install",
             "get_app_detail",
+            "get_container_diagnostics",
             "get_job_log",
             "preview_recipe",
             "import_recipe",
+            "sync_community_catalog",
             "remove_app",
             "save_start_command",
             "detect_start_commands",

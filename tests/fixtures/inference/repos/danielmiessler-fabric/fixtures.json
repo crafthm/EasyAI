@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/danielmiessler/fabric/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/danielmiessler/fabric/releases/latest",
+      "file": "danielmiessler-fabric-releases-latest.json",
+      "sha256": "eeacce584471e972c78cd1045667e241ca57995aad4d5ed6611928783e88f06a"
+    },
+    {
+      "url": "https://api.github.com/repos/danielmiessler/fabric",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/danielmiessler/fabric",
+      "file": "repo.json",
+      "sha256": "02efb9c8c7c049ce4279abc3225a908c81be6af68c898265e73b6bc97c91528d"
+    },
+    {
+      "url": "https://api.github.com/repos/danielmiessler/Fabric/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/danielmiessler/Fabric/readme",
+      "file": "readme.txt",
+      "sha256": "a2efb7b2f24dd9783cc415735f7c7eacf3d266e2f288635b9749786e5d3abf08"
+    },
+    {
+      "url": "https://api.github.com/repos/danielmiessler/Fabric/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/danielmiessler/Fabric/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "33d1579f5ba40efa906aa69edf8590e19df48eee06908c4e148741865db0cf66"
+    }
+  ]
+}

@@ -12,10 +12,12 @@ pub mod lanscan;
 pub mod lifecycle;
 pub mod logging;
 pub mod methods;
+pub mod platform;
 pub mod probe;
 pub mod proxy;
 pub mod readme_infer;
 pub mod resolve;
+pub mod signed_catalog;
 pub mod start_detect;
 pub mod tools;
 pub mod update;
@@ -188,8 +190,10 @@ pub fn run() {
             commands::uninstall_app,
             commands::list_jobs,
             commands::get_job_log,
+            commands::get_container_diagnostics,
             commands::preview_recipe,
             commands::import_recipe,
+            commands::sync_community_catalog,
             commands::app_method_options,
             commands::remove_app,
             commands::save_start_command,

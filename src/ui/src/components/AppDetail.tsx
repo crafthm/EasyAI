@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import {
+  detectStartCommands,
   discoverUsage,
   getAppDetail,
+  getContainerDiagnostics,
   getJobLog,
   getUpdateStatus,
   getUsageReport,
@@ -17,11 +19,16 @@ import {
   removeApp,
   reportUiError,
   runUsageCheck,
+  saveStartCommand,
+  testStartCommand,
   uninstallApp,
   uninstallPreview,
   type AppDetail as AppDetailData,
+  type ContainerDiagnostics,
   type DetectedEntry,
   type JobRecord,
+  type StartCandidate,
+  type StartVerification,
   type UpdateStatus,
   type UsageReport,
 } from '../api/apps'
@@ -65,6 +72,33 @@ function cliUsageId(item: { id: string | null; label: string }): string {
   return item.id ?? `cli-${slug(item.label)}`
 }
 
+function parseCommand(value: string): string[] {
+  const parts: string[] = []
+  let current = ''
+  let quote: '"' | "'" | null = null
+  for (const ch of value.trim()) {
+    if (quote) {
+      if (ch === quote) quote = null
+      else current += ch
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+      continue
+    }
+    if (/\s/.test(ch)) {
+      if (current) {
+        parts.push(current)
+        current = ''
+      }
+      continue
+    }
+    current += ch
+  }
+  if (current) parts.push(current)
+  return parts
+}
+
 type Props = {
   appId: string
   onClose: () => void
@@ -86,6 +120,8 @@ export function AppDetail({
   const [liveLog, setLiveLog] = useState('')
   const [liveJobId, setLiveJobId] = useState<number | null>(null)
   const [selectedJobId, setSelectedJobId] = useState<number | null>(null)
+  const [containerDiagnostics, setContainerDiagnostics] =
+    useState<ContainerDiagnostics | null>(null)
   const liveJobIdRef = useRef<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -95,6 +131,12 @@ export function AppDetail({
   const [verifying, setVerifying] = useState(false)
   const [reanalyzing, setReanalyzing] = useState(false)
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
+  const [startEditing, setStartEditing] = useState(false)
+  const [startDraft, setStartDraft] = useState('')
+  const [startCandidates, setStartCandidates] = useState<StartCandidate[]>([])
+  const [startTesting, setStartTesting] = useState(false)
+  const [startSaving, setStartSaving] = useState(false)
+  const [startTest, setStartTest] = useState<StartVerification | null>(null)
 
   useEffect(() => {
     let disposed = false
@@ -249,6 +291,18 @@ export function AppDetail({
     }
   }
 
+  async function loadContainerDiagnostics() {
+    setBusy(true)
+    setError(null)
+    try {
+      setContainerDiagnostics(await getContainerDiagnostics(appId))
+    } catch (err) {
+      setError(String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function copyText(text: string, key: string) {
     try {
       await navigator.clipboard.writeText(text)
@@ -330,6 +384,55 @@ export function AppDetail({
     }
   }
 
+  function openStartEditor() {
+    setStartDraft(detail?.startCommand?.join(' ') ?? '')
+    setStartTest(null)
+    setStartCandidates([])
+    setStartEditing(true)
+    detectStartCommands(appId)
+      .then((candidates) => setStartCandidates(candidates))
+      .catch(() => setStartCandidates([]))
+  }
+
+  async function handleTestStart() {
+    const command = parseCommand(startDraft)
+    if (!command.length) {
+      setError('Enter a start command first.')
+      return
+    }
+    setStartTesting(true)
+    setError(null)
+    setStartTest(null)
+    try {
+      setStartTest(await testStartCommand(appId, command))
+    } catch (err) {
+      setError(String(err))
+    } finally {
+      setStartTesting(false)
+    }
+  }
+
+  async function handleSaveStart() {
+    const command = parseCommand(startDraft)
+    if (!command.length) {
+      setError('Enter a start command first.')
+      return
+    }
+    setStartSaving(true)
+    setError(null)
+    try {
+      await saveStartCommand(appId, command)
+      setDetail(await getAppDetail(appId))
+      setStartEditing(false)
+      setStartTest(null)
+      onCatalogChanged()
+    } catch (err) {
+      setError(String(err))
+    } finally {
+      setStartSaving(false)
+    }
+  }
+
   async function handleUninstall() {
     if (!detail) return
     setError(null)
@@ -350,6 +453,8 @@ export function AppDetail({
     if (preview.container) lines.push(`Container: ${preview.container}`)
     if (preview.image) lines.push(`Image: ${preview.image}`)
     if (preview.volumes.length) lines.push(`Volumes: ${preview.volumes.join(', ')}`)
+    if (preview.needsElevation) lines.push('Elevation: Required')
+    if (preview.manualUninstall) lines.push(`Manual uninstall: ${preview.manualUninstall}`)
     lines.push('Continue?')
     if (!window.confirm(lines.join('\n'))) return
 
@@ -393,7 +498,15 @@ export function AppDetail({
         aria-label={detail ? `${detail.name} details` : 'Application details'}
       >
         <header className="detail-header">
-          <h2 className="detail-title">{detail?.name ?? 'Loading…'}</h2>
+          <h2 className="detail-title">
+            {detail?.name ?? 'Loading…'}
+            {detail?.inferred && (
+              <span className="usage-badge usage-badge--inferred">Inferred</span>
+            )}
+            {detail?.unverified && (
+              <span className="usage-badge usage-badge--unverified">Unverified</span>
+            )}
+          </h2>
           <button
             type="button"
             className="icon-button"
@@ -416,6 +529,13 @@ export function AppDetail({
             {detail.draft && (
               <p className="preview-warning">
                 No install method yet. Imported from a repository.
+              </p>
+            )}
+            {detail.inferred && (
+              <p className="preview-warning">
+                {detail.unverified
+                  ? 'Inferred recipe · unverified. Built from repository metadata and not smoke-verified. Failure is expected for long-tail apps; if it will not start, configure a start command manually after install.'
+                  : 'Inferred recipe. Not bundled with EasyAI; see the smoke-verified scope below.'}
               </p>
             )}
             <div className="detail-row">
@@ -528,6 +648,17 @@ export function AppDetail({
                   Update
                 </button>
               )}
+              {detail.state !== 'not_installed' &&
+                detail.methodKind === 'container' && (
+                  <button
+                    type="button"
+                    className="popover-button"
+                    disabled={busy}
+                    onClick={() => void loadContainerDiagnostics()}
+                  >
+                    Container diagnostics
+                  </button>
+                )}
               {detail.state === 'not_installed' && (
                 <button
                   type="button"
@@ -555,6 +686,92 @@ export function AppDetail({
               detail.startReason && (
                 <p className="usage-note">{detail.startReason}</p>
               )}
+            {detail.inferred &&
+              detail.state !== 'not_installed' &&
+              !detail.startable &&
+              !startEditing && (
+                <button
+                  type="button"
+                  className="popover-button usage-action"
+                  onClick={openStartEditor}
+                >
+                  Configure start command
+                </button>
+              )}
+            {startEditing && (
+              <div className="start-editor">
+                <label className="settings-field-label" htmlFor="start-command">
+                  Start command
+                </label>
+                <input
+                  id="start-command"
+                  className="settings-input"
+                  type="text"
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder="e.g. demo serve --port 8080"
+                  value={startDraft}
+                  disabled={startTesting || startSaving}
+                  onChange={(event) => {
+                    setStartDraft(event.target.value)
+                    setStartTest(null)
+                  }}
+                />
+                {startCandidates.length > 0 && (
+                  <div className="start-candidates">
+                    {startCandidates.map((candidate) => (
+                      <button
+                        key={candidate.command.join(' ')}
+                        type="button"
+                        className="popover-button usage-action"
+                        onClick={() => {
+                          setStartDraft(candidate.command.join(' '))
+                          setStartTest(null)
+                        }}
+                      >
+                        {candidate.command.join(' ')}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {startTest && (
+                  <p className="usage-note">
+                    {startTest.ok
+                      ? 'Start command verified.'
+                      : `Verification failed: ${startTest.reason}`}
+                  </p>
+                )}
+                <div className="popover-actions">
+                  <button
+                    type="button"
+                    className="popover-button"
+                    disabled={startTesting || startSaving}
+                    onClick={() => {
+                      setStartEditing(false)
+                      setStartTest(null)
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="popover-button"
+                    disabled={startTesting || startSaving}
+                    onClick={() => void handleTestStart()}
+                  >
+                    {startTesting ? 'Testing…' : 'Test'}
+                  </button>
+                  <button
+                    type="button"
+                    className="popover-button popover-button--primary"
+                    disabled={startTesting || startSaving || !startTest?.ok}
+                    onClick={() => void handleSaveStart()}
+                  >
+                    {startSaving ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </div>
+            )}
 
           </>
         )}
@@ -767,6 +984,28 @@ export function AppDetail({
                 </span>
               </div>
             ))}
+          </div>
+        )}
+
+        {containerDiagnostics && (
+          <div className="usage-section">
+            <h3 className="detail-section-title">Container diagnostics</h3>
+            <p className="usage-note">{containerDiagnostics.diagnosis}</p>
+            <div className="detail-row">
+              <span>Runtime</span>
+              <span>{containerDiagnostics.runtime}</span>
+            </div>
+            <div className="detail-row">
+              <span>Container</span>
+              <span>{containerDiagnostics.container}</span>
+            </div>
+            <div className="detail-row">
+              <span>Status</span>
+              <span>{containerDiagnostics.status}</span>
+            </div>
+            <pre className="job-log">
+              {containerDiagnostics.logs || 'No container logs available.'}
+            </pre>
           </div>
         )}
 

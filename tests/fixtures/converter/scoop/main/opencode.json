@@ -1,0 +1,49 @@
+{
+    "version": "2.7.0",
+    "description": "The open source AI coding agent",
+    "homepage": "https://opencode.ai",
+    "license": "MIT",
+    "notes": [
+        "For OpenCode v1, please install 'versions/opencode1'",
+        "The v2 configuration is incompatible with v1.",
+        "See https://opencode.ai/docs/migrate-v1/ for migration steps."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://opencode.ai/files/bin/2.7.0/opencode-windows-x64.zip",
+            "hash": "f4c6984bf4c2a1992ddaba521ffb6d2010928257b625a73c503f7f793c0dd7fa"
+        },
+        "arm64": {
+            "url": "https://opencode.ai/files/bin/2.7.0/opencode-windows-arm64.zip",
+            "hash": "72c504b5b96a5bb300c0603dd97d223ebd289a9f48e38c0cd08755eca74b1b71"
+        }
+    },
+    "env_set": {
+        "OPENCODE_DISABLE_AUTOUPDATE": "true"
+    },
+    "bin": [
+        "opencode.exe",
+        [
+            "opencode.exe",
+            "opencode2"
+        ]
+    ],
+    "checkver": {
+        "url": "https://opencode.ai/update/api/latest/cli/opencode",
+        "jsonpath": "$.version"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://opencode.ai/files/bin/$version/opencode-windows-x64.zip"
+            },
+            "arm64": {
+                "url": "https://opencode.ai/files/bin/$version/opencode-windows-arm64.zip"
+            }
+        },
+        "hash": {
+            "url": "https://opencode.ai/update/api/latest/cli/opencode",
+            "jsonpath": "$.metadata.files['$basename'].sha256"
+        }
+    }
+}

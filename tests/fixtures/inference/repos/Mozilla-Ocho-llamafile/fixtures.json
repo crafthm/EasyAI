@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/Mozilla-Ocho/llamafile/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/689773665/releases/latest",
+      "file": "Mozilla-Ocho-llamafile-releases-latest.json",
+      "sha256": "173e21e9f1af8cadcaf5e06c92e21a8f27ba7789116d6e6e560979dfc5af49d7"
+    },
+    {
+      "url": "https://api.github.com/repos/Mozilla-Ocho/llamafile",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/689773665",
+      "file": "repo.json",
+      "sha256": "3ac5ccdf423fcc9d0b642ae45311c23263979ed0d0b0dd36155795ad00a8b7e1"
+    },
+    {
+      "url": "https://api.github.com/repos/Mozilla-Ocho/llamafile/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/689773665/readme",
+      "file": "readme.txt",
+      "sha256": "ec541178249a9a080700f3bcfe638f78e4f19fdb149abed019a096197da8c254"
+    }
+  ]
+}

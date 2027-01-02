@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/QwenLM/Qwen2.5/releases/latest",
+      "status": 404,
+      "final_url": "https://api.github.com/repositories/752925682/releases/latest",
+      "file": "QwenLM-Qwen2.5-releases-latest.json",
+      "sha256": "d9e37600354c1839f6b22cebde497e9d14750d2401a06c9a51b1619baf991613"
+    },
+    {
+      "url": "https://api.github.com/repos/QwenLM/Qwen2.5",
+      "status": 200,
+      "final_url": "https://api.github.com/repositories/752925682",
+      "file": "repo.json",
+      "sha256": "90b2006adb819f3f85d3d3cc5308e4bfcb65bc8955a73a5aee59605f27905045"
+    },
+    {
+      "url": "https://api.github.com/repos/QwenLM/Qwen3/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/QwenLM/Qwen3/readme",
+      "file": "readme.txt",
+      "sha256": "0b2c2bb11806f7a00c8465f2586e2e99f15de28622fd5c9b70b83ae1ab18c75d"
+    },
+    {
+      "url": "https://api.github.com/repos/QwenLM/Qwen3/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/QwenLM/Qwen3/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "c9232707cdd603d9f0b2ffbae208918a926bb6834c1cf2125d3d5dc0c4d475bd"
+    }
+  ]
+}

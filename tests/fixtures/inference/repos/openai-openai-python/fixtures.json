@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/openai/openai-python/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/openai/openai-python/releases/latest",
+      "file": "openai-openai-python-releases-latest.json",
+      "sha256": "818adff2d6b75c9a2c099db4a3774be71748b8f0c0b067883b93ab29c0a54e3b"
+    },
+    {
+      "url": "https://api.github.com/repos/openai/openai-python",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/openai/openai-python",
+      "file": "repo.json",
+      "sha256": "f2c1989c2f43982714afed07180b23fbb3ec19f0004beae3c58ce8f386a87d1c"
+    },
+    {
+      "url": "https://api.github.com/repos/openai/openai-python/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/openai/openai-python/readme",
+      "file": "readme.txt",
+      "sha256": "5498575126d6f6515ee2b72bd3a0fe3cb651289d3679e975a973a2ffd50d15ce"
+    },
+    {
+      "url": "https://api.github.com/repos/openai/openai-python/git/trees/main?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/openai/openai-python/git/trees/main?recursive=1",
+      "file": "tree.json",
+      "sha256": "eef11bc6137f2ad9b2657ddb3313b7efd5a2e3db5af75ad3e6c06e82d7cea0cb"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/openai/openai-python/main/package.json",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/openai/openai-python/main/package.json",
+      "file": "file-package.json",
+      "sha256": "68fb7d4a057485c9e150affcd00f1c351c5f1748dcc8d776da0fac6fecc036e4"
+    }
+  ]
+}

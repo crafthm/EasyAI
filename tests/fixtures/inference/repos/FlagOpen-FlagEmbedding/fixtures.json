@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "url": "https://api.github.com/repos/FlagOpen/FlagEmbedding/releases/latest",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/FlagOpen/FlagEmbedding/releases/latest",
+      "file": "FlagOpen-FlagEmbedding-releases-latest.json",
+      "sha256": "6159b8dee8a76d00ad5112cf19b2ae12ba274dc7cc3da514a261d75937822668"
+    },
+    {
+      "url": "https://api.github.com/repos/FlagOpen/FlagEmbedding",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/FlagOpen/FlagEmbedding",
+      "file": "repo.json",
+      "sha256": "95c9fd7a35aa33e11d300bd3ecc57a8144be193e81f080053e7e0a062b0a8463"
+    },
+    {
+      "url": "https://api.github.com/repos/FlagOpen/FlagEmbedding/readme",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/FlagOpen/FlagEmbedding/readme",
+      "file": "readme.txt",
+      "sha256": "46500109787496a729e233c6a74ac5be2148a48108ad26e39e7de964dc0f5ca3"
+    },
+    {
+      "url": "https://api.github.com/repos/FlagOpen/FlagEmbedding/git/trees/master?recursive=1",
+      "status": 200,
+      "final_url": "https://api.github.com/repos/FlagOpen/FlagEmbedding/git/trees/master?recursive=1",
+      "file": "tree.json",
+      "sha256": "8516b8fcf5a686bd5b6209b027bf3cf5ccd022a9afcde75e7ecae2fede940e6e"
+    }
+  ]
+}
